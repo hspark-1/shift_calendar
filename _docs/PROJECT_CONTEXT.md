@@ -1,5 +1,12 @@
 # 프로젝트 컨텍스트
 
+## 자동 출근 알람 기능 구현 계획 (2026-11-23)
+
+- 목적·범위는 근무 타입별 출근 알람 설정, iOS 26 이상에서의 실제 30일 예약, 본인 예약 확인이다. 저장소의 현재 Flutter·Express 코드와 PostgreSQL 초기화 DDL을 대조한 구현 전 계획이다.
+- [프론트엔드 계획](SHIFT_ALARM_FRONTEND_IMPLEMENTATION_PLAN.md)은 기존 폼·설정·인증과 Swift AlarmKit 연동, 예약 계산·검증·기기 인수 기준을 설명한다. Flutter 캘린더 서비스와 백엔드의 본인 조회 계약에 의존하며, Flutter·iOS 작업을 분담하거나 실기기 PoC 범위를 확인할 때 사용한다.
+- [백엔드·DB 계획](SHIFT_ALARM_BACKEND_DB_IMPLEMENTATION_PLAN.md)은 `shift_types` 증분 마이그레이션, 기존 타입 PUT 부분 수정, 본인 근무에 연결된 버전의 시간과 타입 설정을 반환하는 API 옵션, 검증·복구 순서를 설명한다. 인접 `shift_calendar_server`의 Express·Sequelize·PostgreSQL 스키마에 의존하며, DB/API 작업 착수와 Flutter 인계에 사용한다.
+- 조회 옵션, 상한, 서머타임 처리와 매핑 유실 복구는 계획서의 협의 항목을 따른다. 정책을 채택할 때 ADR에 기록하고, 이번 문서 검증과 롤백 범위는 WORKLOG에서 확인한다.
+
 ## 위젯 수정 포함 배포용 1.1.0(9) (2026-11-22)
 
 - 목적/변경: 사용자 요청으로 ADR-0113의 위젯 시간 문구·일요일 시작이 포함된 App Store IPA를 생성했다. pubspec1.1.0+9이며 표시 버전1.1.0/API 호환2를 유지한다. 선행8의 버전/해시를 확인해 `build/ios/releases/1.1.0-8/ipa/ShiftMate.ipa`·`Runner.xcarchive`에 보존했다. 아래8 제출 파일 설명은 이전 이력이고 최신 로컬 제출 파일은9다.

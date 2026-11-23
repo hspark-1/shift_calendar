@@ -1,5 +1,15 @@
 # 작업 로그
 
+## 2026-11-23 자동 출근 알람 구현 계획 검토
+
+- [DONE] (FE/iOS/BE/DB) 첨부 1.0 계획서를 현재 코드·스키마와 대조하고 프론트엔드와 백엔드·DB 구현 계획서를 작성했다.
+  - 목적: 실제 구현 경로, 공통 API 계약, 인수 조건과 확정이 필요한 정책을 식별한다.
+  - 변경: 기존 근무 타입 PUT의 부분 수정, 타입별 공통 설정과 버전별 근무 시작 시간의 관계, 본인 근무표 조회 옵션, Swift availability와 예약 검증 과정을 문서화했다. 선행 시간 상한·서머타임·매핑 복구는 협의안으로 표시했다.
+  - 파일·영향 범위: [프론트엔드 계획](SHIFT_ALARM_FRONTEND_IMPLEMENTATION_PLAN.md), [백엔드·DB 계획](SHIFT_ALARM_BACKEND_DB_IMPLEMENTATION_PLAN.md), PROJECT_CONTEXT 색인과 이 일지 항목. 각 계획의 역할·의존성과 사용 예는 PROJECT_CONTEXT에 기록했다.
+  - 테스트: Flutter·Express 코드와 SQL, 두 도면, Apple AlarmKit 공개 문서와 로컬 SDK 선언을 대조했다. 로컬 링크, Markdown 표, API JSON 예시·양쪽 필드와 08:30 기준 반복 시각, `git diff --check`를 확인했다. 제품 테스트·DB 실행·실기기 PoC는 구현 단계에 포함한다.
+  - 롤백: 새 계획 문서 2개와 PROJECT_CONTEXT·WORKLOG의 이번 항목만 제거한다.
+  - 다음: 공통 조회 계약·입력 상한을 합의하고, iOS 26 실기기에서 예약 한도·중첩·재설치 동작을 확인한다.
+
 ## 2026-11-22 위젯 수정 포함 배포용 1.1.0(9)
 
 - [DONE] (FE/릴리스) 사용자 요청에 따라 위젯 시간 문구·일요일 시작 수정이 포함된 App Store 배포용 IPA를 생성한다.
