@@ -23,6 +23,7 @@ import 'core/push/push_providers.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/data/services/firebase_phone_auth_service.dart';
 import 'features/home_widget/application/widget_sync_coordinator.dart';
+import 'features/shift_alarm/application/shift_alarm_coordinator.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -129,6 +130,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
     if (state == AppLifecycleState.resumed) {
       ref.read(pushCoordinatorProvider).onAppResumed();
       unawaited(ref.read(widgetSyncCoordinatorProvider).sync());
+      unawaited(ref.read(shiftAlarmProvider.notifier).sync());
     }
   }
 
@@ -143,6 +145,13 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
         final is_ready =
             next.status == AuthStatus.authenticated &&
             !next.requires_profile_setup;
+        final alarm_coordinator = ref.read(shiftAlarmProvider.notifier);
+        if (is_ready && next.user != null) {
+          alarm_coordinator.setSession(next.user!.id, next.user!.timezone);
+        } else {
+          alarm_coordinator.pauseSession();
+          unawaited(alarm_coordinator.sync());
+        }
         unawaited(
           ref
               .read(widgetSyncCoordinatorProvider)

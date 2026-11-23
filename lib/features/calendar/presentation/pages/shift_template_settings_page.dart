@@ -1,10 +1,13 @@
 // ignore_for_file: non_constant_identifier_names
 
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/shift_type_api_model.dart';
+import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
 import '../providers/shift_template_settings_provider.dart';
 import '../providers/shift_types_provider.dart';
 import '../widgets/shift_type_card.dart';
@@ -62,63 +65,129 @@ class _ShiftTemplateSettingsPageState
   /// 근무 타입 추가
   Future<void> _addShiftType() async {
     final state = ref.read(shiftTemplateSettingsProvider);
-
-    // 최대 10개 제한 체크
     if (state.shiftTypes.length >= _maxShiftTypes) {
       _showErrorDialog('근무 타입은 최대 $_maxShiftTypes개까지 설정할 수 있습니다.');
       return;
     }
 
-    await Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push<CreateShiftTypeRequest>(
-      CupertinoPageRoute(
-        builder: (_) => ShiftTypeFormModal(
-          existingTypes: state.shiftTypes,
-          onCreate: (request) async {
-            final success = await ref
-                .read(shiftTemplateSettingsProvider.notifier)
-                .createShiftType(request);
-            if (!success) {
-              return _getErrorMessage(
-                ref.read(shiftTemplateSettingsProvider).error,
-              );
-            }
-            ref.invalidate(shiftTypesProvider);
-            return null;
-          },
-        ),
-      ),
-    );
+    ShiftTypeApiModel? saved;
+    final request = await Navigator.of(context, rootNavigator: true)
+        .push<CreateShiftTypeRequest>(
+          CupertinoPageRoute(
+            builder: (_) => Consumer(
+              builder: (context, ref, _) => ShiftTypeFormModal(
+                existingTypes: state.shiftTypes,
+                alarm_state: ref.watch(shiftAlarmProvider),
+                onRequestAlarmAuthorization: _requestAlarmAuthorization,
+                onOpenAlarmSettings: _openAlarmSettings,
+                onCreate: (request) async {
+                  final success = await ref
+                      .read(shiftTemplateSettingsProvider.notifier)
+                      .createShiftType(request);
+                  if (!success) {
+                    return _getErrorMessage(
+                      ref.read(shiftTemplateSettingsProvider).error,
+                    );
+                  }
+                  saved = ref
+                      .read(shiftTemplateSettingsProvider)
+                      .shiftTypes
+                      .last;
+                  ref.invalidate(shiftTypesProvider);
+                  return null;
+                },
+              ),
+            ),
+          ),
+        );
+    if (mounted && request != null && saved != null) {
+      await _showAlarmSaveResult(saved!, request.alarm_changes);
+    }
   }
 
   /// 근무 타입 편집: 실패 시 폼 입력을 보존하고 저장 성공 후에만 닫는다.
   Future<void> _editShiftType(ShiftTypeApiModel shiftType) async {
     final state = ref.read(shiftTemplateSettingsProvider);
-    await Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push<UpdateShiftTypeRequest>(
-      CupertinoPageRoute(
-        builder: (_) => ShiftTypeFormModal(
-          shiftType: shiftType,
-          existingTypes: state.shiftTypes,
-          onUpdate: (request) async {
-            final updated = await ref
-                .read(shiftTemplateSettingsProvider.notifier)
-                .updateShiftType(shiftType.shiftTypeId, request);
-            if (updated == null) {
-              return _getErrorMessage(
-                ref.read(shiftTemplateSettingsProvider).error,
-              );
-            }
-            ref
-                .read(shiftTypeDisplayUpdatesProvider.notifier)
-                .applyUpdate(previous_type: shiftType, updated_type: updated);
-            return null;
-          },
-        ),
+    ShiftTypeApiModel? saved;
+    final request = await Navigator.of(context, rootNavigator: true)
+        .push<UpdateShiftTypeRequest>(
+          CupertinoPageRoute(
+            builder: (_) => Consumer(
+              builder: (context, ref, _) => ShiftTypeFormModal(
+                shiftType: shiftType,
+                existingTypes: state.shiftTypes,
+                alarm_state: ref.watch(shiftAlarmProvider),
+                onRequestAlarmAuthorization: _requestAlarmAuthorization,
+                onOpenAlarmSettings: _openAlarmSettings,
+                onUpdate: (request) async {
+                  final updated = await ref
+                      .read(shiftTemplateSettingsProvider.notifier)
+                      .updateShiftType(shiftType.shiftTypeId, request);
+                  if (updated == null) {
+                    return _getErrorMessage(
+                      ref.read(shiftTemplateSettingsProvider).error,
+                    );
+                  }
+                  saved = updated;
+                  ref
+                      .read(shiftTypeDisplayUpdatesProvider.notifier)
+                      .applyUpdate(
+                        previous_type: shiftType,
+                        updated_type: updated,
+                      );
+                  return null;
+                },
+              ),
+            ),
+          ),
+        );
+    if (mounted && request != null && saved != null) {
+      await _showAlarmSaveResult(saved!, request.alarm_changes);
+    }
+  }
+
+  void _requestAlarmAuthorization() {
+    unawaited(ref.read(shiftAlarmProvider.notifier).requestAuthorization());
+  }
+
+  void _openAlarmSettings() {
+    unawaited(ref.read(shiftAlarmProvider.notifier).openSettings());
+  }
+
+  Future<void> _showAlarmSaveResult(
+    ShiftTypeApiModel saved,
+    Map<String, Object> changes,
+  ) async {
+    if (changes.isEmpty) return;
+    final settings = saved.alarm_settings?.toJson();
+    final confirmed = changes.entries.every(
+      (entry) => settings?[entry.key] == entry.value,
+    );
+    if (confirmed) await ref.read(shiftAlarmProvider.notifier).sync();
+    if (!mounted) return;
+    final status = ref.read(shiftAlarmProvider).status;
+    final message = !confirmed
+        ? '근무 타입을 저장했어요. 서버에서 알람 설정을 확인하지 못했어요.'
+        : switch (status) {
+            ShiftAlarmStatus.verified => '알람 설정을 저장했고 기기 예약을 확인했어요.',
+            ShiftAlarmStatus.empty => '알람 설정을 저장했어요. 현재 예약할 출근 알람이 없어요.',
+            ShiftAlarmStatus.partial =>
+              '알람 설정을 저장했어요. 일부 예약은 내 출근 알람에서 확인해 주세요.',
+            ShiftAlarmStatus.permission =>
+              '알람 설정을 저장했어요. 예약하려면 이 기기에서 알람을 허용해 주세요.',
+            _ => '알람 설정을 저장했어요. 내 출근 알람에서 기기 예약 상태를 다시 확인해 주세요.',
+          };
+    await showCupertinoDialog<void>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('출근 알람 설정'),
+        content: Text(message),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('확인'),
+          ),
+        ],
       ),
     );
   }

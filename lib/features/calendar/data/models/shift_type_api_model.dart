@@ -3,6 +3,7 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../../core/utils/color_parser.dart';
+import '../../../shift_alarm/domain/shift_alarm_settings.dart';
 
 /// API 응답의 근무 타입 정보 모델
 class ShiftTypeApiModel {
@@ -17,6 +18,7 @@ class ShiftTypeApiModel {
   final String? endTime; // "15:00:00" 형식
   final bool crossesMidnight;
   final int durationMinutes;
+  final ShiftAlarmSettings? alarm_settings;
 
   ShiftTypeApiModel({
     required this.shiftTypeId,
@@ -30,6 +32,7 @@ class ShiftTypeApiModel {
     this.endTime,
     required this.crossesMidnight,
     required this.durationMinutes,
+    this.alarm_settings,
   }) : baseColor = baseColor ?? color;
 
   factory ShiftTypeApiModel.fromJson(Map<String, dynamic> json) {
@@ -55,6 +58,7 @@ class ShiftTypeApiModel {
       endTime: json['end_time'] as String?,
       crossesMidnight: json['crosses_midnight'] as bool,
       durationMinutes: json['duration_minutes'] as int,
+      alarm_settings: ShiftAlarmSettings.readOptional(json),
     );
   }
 
@@ -140,6 +144,7 @@ class CreateShiftTypeRequest {
   final String? startTime; // "HH:mm:ss" 형식
   final String? endTime; // "HH:mm:ss" 형식
   final int? sortOrder;
+  final Map<String, Object> alarm_changes;
 
   CreateShiftTypeRequest({
     required this.code,
@@ -150,6 +155,7 @@ class CreateShiftTypeRequest {
     this.startTime,
     this.endTime,
     this.sortOrder,
+    this.alarm_changes = const {},
   });
 
   Map<String, dynamic> toJson() {
@@ -163,7 +169,7 @@ class CreateShiftTypeRequest {
     if (startTime != null) json['start_time'] = startTime;
     if (endTime != null) json['end_time'] = endTime;
     if (sortOrder != null) json['sort_order'] = sortOrder;
-    return json;
+    return json..addAll(alarm_changes);
   }
 }
 
@@ -192,6 +198,8 @@ class UpdateShiftTypeRequest {
   final String? startTime; // "HH:mm:ss" 형식 또는 null
   final String? endTime; // "HH:mm:ss" 형식 또는 null
   final int? sortOrder;
+  final Map<String, Object> alarm_changes;
+  final bool include_times;
 
   UpdateShiftTypeRequest({
     this.code,
@@ -202,6 +210,8 @@ class UpdateShiftTypeRequest {
     this.startTime,
     this.endTime,
     this.sortOrder,
+    this.alarm_changes = const {},
+    this.include_times = true,
   });
 
   Map<String, dynamic> toJson() {
@@ -214,15 +224,13 @@ class UpdateShiftTypeRequest {
       base_color: baseColor,
       color_intensity: colorIntensity,
     );
-    // 시간 필드: Partial update이지만 시간은 특별 처리
-    // - 둘 다 null이면 스케줄 삭제를 위해 명시적으로 null 전송
-    // - 둘 다 값이 있으면 스케줄 업데이트/생성
-    // - 하나만 null이면 validation error (클라이언트에서 체크)
-    // 시간 필드는 항상 포함 (변경 여부와 관계없이)
-    json['start_time'] = startTime;
-    json['end_time'] = endTime;
+    // 기존 호출은 시간 쌍을 포함하며, 명시적 null은 시간 해제다.
+    if (include_times) {
+      json['start_time'] = startTime;
+      json['end_time'] = endTime;
+    }
     if (sortOrder != null) json['sort_order'] = sortOrder;
-    return json;
+    return json..addAll(alarm_changes);
   }
 }
 

@@ -9,7 +9,9 @@ import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_error_handler.dart';
 import '../models/work_shift_api_model.dart';
+import '../../../shift_alarm/domain/shift_alarm_schedule.dart';
 import '../../../home_widget/application/widget_sync_coordinator.dart';
+import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
 
 /// WorkShiftService Provider
 final workShiftServiceProvider = Provider<WorkShiftService>((ref) {
@@ -18,6 +20,7 @@ final workShiftServiceProvider = Provider<WorkShiftService>((ref) {
     dio,
     on_changed: () {
       unawaited(ref.read(widgetSyncCoordinatorProvider).sync(force: true));
+      ref.read(shiftAlarmProvider.notifier).onDataChanged();
     },
   );
 });
@@ -54,6 +57,62 @@ class WorkShiftService {
     } on DioException catch (e) {
       throw handleApiError(e);
     }
+  }
+
+  Future<List<ShiftAlarmWork>> getWorkShiftsForAlarms({
+    required DateTime start_date,
+    required DateTime end_date,
+    CancelToken? cancel_token,
+  }) async {
+    try {
+      final response = await _dio.get<Object?>(
+        ApiConstants.work_shifts,
+        queryParameters: {
+          'start_date': _formatDate(start_date),
+          'end_date': _formatDate(end_date),
+          'include_alarm_settings': true,
+        },
+        options: Options(headers: {'Cache-Control': 'no-cache'}),
+        cancelToken: cancel_token,
+      );
+      if (response.data case {
+        'success': true,
+        'data': {
+          'alarm_settings_version': final int version,
+          'work_shifts': final List rows,
+        },
+      } when version == 1) {
+        final rows_by_id = <String>{};
+        final dates = <DateTime>{};
+        return [
+          for (final row in rows)
+            _parseAlarmRow(row, start_date, end_date, rows_by_id, dates),
+        ];
+      }
+      throw const FormatException('서버의 출근 알람 계약을 확인할 수 없습니다.');
+    } on DioException catch (error) {
+      throw handleApiError(error);
+    }
+  }
+
+  ShiftAlarmWork _parseAlarmRow(
+    Object? row,
+    DateTime start_date,
+    DateTime end_date,
+    Set<String> rows_by_id,
+    Set<DateTime> dates,
+  ) {
+    if (row is! Map<String, dynamic>) {
+      throw const FormatException('출근 알람 근무표 형식 오류');
+    }
+    final work = ShiftAlarmWork.fromJson(row);
+    if (work.date.isBefore(start_date) ||
+        work.date.isAfter(end_date) ||
+        !rows_by_id.add(work.id) ||
+        !dates.add(work.date)) {
+      throw const FormatException('출근 알람 근무표 범위 또는 중복 오류');
+    }
+    return work;
   }
 
   /// 근무표 생성/수정 (UPSERT)

@@ -1,5 +1,16 @@
 # 작업 로그
 
+## 2026-11-23~24 자동 출근 알람 프론트엔드
+
+- [DONE] (FE/iOS) Flutter 알람 설정·예약 확인과 Swift AlarmKit을 구현했다.
+  - 목적: 본인 근무표와 설정에 맞춰 실제로 예약된 출근 알람을 확인하고 갱신한다.
+  - 변경·영향: 기존 타입 폼에 알람 옵션과 미리보기를 추가하고 설정에서 ‘내 출근 알람’과 테스트 예약을 제공한다. 로그인·복귀·근무 저장·권한·시간대에 맞춰 미래 30일 예약을 대조한다. iOS 26 미만 및 API 계약 미확인 기기는 알람 편집을 잠근다. 기능 도입에 따른 앱 상태와 정책은 ADR-0114를 따른다.
+  - 범위: Flutter 인증·캘린더·알람 화면과 iOS Runner. 인접 백엔드 커밋 `af6d9a7`의 본인 조회와 부분 수정 계약을 대조했다. 기존 위젯·릴리스와 알람 계획서 변경분은 `02bcb3d`, `5bc6f3c`로 커밋했다.
+  - 파일: `lib/features/shift_alarm/`, `ios/Runner/ShiftAlarmBridge.swift`, `test/features/shift_alarm/shift_alarm_test.dart`와 기존 연결 파일. 파일별 역할·의존성과 사용 예는 [프론트엔드 계획](SHIFT_ALARM_FRONTEND_IMPLEMENTATION_PLAN.md)에 기록했다.
+  - 테스트: 전체 Flutter 731 통과·기존 1 건너뜀. 재현 명령은 `flutter test --no-pub --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=stage-key-fixture`다. 변경 파일 포맷과 정적 분석, iOS 15 deployment target의 arm64 Swift 타입 검사, 지정 arm64 시뮬레이터 Runner 빌드, AlarmKit 약한 링크와 plist를 확인했다.
+  - 롤백: `SHIFT_ALARMS_ENABLED=false` 빌드를 통해 앱 재실행 시 관리 예약을 정리한다. 이미 기기에 예약이 남은 상태에서는 브리지와 정리 경로를 포함한 복구 빌드를 먼저 사용한다.
+  - 다음: iOS 27.0 시뮬레이터의 별도 AlarmKit 앱은 권한 거부를 반환했다. Stage DB/API 배포 후 지원 iPhone에서 실제 예약·울림·권한 회복·예약 한도·재설치를 인수하고 TestFlight에서 검증한다.
+
 ## 2026-11-23 자동 출근 알람 구현 계획 검토
 
 - [DONE] (FE/iOS/BE/DB) 첨부 1.0 계획서를 현재 코드·스키마와 대조하고 프론트엔드와 백엔드·DB 구현 계획서를 작성했다.

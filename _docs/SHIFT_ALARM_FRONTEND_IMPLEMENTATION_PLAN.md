@@ -1,8 +1,10 @@
 # 자동 출근 알람 프론트엔드 구현 계획
 
-작성일 2026-11-23 · 구현 전 검토 및 협의안
+작성일 2026-11-23 · 프론트엔드 구현 2026-11-24
 
 이 문서는 Flutter 근무 타입 폼, Riverpod 예약 동기화, Swift AlarmKit 브리지와 실기기 인수를 다룬다. 근무 설정은 서버에 저장하고 각 iPhone은 실제 시스템 알람의 예약·취소와 검증을 담당한다. iOS 26 이상에서 사용하며 Runner의 최소 배포 대상 iOS 15를 유지한다. 설정 필드, 오류, 조회 응답 예시는 [백엔드·DB 계획](SHIFT_ALARM_BACKEND_DB_IMPLEMENTATION_PLAN.md)을 기준으로 맞춘다.
+
+Flutter·Swift 구현과 모의 검증을 완료했다. 본인 조회 옵션과 1,440분/33일 경계는 서버 커밋 `af6d9a7`과 일치한다. iOS 27.0 시뮬레이터의 분리된 AlarmKit 앱은 권한 거부를 반환했다. 실제 예약·울림·한도·재설치 동작은 지원 iPhone과 Stage가 준비된 뒤 인수한다. [ADR-0114](DECISIONS.md#adr-0114-출근-알람은-본인-근무표의-실제-시작-시각으로-기기에서-관리한다)
 
 ## 현재 앱에서 연결할 경로
 
@@ -30,14 +32,14 @@
 - MethodChannel로 지원 여부, 권한 조회·요청, 예약, 취소, 실제 목록, 앱 설정 열기를 연결한다. EventChannel로 `alarmUpdates`와 `authorizationUpdates`를 관찰하고 구독을 해제한다. 권한 변경은 동기화에, 목록 이벤트는 화면 갱신에 사용한다. 동기화에서 발생시킨 이벤트가 재예약 루프를 만들지 않게 한다. 브리지는 `#available(iOS 26.0, *)`로 분기하고, 지원하지 않는 플랫폼은 Dart에서 채널 호출 전에 판정한다. [Apple AlarmManager](https://developer.apple.com/documentation/alarmkit/alarmmanager)
 - Runner에 `NSAlarmKitUsageDescription`을 추가한다. 권한 문구는 “근무 시작 시간에 맞춰 출근 알람을 자동으로 설정하기 위해 사용합니다.”다. Swift는 UTC epoch 밀리초를 `Date`로 받아 `Alarm.Schedule.fixed(Date)`로 일회성 예약한다. 제목에 근무 타입과 계산에 사용한 출근 시간을 넣고 시스템 중지 동작을 사용한다. iOS 26.0과 26.1 이상에서 사용할 Alert 생성자가 다르므로 availability에 맞춰 분기한다. 이번에는 기본 Alert만 사용한다. [Apple 권한 안내](https://developer.apple.com/documentation/bundleresources/information-property-list/nsalarmkitusagedescription), [WWDC AlarmKit 소개](https://developer.apple.com/videos/play/wwdc2025/230/), [Apple Alert API](https://developer.apple.com/documentation/alarmkit/alarmpresentation/alert-swift.struct)
 - 논리 키는 API 환경, 사용자 ID, 영속적 `work_shift_id`, 반복 인덱스다. 기존 `uuid` 패키지의 고정 네임스페이스로 안정적인 UUID를 생성하는 방안을 적용한다. 로컬 저널은 계정, 키, UUID, 예약 시각, 구성 식별값, 작업 중/확인/취소 재시도 상태를 버전 있는 형태로 저장한다. 앱 전용 파일을 원자적으로 교체하고 예약·취소 전에 작업을 기록한다. 로그와 저널에는 근무 메모·토큰을 쓰지 않는다.
-- `AlarmManager.alarms`에서 ID·고정 시각·상태를 받아 대조한다. SDK의 `Alarm`은 예약 때 보낸 구성 메타데이터를 공개하지 않는다. 앱 전용 목록에 출근·테스트 알람만 존재한다는 전제를 PoC에서 확인한다. 전제가 충족되면 매핑 유실 시 정상 서버 스냅샷에서 기대 UUID를 다시 계산하고, 같은 ID의 시각·구성이 확인되지 않는 예약이나 고아 예약을 정리한 뒤 미래 건만 다시 만든다. 권한·목록을 확인하지 못하거나 소유권이 불명확하면 예약 변경을 보류하고 ‘확인 필요’를 표시한다. [Apple 실제 알람 조회](https://developer.apple.com/documentation/alarmkit/alarmmanager/alarms)
+- `AlarmManager.alarms`에서 ID·고정 시각·상태를 받아 대조한다. SDK의 `Alarm`은 예약 때 보낸 구성 메타데이터를 공개하지 않는다. 근무 예약은 결정적 UUID의 고정 접두사로, 테스트 예약은 전용 UUID로 구별한다. 매핑 유실 시 유효한 서버 스냅샷에서 기대 UUID를 다시 계산하고, 관리 ID의 구성이나 연결을 확인할 수 없으면 해당 미래 예약을 취소한 뒤 다시 만든다. 권한·목록을 확인하지 못하면 예약 변경을 보류하고 ‘확인 필요’를 표시한다. [Apple 실제 알람 조회](https://developer.apple.com/documentation/alarmkit/alarmmanager/alarms)
 
 ## 3. 30일 예약 계산과 동기화
 
 ### 시간 계산
 
 1. 위젯의 기존 정책을 참고해 유효한 사용자 IANA 시간대를 우선하고 없거나 잘못된 경우 기기 IANA 시간대를 사용한다. 둘 다 해석할 수 없으면 ‘확인 필요’로 처리한다. `work_date`는 달력 날짜로 보존하고 해당 근무가 참조하는 `start_time`을 합쳐 절대 시각으로 바꾼다. 야간 근무의 다음 날 종료는 시작일을 옮기지 않는다.
-2. 서머타임 정책은 중복 시각의 첫 번째 발생을 사용하고 존재하지 않는 시각은 누락 사유로 표시하는 안을 제안한다. 달력 날짜·시간을 역변환해 검증한다. 유효한 프로필 시간대가 있으면 기기 시간대만 바뀔 때도 동일한 근무 시작 기준을 적용한다. 시스템 고정 예약은 절대 시각으로 유지된다. [WWDC 고정 예약 설명](https://developer.apple.com/videos/play/wwdc2025/230/)
+2. 서머타임 중복 시각의 첫 번째 발생을 사용하고 존재하지 않는 시각은 누락으로 표시한다. 달력 날짜·시간을 역변환해 검증한다. 유효한 프로필 시간대가 있으면 기기 시간대만 바뀔 때도 동일한 근무 시작 기준을 적용한다. 시스템 고정 예약은 절대 시각으로 유지된다. [WWDC 고정 예약 설명](https://developer.apple.com/videos/play/wwdc2025/230/)
 3. 출근 절대 시각에서 선행 분을 빼고, 반복 인덱스 0부터 `횟수 - 1`까지 간격을 더한다. 실제 알람 시각에 `now < alarm_at ≤ now + 30 × 24시간`을 적용한다. OFF와 시작 시간 없는 근무는 제외한다. 사용자 정의 타입도 같은 규칙을 사용한다.
 4. 본인 근무표 조회 시작일은 소유자 시간대의 오늘, 종료일은 `now + 30 × 24시간 + 최대 선행 시간`을 같은 시간대의 날짜로 변환한 날이다. 양끝을 포함한다. 반복은 첫 시각 이후에 오므로 선행 여유는 최대 선행 시간으로 계산한다. 제안 상한 1,440분과 API 최대 33일을 기준으로 DST·월·연도 경계를 검증한다. 11월 25일 00:30 근무의 60분 전은 11월 24일 23:30이며, 종료 경계 다음 날 근무도 알람이 범위 안이면 포함한다.
 
@@ -55,22 +57,23 @@
 - ‘상태 다시 확인’은 동일한 동기화를 실행한다. ‘알람 테스트’는 1분 뒤 전용 ID로 일회성 알람 하나를 등록하고 실제 목록으로 확인한다. 테스트는 출근 개수에서 제외하고 중복 탭을 막는다. 종료·만료·계정 변경에 맞춰 남은 테스트 예약을 정리한다. 한도에 도달하면 오류를 안내하고 기존 출근 예약을 유지한다.
 - 최초 조회에는 스피너를 사용하고 갱신 중에는 마지막 확인 결과를 표시한다. 접근성 이름, 큰 글자 줄바꿈, 320px 화면과 VoiceOver 읽기 순서를 검증한다. 앱 생명주기·화면 구독은 dispose에서 해제한다. 운영 기록에 오류 코드·작업 종류·건수를 사용한다.
 
-## 구현 순서와 신규 파일 배치 제안
+## 구현 경로와 신규 파일
 
 | 순서 | 파일·범위 | 역할과 사용 예 |
 | --- | --- | --- |
-| FE 0 | 격리 브리지 PoC | 대상 SDK와 iOS 26.0 및 최신 지원 실기기에서 권한, 시스템 표시, 앱 강제 종료·잠금·무음·집중 모드·재시동, 예약 한도, 중첩, 재설치 후 목록을 확인한다. 매핑 유실 복구의 소유권 조건을 이 단계에서 확정한다. |
-| FE 1 | 기존 타입 폼·DTO, `lib/features/shift_alarm/domain/` | iOS 설정 입력과 공용 계산 규칙을 연결한다. 시계와 시간대를 주입해 미리보기와 실제 계산을 같은 규칙으로 테스트한다. |
-| FE 2 | `ios/Runner/ShiftAlarmBridge.swift`, `lib/features/shift_alarm/data/` | Runner 채널과 Flutter의 조회·저장소 어댑터를 연결한다. 예를 들어 ‘실제 목록 조회’로 시스템 예약을 확인하고 앱 종료 뒤 저널을 복원한다. |
-| FE 3 | `lib/features/shift_alarm/application/` | Riverpod coordinator에서 계정, 조회, 차이 반영, 검증 상태와 오류를 관리한다. 복귀와 저장 성공 콜백은 같은 동기화를 호출한다. |
-| FE 4 | `lib/features/shift_alarm/presentation/`, 기존 `SettingsPage` | 로그인/가입 완료 계정의 설정에 페이지를 연결하고, 페이지에서 동기화 상태를 관찰하고 수동 확인·테스트를 시작한다. |
-| FE 5 | Flutter·Runner 테스트, Stage, TestFlight | 기존 폼·설정·인증 테스트와 아래 인수 항목을 실행한다. Stage DB/API 계약을 인수한 뒤 앱을 활성화한다. 신규 파일이 확정되면 컨텍스트와 작업 일지에 파일별 역할·의존성·사용 예를 기록한다. |
+| FE 0 | 격리 AlarmKit 검증 | SDK 타입 검사와 시뮬레이터 권한 거부를 확인했다. iOS 26.0·최신 지원 실기기의 예약, 강제 종료·잠금·무음·집중 모드·재시동, 한도·중첩·재설치를 인수한다. |
+| FE 1 | `domain/shift_alarm_settings.dart`, `domain/shift_alarm_schedule.dart` | 설정·부분 변경은 기존 CRUD DTO와 폼이 공유한다. 예약 계산은 `timezone`과 `uuid`를 사용한다. 예를 들어 `planShiftAlarms`에 시계 기준과 소유자 IANA 시간대를 전달한다. |
+| FE 2 | `ios/Runner/ShiftAlarmBridge.swift` | Runner 엔진의 Flutter 채널과 AlarmKit을 연결한다. `list`로 시스템 예약을 읽고 iOS 백업 대상에서 제외된 앱 전용 파일에 저널을 원자적으로 기록한다. |
+| FE 2 | `data/shift_alarm_platform.dart`, `data/shift_alarm_journal.dart` | 플랫폼 채널과 테스트 어댑터의 호출 계약을 정의한다. 저널은 JSON 버전·계정·UUID·시각·구성 식별자·작업 상태를 복원한다. 앱이 다시 시작하면 저널과 시스템 목록을 비교한다. |
+| FE 3 | `application/shift_alarm_coordinator.dart` | Riverpod 상태, 인증 Dio 본인 조회, 권한과 계정 수명, 예약 대조를 연결한다. 근무 변경 콜백의 `onDataChanged`는 진행 중 조회를 무효화하고 다시 읽는다. |
+| FE 4 | `presentation/shift_alarm_form_section.dart`, `presentation/shift_alarm_page.dart` | 기존 공용 폼의 알람 설정·미리보기와 예약 확인 페이지다. AppTheme와 coordinator 상태에 의존하며 ‘상태 다시 확인’과 ‘알람 테스트’에서 사용한다. |
+| FE 5 | `test/features/shift_alarm/shift_alarm_test.dart` | Flutter test, 모의 Dio·플랫폼 채널과 주입 시계로 서버 계약, 계산, 기기 동기화, 좁은 화면·가로·큰 글자를 검증한다. `flutter test --no-pub test/features/shift_alarm`로 재현한다. |
 
 ## 인수와 복구
 
-착수 전에 선행·간격 상한과 서머타임 규칙을 합의한다. 실기기 PoC의 한도·재설치 결과를 확인한 뒤 중복 방지·정리 정책을 확정한다.
+실기기 검증의 한도·재설치 결과를 확인한 뒤 복구 정책을 재평가한다.
 
-- [ ] Flutter에서 공통 기본값·필드 생략, 반복 1~5회와 잘못된 조합, 자정 전날, 현재 시각 제외와 30일 끝 포함, 월/연도·DST 경계, 같은 코드의 타입, 버전별 시작 시각을 확인한다.
-- [ ] 모의 Dio·AlarmKit으로 서버 장애, API 버전 부재, 저장 성공/예약 실패, 시스템 목록 읽기 실패, 한도 초과, 동기화 경합·도중 종료·재시도·중복 방지, 계정 전환·탈퇴·오프라인 로그아웃, 테스트 알람 격리를 확인한다. 기존 `shift_type_form_modal_test.dart`, `shift_template_settings_provider_test.dart`, `settings_page_test.dart`, `auth_provider_test.dart`와 전체 `flutter test`·정적 분석을 실행한다.
+- [x] Flutter에서 공통 기본값·필드 생략, 반복 조합, 자정 전날, 현재 시각 제외와 30일 끝 포함, DST 경계와 본인 근무 응답의 시작 시각을 검증했다.
+- [x] 모의 Dio·AlarmKit으로 서버 장애와 구버전, 시스템 목록·취소 실패, 한도, 동시 요청, 매핑 유실·계정 전환·오프라인 로그아웃과 테스트 알람 격리를 검증했다. 기존 타입 폼·설정·인증 및 전체 Flutter 회귀 결과는 WORKLOG를 따른다.
 - [ ] Stage와 TestFlight에서 iOS 26.0/최신 지원 iOS의 실제 울림과 중지, 다중 알람 중첩, 권한 철회 및 재허용, 기기 재시동, 앱 재설치·저장소 유실, 다른 계정 알람 취소, 30일 보충·한도 시 부분 예약 안내를 인수한다. iOS 26 미만과 Android의 폼·설정·기동도 확인한다.
-- [ ] 기능 중단 시 브리지와 정리 경로를 유지하는 앱 업데이트로 다음 실행/복귀에 출근·테스트 예약을 취소한다. 앱을 열지 않은 기기에는 기존 예약이 남을 수 있다. 서버 사용자 설정은 복구를 위해 보존한다.
+- [x] 기능 중지용 앱은 `--dart-define=SHIFT_ALARMS_ENABLED=false`로 빌드한다. 다음 실행·복귀에 확인 가능한 출근·테스트 예약을 취소하고 새 예약을 보류한다. 시뮬레이션으로 정리 범위와 신규 요청 차단을 확인했다. 앱을 열지 않은 기기에는 기존 예약이 남을 수 있다.

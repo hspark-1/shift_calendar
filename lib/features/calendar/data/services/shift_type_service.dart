@@ -10,6 +10,7 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_error_handler.dart';
 import '../models/shift_type_api_model.dart';
 import '../../../home_widget/application/widget_sync_coordinator.dart';
+import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
 
 /// ShiftTypeService Provider
 final shiftTypeServiceProvider = Provider<ShiftTypeService>((ref) {
@@ -18,6 +19,7 @@ final shiftTypeServiceProvider = Provider<ShiftTypeService>((ref) {
     dio,
     on_changed: () {
       unawaited(ref.read(widgetSyncCoordinatorProvider).sync(force: true));
+      ref.read(shiftAlarmProvider.notifier).onDataChanged();
     },
   );
 });
@@ -54,7 +56,9 @@ class ShiftTypeService {
         ApiConstants.shift_types,
         data: request.toJson(),
       );
-      return CreateShiftTypeResponse.fromJson(response.data);
+      final result = CreateShiftTypeResponse.fromJson(response.data);
+      on_changed?.call();
+      return result;
     } on DioException catch (e) {
       throw handleApiError(e);
     }

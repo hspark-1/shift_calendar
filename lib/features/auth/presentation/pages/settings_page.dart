@@ -9,6 +9,7 @@ import '../../../../core/utils/privacy_policy.dart';
 import '../../../../core/widgets/profile_image.dart';
 import '../../domain/entities/user.dart';
 import '../../../calendar/presentation/pages/shift_template_settings_page.dart';
+import '../../../shift_alarm/presentation/shift_alarm_page.dart';
 import '../providers/auth_provider.dart';
 import 'profile_setup_page.dart';
 
@@ -237,6 +238,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   title: '근무 패턴 설정',
                   onTap: _openShiftPatternSettings,
                 ),
+                if (user != null && !auth_state.requires_profile_setup)
+                  _buildSettingsRow(
+                    icon: CupertinoIcons.bell,
+                    title: '내 출근 알람',
+                    onTap: () => Navigator.of(context).push(
+                      CupertinoPageRoute<void>(
+                        builder: (_) => const ShiftAlarmPage(),
+                      ),
+                    ),
+                  ),
               ],
             ),
             SizedBox(height: 24),

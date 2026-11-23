@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/shift_type_api_model.dart';
+import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
+import '../../../shift_alarm/domain/shift_alarm_settings.dart';
+import '../../../shift_alarm/presentation/shift_alarm_form_section.dart';
 import 'shift_color_picker_page.dart';
 import 'time_picker_sheet.dart';
 
@@ -59,10 +62,16 @@ class ShiftTypeFormModal extends StatefulWidget {
     required this.existingTypes,
     this.onCreate,
     this.onUpdate,
+    this.alarm_state,
+    this.onRequestAlarmAuthorization,
+    this.onOpenAlarmSettings,
   });
 
   final Future<String?> Function(CreateShiftTypeRequest request)? onCreate;
   final Future<String?> Function(UpdateShiftTypeRequest request)? onUpdate;
+  final ShiftAlarmState? alarm_state;
+  final VoidCallback? onRequestAlarmAuthorization;
+  final VoidCallback? onOpenAlarmSettings;
 
   @override
   State<ShiftTypeFormModal> createState() => _ShiftTypeFormModalState();
@@ -85,6 +94,15 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
   String? _name_error;
   String? _code_error;
   String? _time_error;
+  String? _alarm_error;
+  final _alarm_section_key = GlobalKey();
+  late final _original_alarm =
+      widget.shiftType?.alarm_settings ?? const ShiftAlarmSettings();
+  late ShiftAlarmSettings _alarm_settings = _original_alarm;
+
+  bool get _can_edit_alarm =>
+      widget.alarm_state?.can_edit == true &&
+      (widget.shiftType == null || widget.shiftType?.alarm_settings != null);
   final _name_section_key = GlobalKey();
   final _code_section_key = GlobalKey();
   final _time_section_key = GlobalKey();
@@ -333,6 +351,14 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
       _time_error = _has_time && (_startTime == null || _endTime == null)
           ? '시작 시간과 종료 시간을 모두 선택해주세요.'
           : null;
+      final changed_alarm = _alarm_settings
+          .changesFrom(_original_alarm)
+          .isNotEmpty;
+      _alarm_error = changed_alarm && !_can_edit_alarm
+          ? '서버 알람 설정을 확인한 뒤 다시 저장해 주세요.'
+          : !_alarm_settings.is_valid
+          ? '마지막 알람은 근무 시작 전이어야 해요.'
+          : null;
     });
     final has_duplicate = _hasDuplicateCode();
     _setDuplicateCodeVisibility(has_duplicate);
@@ -342,6 +368,8 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
         ? _code_section_key
         : _time_error != null
         ? _time_section_key
+        : _alarm_error != null
+        ? _alarm_section_key
         : null;
     if (error_key == null) return true;
     if (_name_error != null) {
@@ -373,7 +401,11 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
         ? _timeOfDayToTimeString(_endTime!)
         : null;
 
-    if (widget.shiftType == null) {
+    final alarm_changes = _can_edit_alarm
+        ? _alarm_settings.changesFrom(_original_alarm)
+        : const <String, Object>{};
+    final existing = widget.shiftType;
+    if (existing == null) {
       // 추가 모드
       await _submit(
         CreateShiftTypeRequest(
@@ -383,6 +415,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
           colorIntensity: _selectedColorIntensity,
           startTime: startTime,
           endTime: endTime,
+          alarm_changes: alarm_changes,
         ),
         widget.onCreate,
       );
@@ -396,6 +429,12 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
           colorIntensity: _didChangeColor ? _selectedColorIntensity : null,
           startTime: startTime,
           endTime: endTime,
+          alarm_changes: alarm_changes,
+          include_times:
+              alarm_changes.isEmpty ||
+              existing.startTime?.substring(0, 5) !=
+                  startTime?.substring(0, 5) ||
+              existing.endTime?.substring(0, 5) != endTime?.substring(0, 5),
         ),
         widget.onUpdate,
       );
@@ -489,6 +528,31 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                               _buildColorRow(),
                               const SizedBox(height: 20),
                               _buildTimeCard(),
+                              if (widget.alarm_state
+                                  case final ShiftAlarmState alarm_state) ...[
+                                const SizedBox(height: 20),
+                                ShiftAlarmFormSection(
+                                  key: _alarm_section_key,
+                                  state: alarm_state,
+                                  settings: _alarm_settings,
+                                  error: _alarm_error,
+                                  can_edit: _can_edit_alarm,
+                                  has_start: _has_time && _startTime != null,
+                                  start: _has_time && _startTime != null
+                                      ? Duration(
+                                          hours: _startTime!.hour,
+                                          minutes: _startTime!.minute,
+                                        )
+                                      : null,
+                                  onChanged: (settings) => setState(() {
+                                    _alarm_settings = settings;
+                                    _alarm_error = null;
+                                  }),
+                                  onRequestAuthorization:
+                                      widget.onRequestAlarmAuthorization,
+                                  onOpenSettings: widget.onOpenAlarmSettings,
+                                ),
+                              ],
                             ],
                           ),
                         ),
