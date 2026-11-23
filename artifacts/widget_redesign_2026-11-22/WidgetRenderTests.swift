@@ -26,6 +26,9 @@ final class WidgetRenderTests: XCTestCase {
         let long = snapshot(sample.shifts.map {
             WidgetShift(date: $0.date, code: "LONGSHIFT123", name: "아주 긴 사용자 정의 야간 근무", color: 0xFFFFFF00, start_time: "23:00", end_time: "07:00")
         })
+        let night = snapshot(sample.shifts.map {
+            WidgetShift(date: $0.date, code: "N", name: "나이트", color: 0xFF536DFE, start_time: "22:30", end_time: "07:00")
+        })
         let no_time = snapshot(sample.shifts.map {
             WidgetShift(date: $0.date, code: "OFF", name: "휴무", color: 0xFF90A4AE, start_time: nil, end_time: nil)
         })
@@ -43,14 +46,15 @@ final class WidgetRenderTests: XCTestCase {
             ("rectangular", .accessoryRectangular, CGSize(width: 172, height: 76)),
             ("inline", .accessoryInline, CGSize(width: 300, height: 32))
         ]
-        let variants = ["light", "dark", "large", "long", "long-large", "missing", "no-time", "logged-out", "expired", "uncached-next", "year", "narrow", "accented", "vibrant", "narrow-large", "next-work", "next-work-large", "no-events", "legacy", "many-events", "many-events-large", "many-events-narrow-large"]
+        let variants = ["light", "dark", "large", "long", "long-large", "missing", "no-time", "night", "sunday", "logged-out", "expired", "uncached-next", "year", "narrow", "accented", "vibrant", "narrow-large", "next-work", "next-work-large", "no-events", "legacy", "many-events", "many-events-large", "many-events-narrow-large"]
         for day in [ShiftWidgetDay.today, .tomorrow] {
             for (name, family, default_size) in families where day == .today || family != .systemMedium {
                 for variant in variants {
                     if variant.contains("narrow-large") && family != .accessoryRectangular && family != .systemSmall { continue }
                     if variant.hasPrefix("next-work") && family != .systemSmall { continue }
-                    let date = variant == "year" ? formatter.date(from: "2026-12-31T03:00:00Z")! : (variant == "expired" ? formatter.date(from: "2026-12-10T03:00:00Z")! : now)
-                    var data: ShiftWidgetSnapshot? = variant == "logged-out" ? nil : (variant.hasPrefix("next-work") ? next_work : (variant == "year" ? .sample(now: date) : (variant.hasPrefix("long") ? long : (variant == "missing" ? snapshot([]) : (variant == "no-time" ? no_time : (variant == "uncached-next" ? snapshot(sample.shifts, end: "2026-11-22") : sample))))))
+                    let date = variant == "sunday" ? formatter.date(from: "2026-11-22T03:00:00Z")! : variant == "year" ? formatter.date(from: "2026-12-31T03:00:00Z")! : (variant == "expired" ? formatter.date(from: "2026-12-10T03:00:00Z")! : now)
+                    var data: ShiftWidgetSnapshot? = variant == "logged-out" ? nil : (variant.hasPrefix("next-work") ? next_work : ((variant == "year" || variant == "sunday") ? .sample(now: date) : (variant.hasPrefix("long") ? long : (variant == "missing" ? snapshot([]) : (variant == "no-time" ? no_time : (variant == "uncached-next" ? snapshot(sample.shifts, end: "2026-11-22") : sample))))))
+                    if variant == "night" { data = night }
                     if variant == "no-events" { data = snapshot(sample.shifts, counts: [:]) }
                     if variant == "legacy" { data = snapshot(sample.shifts, legacy: true) }
                     if variant.hasPrefix("many-events") {

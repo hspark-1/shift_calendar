@@ -64,19 +64,19 @@ struct WidgetShift: Codable {
     let end_time: String?
 
     var time_label: String? {
-        formattedTime(include_overnight: true)
+        formattedTime()
     }
 
     var lock_time_label: String? {
-        formattedTime(include_overnight: false)
+        time_label
     }
 
-    private func formattedTime(include_overnight: Bool) -> String? {
+    private func formattedTime() -> String? {
         guard let start_time, let end_time,
               Self.isValidTime(start_time), Self.isValidTime(end_time) else { return nil }
         let start = String(start_time.prefix(5))
         let end = String(end_time.prefix(5))
-        return "\(start) - \(include_overnight && end < start ? "익일 " : "")\(end)"
+        return "\(start) - \(end)"
     }
 
     private static func isValidTime(_ value: String) -> Bool {
@@ -103,7 +103,7 @@ struct ShiftWidgetSnapshot: Codable {
     var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: timezone) ?? .current
-        calendar.firstWeekday = 2
+        calendar.firstWeekday = 1
         return calendar
     }
 
@@ -160,9 +160,9 @@ struct ShiftWidgetSnapshot: Codable {
 
     func weekDates(for date: Date, week_offset: Int = 0) -> [Date] {
         let day = calendar.startOfDay(for: date)
-        let offset = (calendar.component(.weekday, from: day) + 5) % 7
-        guard let monday = calendar.date(byAdding: .day, value: -offset + week_offset * 7, to: day) else { return [] }
-        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: monday) }
+        let offset = calendar.component(.weekday, from: day) - 1
+        guard let sunday = calendar.date(byAdding: .day, value: -offset + week_offset * 7, to: day) else { return [] }
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: sunday) }
     }
 
     /// 각 자정과 마지막 조회일 다음 날의 만료 entry를 함께 제공한다.
@@ -182,13 +182,13 @@ struct ShiftWidgetSnapshot: Codable {
     static func sample(now: Date = Date()) -> ShiftWidgetSnapshot {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
-        let offset = (calendar.component(.weekday, from: now) + 5) % 7
-        let monday = calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: now))!
+        let offset = calendar.component(.weekday, from: now) - 1
+        let sunday = calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: now))!
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = "yyyy-MM-dd"
-        let dates = (0..<14).map { calendar.date(byAdding: .day, value: $0, to: monday)! }
+        let dates = (0..<14).map { calendar.date(byAdding: .day, value: $0, to: sunday)! }
         let codes = ["D", "D", "E", "E", "N", "OFF", "OFF"]
         let shifts = dates.enumerated().map { index, date in
             let code = codes[index % 7]

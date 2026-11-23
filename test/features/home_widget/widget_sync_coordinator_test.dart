@@ -102,11 +102,11 @@ void main() {
     expect(snapshot.toJson()['schema_version'], 1);
   });
 
-  test('시간대의 날짜와 월요일·6주 범위를 사용하고 민감 필드를 제외한다', () {
+  test('시간대의 날짜와 일요일·6주 범위를 사용하고 민감 필드를 제외한다', () {
     final now = DateTime.utc(2026, 11, 22, 16);
     final range = ShiftWidgetSnapshot.rangeFor(now, 'Asia/Seoul');
-    expect(range.start_date, DateTime(2026, 11, 23));
-    expect(range.end_date, DateTime(2027, 1, 3));
+    expect(range.start_date, DateTime(2026, 11, 22));
+    expect(range.end_date, DateTime(2027, 1, 2));
     final json = ShiftWidgetSnapshot(
       owner_id: 'owner',
       timezone: 'Asia/Seoul',
@@ -115,12 +115,14 @@ void main() {
       end_date: range.end_date,
       shifts: [
         shift('N', date: DateTime(2026, 11, 24)),
+        shift('OFF', date: DateTime(2026, 11, 22)),
         shift('old'),
       ],
     ).toJson();
     final shifts = json['shifts'] as List;
-    expect(shifts, hasLength(1));
-    expect(shifts.single, containsPair('date', '2026-11-24'));
+    expect(shifts, hasLength(2));
+    expect(shifts.first, containsPair('date', '2026-11-22'));
+    expect(shifts.last, containsPair('date', '2026-11-24'));
     expect(jsonEncode(json), isNot(contains('공유하면')));
     expect(jsonEncode(json), isNot(contains('work-id')));
     expect(jsonEncode(json), isNot(contains('events')));
@@ -128,8 +130,8 @@ void main() {
       DateTime.utc(2026, 11, 1, 6),
       'America/New_York',
     );
-    expect(dst_range.start_date, DateTime(2026, 10, 26));
-    expect(dst_range.end_date, DateTime(2026, 12, 6));
+    expect(dst_range.start_date, DateTime(2026, 11, 1));
+    expect(dst_range.end_date, DateTime(2026, 12, 12));
   });
 
   test('연속·겹침 일정은 현지 날짜별 집계하고 자정 종료·중복·범위 밖은 제외한다', () {

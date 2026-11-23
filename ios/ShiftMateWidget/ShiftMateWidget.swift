@@ -187,8 +187,7 @@ private struct ShiftWidgetContent: View {
                 Spacer(minLength: 0)
                 eventSummary
             }
-            Text(target_shift?.time_label?.replacingOccurrences(of: " - ", with: "–")
-                .replacingOccurrences(of: "익일 ", with: "익일") ?? (target_shift == nil ? "근무 미등록" : "시간 지정 없음"))
+            Text(target_shift?.time_label?.replacingOccurrences(of: " - ", with: "–") ?? (target_shift == nil ? "근무 미등록" : "시간 지정 없음"))
                 .font(.caption.weight(.semibold)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
@@ -266,10 +265,10 @@ private struct ShiftWidgetContent: View {
                 let end = String(end_time.prefix(5))
                 HStack(alignment: .top, spacing: 8) {
                     timeColumn(title: "시작", value: start, compact: compact)
-                    timeColumn(title: end < start ? "익일 종료" : "종료", value: end, compact: compact)
+                    timeColumn(title: "종료", value: end, compact: compact)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("시작 \(start), \(end < start ? "익일 " : "")종료 \(end)")
+                .accessibilityLabel("시작 \(start), 종료 \(end)")
             } else {
                 Text("시간 지정 없음").font(.caption).foregroundColor(secondary)
                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -291,21 +290,20 @@ private struct ShiftWidgetContent: View {
         if let snapshot, let following_date = day_content.following_date {
             let shift = snapshot.shift(on: following_date)
             let covered = snapshot.contains(following_date)
-            let detail = shift?.time_label?.replacingOccurrences(of: " - ", with: "–")
-                .replacingOccurrences(of: "익일 ", with: "익일") ?? shift?.name
+            let detail = shift?.time_label?.replacingOccurrences(of: " - ", with: "–") ?? "시간 지정 없음"
             Group {
                 if #available(iOS 16.0, *), covered, let shift {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 4) {
                             Text("\(entry.day.following_title) \(shift.code)").fontWeight(.semibold).fixedSize()
                             Spacer(minLength: 0)
-                            Text(detail ?? shift.name)
+                            Text(detail)
                                 .foregroundColor(secondary).fixedSize()
                         }
                         followingCode(shift: shift, covered: covered)
                     }
                 } else if covered, let shift {
-                    Text("\(entry.day.following_title) \(shift.code) · \(detail ?? shift.name)")
+                    Text("\(entry.day.following_title) \(shift.code) · \(detail)")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     followingCode(shift: shift, covered: covered)
@@ -326,7 +324,7 @@ private struct ShiftWidgetContent: View {
         guard let snapshot, let date = day_content.following_date, snapshot.contains(date) else {
             return "\(entry.day.following_title) 근무표 동기화 필요"
         }
-        return "\(entry.day.following_title) \(snapshot.shift(on: date).map { "\($0.name) \($0.code) \($0.time_label ?? "")" } ?? "등록된 근무 없음")"
+        return "\(entry.day.following_title) \(snapshot.shift(on: date).map { "\($0.name) \($0.code) \($0.time_label ?? "시간 지정 없음")" } ?? "등록된 근무 없음")"
     }
 
     private func followingCode(shift: WidgetShift?, covered: Bool) -> some View {

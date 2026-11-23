@@ -1,5 +1,18 @@
 # 프로젝트 컨텍스트
 
+## 위젯 수정 포함 배포용 1.1.0(9) (2026-11-22)
+
+- 목적/변경: 사용자 요청으로 ADR-0113의 위젯 시간 문구·일요일 시작이 포함된 App Store IPA를 생성했다. pubspec1.1.0+9이며 표시 버전1.1.0/API 호환2를 유지한다. 선행8의 버전/해시를 확인해 `build/ios/releases/1.1.0-8/ipa/ShiftMate.ipa`·`Runner.xcarchive`에 보존했다. 아래8 제출 파일 설명은 이전 이력이고 최신 로컬 제출 파일은9다.
+- 산출물/역할·의존성/사용 예: `build/ios/ipa/ShiftMate.ipa`는 Transporter/Xcode 업로드용 배포 파일(26,622,005bytes, SHA-256 `51ba31b220c58d289436efb7d1aaf370471380c7f1dc6b300c83fc0ad3b49b80`), `build/ios/archive/Runner.xcarchive`는 앱/위젯·dSYM/재내보내기 자료다. 기존 Flutter/Xcode·운영 env·Apple 서명에 의존하며 `flutter build ipa --release --no-pub --dart-define-from-file=.env --build-name=1.1.0 --build-number=9 --export-method=app-store`로 Archive53.7초/IPA72.0초에 생성했다. 바이너리·env/인증 파일은 커밋하지 않는다. 기존 releases/1.1.0.md가 최신 제출 문구/검증·미완료 항목의 정본이다.
+- 검증/영향: 직전 위젯38회귀·Swift68검사·SwiftUI192렌더/확장 빌드에 이어 새 IPA58검사(앱/위젯 배포서명/profile·App Groups·개인정보 manifest·버전/dSYM·운영설정·호환2·8대비 새 AOT/위젯)를 통과했다. 기존 LaunchImage placeholder 안내1건 유지. 실제 업로드/심사/스토어 배포·새파일 실기기 인수는 별도이며 서버 정책·인증/DB/라우팅 변경은 없다.
+- 롤백/기록: pubspec1.1.0+8을 복구하고8 보존본을 사용한다. 임시 검증도구/로그의 역할·의존성/재현은 WORKLOG/릴리스 문서를 따른다. 이번 작업에서 커밋/푸시는 수행하지 않았다.
+
+## 위젯 시간 문구·일요일 시작 (2026-11-22, ADR-0113)
+
+- 목적/Behavior change: 사용자 요청으로 위젯이 자동 생성하는 익일 문구를 홈/잠금·VoiceOver에서 제거하고 종료 제목을 `종료`로 통일한다. 소형 내일/모레 요약의 시간 없는 근무는 이름 대신 `시간 지정 없음`을 표시한다. 본문 근무명·잠금의 시간 없는 타입 이름과 좁은 폭/큰 글자의 코드 우선 대체 표시는 유지한다.
+- 흐름/범위: 기존 Dart ShiftWidgetSnapshot.rangeFor는 소유자 시간대의 이번 주 일요일부터42일을 조회한다. Swift weekDates/갤러리 sample은 일~토의 이번 주·다음 주를 계산하므로 실제 날짜/요일·범위·오늘 강조가 함께 이동한다. 스키마1의 구 월요일 캐시도 읽으며 첫 일요일이 미조회면 동기화 필요로 표시하고 다음 정상 동기화에서 교체한다. API/DB·인증·라우팅·일정 집계·서명/버전 변경은 없다. 아래 이전 위젯의 홈 익일/월~일/월요일 시작 설명은 이 결정으로 대체한다.
+- 파일/검증/롤백: 기존 Swift 표시/모델·Dart snapshot과 기존 회귀를 수정한다. 기존 WidgetRenderTests에 night/sunday 변형을 추가하며 렌더러/SwiftUI 제품에 의존하고 IOS_WIDGET_GUIDE의 기존 렌더 명령으로 재현한다. 새 파일은 없다. 결과는 WORKLOG를 따른다. 이번 시간 문구·주 시작/조회와 관련 검증·문서만 복원해 롤백한다.
+
 ## 1.1.0(8) / API 호환2 심사 제출 파일 (2026-11-22, ADR-0112)
 
 - 사용자 요청/Behavior change: 누적 기능을1752108로 origin/develop에 푸시한 뒤 AppConstants.app_version/pubspec을1.1.0+8, 기본/Release API 호환 번호를2로 맞췄다. 선행1.1.0(7)/호환1과 이전1.0.0(6)은 해시/버전 확인 후 build/ios/releases의버전별 폴더에 보존했다. 변경된 기본 앱은 서버 최소2에서허용/최소3에서차단되며 기존 호환1은최소2에서차단된다. 서버 최소값은 변경하지 않았다. 현재 운영 직접조회는최소1/HTTP200으로 앱2를허용한다. 호환2 앱이 스토어에 제공된 뒤 서버 최소값2를 적용한다.

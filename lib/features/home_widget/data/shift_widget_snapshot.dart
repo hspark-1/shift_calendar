@@ -30,7 +30,7 @@ class ShiftWidgetSnapshot {
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
 
-  /// 이번 주 월요일부터 6주. DST에서도 날짜 성분으로 계산한다.
+  /// 이번 주 일요일부터 6주. DST에서도 날짜 성분으로 계산한다.
   static ({DateTime start_date, DateTime end_date}) rangeFor(
     DateTime now,
     String timezone,
@@ -39,7 +39,7 @@ class ShiftWidgetSnapshot {
     final start_date = DateTime(
       local_now.year,
       local_now.month,
-      local_now.day - local_now.weekday + 1,
+      local_now.day - local_now.weekday % 7,
     );
     return (
       start_date: start_date,

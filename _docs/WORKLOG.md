@@ -1,5 +1,26 @@
 # 작업 로그
 
+## 2026-11-22 위젯 수정 포함 배포용 1.1.0(9)
+
+- [DONE] (FE/릴리스) 사용자 요청에 따라 위젯 시간 문구·일요일 시작 수정이 포함된 App Store 배포용 IPA를 생성한다.
+  - 목적/범위: 기존1.1.0(8) IPA/Archive를 보존하고 빌드 번호9로 새 파일을 생성한다. 스토어 버전1.1.0/API 호환2는 유지한다.
+  - 변경: pubspec을1.1.0+9로 변경하고 APP_VERSION_POLICY·출시 문서/체크리스트·PROJECT_CONTEXT를 갱신했다. 기존 운영 env/서명과 `flutter build ipa --release --no-pub --dart-define-from-file=.env --build-name=1.1.0 --build-number=9 --export-method=app-store`로 Archive53.7초/IPA72.0초에 성공했다. 기존 LaunchImage placeholder 안내1건은 유지한다.
+  - 테스트: 직전 위젯38회귀·Swift68검사·192렌더/확장 빌드 검증을 기반으로 새 배포 파일58검사를 통과했다. 앱/위젯 모두1.1.0(9)·최소iOS15/기기군iPhone[1], Apple Distribution deep/strict 서명·App Store profile/유효기간·App Groups·APNs/Apple 로그인·개인정보 manifest·dSYM UUID·운영 API/Firebase/OAuth·Stage/로컬 API 부재·호환2를 확인했다. 선행8 대비 Dart AOT/위젯 바이너리 변경과 관련3소스 SHA-256도 기록했다. git diff --check 통과.
+  - 산출물: `build/ios/ipa/ShiftMate.ipa` 26,622,005bytes, SHA-256 `51ba31b220c58d289436efb7d1aaf370471380c7f1dc6b300c83fc0ad3b49b80`. Archive는 `build/ios/archive/Runner.xcarchive`다.8은 `build/ios/releases/1.1.0-8/ipa/ShiftMate.ipa`와 `Runner.xcarchive`에 보존했으며 이전8의 해시 fb2b88efac647985437b60b7ae414e841c2017d60421f4618a68eca4c1b612ae와 일치한다.
+  - 역할/의존성·사용 예: IPA는 Transporter/Xcode로 업로드할 App Store 제출 파일, Archive는 앱/확장·dSYM 및 재내보내기 자료이며 기존 Flutter/Xcode·운영 env/Apple 서명에 의존한다. `/private/tmp/shiftmate-110-build9-release/verify_release.py`는 이전 검증 도구를9/8비교·위젯 바이너리 검사에 맞춘 임시 Python3 도구이며 security/codesign/dwarfdump/로컬env에 의존한다. 같은 경로의 verification.json(58검사·해시/소스해시)과 build.log에 보존했고 비밀값을 출력하지 않았다. 재검증 시 추출 경로를 새로 지정해야 한다. 바이너리·환경/서명 파일은 커밋하지 않는다.
+  - 한계: 실제 업로드/Connect 처리·빌드 선택/심사 제출·스토어 배포·새빌드 실기기 인수는 수행하지 않았다. 이번 작업에서 서버 정책·커밋/푸시도 변경하지 않았다.
+  - 롤백: pubspec을1.1.0+8로 복구하고 보존한8 산출물을 사용한다. 이번 요청은 배포 파일 생성이며 실제 업로드/심사 요청은 포함하지 않는다.
+
+## 2026-11-22 위젯 시간 문구·일요일 시작 정리
+
+- [DONE] (FE/iOS 위젯) 사용자 요청으로 위젯의 익일 표시를 제거하고 후속일의 시간 없는 근무는 `시간 지정 없음`, 2주 표시는 일~토로 변경한다.
+  - 목적/범위: 야간 시간의 길이로 생기는 요약 생략을 줄이고 시간 없는 상태와 주 시작을 통일한다.
+  - 변경/Behavior change: Swift 자동 익일 문구와 종료 제목·VoiceOver를 정리하고 후속일의 시간 없는 상세를 `시간 지정 없음`으로 표시한다. 일~토 주 계산/갤러리 샘플과 Dart의 일요일부터42일 조회를 맞췄다. 본문 근무명·잠금 OFF 이름·좁은 폭의 코드 대체는 유지한다. 구 월요일 캐시는 범위 밖 첫 일요일을 미조회로 유지하고 다음 성공 동기화에 교체한다. API/DB·인증·스키마·일정 집계·서명/앱 버전은 유지한다. PROJECT_CONTEXT·ADR-0113·IOS_WIDGET_GUIDE를 갱신했다.
+  - 테스트: 위젯/인증 Flutter38 pass, Dart→Swift68 checks pass(일~토/일요일·토요일 유지/연말·DST23/25시간 포함), 변경2 Dart 정적 진단0·포맷 일치·git diff --check 통과. iOS arm64 simulator unsigned extension BUILD SUCCEEDED/경고0이다.
+  - 시각 확인: 기존 렌더 도구의 night/sunday 변형을 추가해 SwiftUI192PNG·XCTest1 pass를 확인했다. 야간 `내일 N 22:30–07:00`, OFF `내일 OFF · 시간 지정 없음`, 일요일22일 첫 칸과 다음 주29일·12월5일 끝을 실제 이미지로 확인했다. 기본/다크·큰 글자/좁은 폭 이미지를 확인하고 기존 큰 글자의 코드 대체를 유지했다. 렌더 전용 iOS17 타깃은 이전 events-render에서도 존재했던 SDK ViewBuilder/TupleContent 경고2건을 유지한다. 실제 제품 타깃 빌드 경고는 없다.
+  - 산출물/한계: `/private/tmp/shiftmate-widget-sunday-tests.log`, `-analyze.log`, `-build.log`와 `shiftmate-widget-sunday-render/render.log`/renders에 보존한다. Foundation 검증은 IOS_WIDGET_GUIDE의 기존 명령/contract.json을 사용한다. 렌더링은 실제 WidgetKit 호스트/실기기 VoiceOver·갱신 인수를 대체하지 않으며 IPA 재생성/배포는 수행하지 않았다. 새 제품 파일은 없고 기존 렌더 변형의 역할·의존성/사용 예는 IOS_WIDGET_GUIDE에 기록했다.
+  - 롤백: 이번 시간 문구/주 시작 변경과 관련 검증·문서 추가분만 복원한다.
+
 ## 2026-11-22 API 호환 번호2의 1.1.0(8) 제출 빌드
 
 - [DONE] (FE/릴리스) 사용자 후속 지시에 따라 앱 API 호환 번호를2로 올리고1.1.0(8) 제출용 파일을 생성·검증했다.
