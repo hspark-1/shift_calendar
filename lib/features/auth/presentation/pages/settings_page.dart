@@ -12,6 +12,8 @@ import '../../../calendar/presentation/pages/shift_template_settings_page.dart';
 import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
 import '../../../shift_alarm/data/shift_alarm_platform.dart';
 import '../../../shift_alarm/presentation/upcoming_shift_alarms_sheet.dart';
+import '../../../support_board/application/support_board_providers.dart';
+import '../../../support_board/presentation/support_board_page.dart';
 import '../providers/auth_provider.dart';
 import 'profile_setup_page.dart';
 
@@ -38,6 +40,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   bool _is_logging_out = false;
   bool _is_deleting_account = false;
+  bool _support_open = false;
 
   bool get _is_processing => _is_logging_out || _is_deleting_account;
 
@@ -208,6 +211,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  Future<void> _openSupportBoard({bool open_blocks = false}) async {
+    final account_id = ref.read(supportAccountProvider);
+    if (account_id == null || _support_open) return;
+    _support_open = true;
+    try {
+      await Navigator.of(context, rootNavigator: true).push(
+        CupertinoPageRoute<void>(
+          settings: RouteSettings(
+            name: open_blocks ? '/support-board/blocks' : '/support-board',
+          ),
+          builder: (_) => SupportBoardPage(
+            account_id: account_id,
+            launch_external: widget.launch_customer_support,
+            open_blocks: open_blocks,
+          ),
+        ),
+      );
+    } finally {
+      _support_open = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth_state = ref.watch(authProvider);
@@ -257,10 +282,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 _buildSettingsRow(
                   icon: CupertinoIcons.question_circle,
                   title: '고객 지원',
+                  onTap: _openSupportBoard,
+                ),
+                _buildSettingsRow(
+                  icon: CupertinoIcons.globe,
+                  title: '웹 고객 지원',
                   onTap: () => openCustomerSupport(
                     context,
                     launcher: widget.launch_customer_support,
                   ),
+                ),
+                _buildSettingsRow(
+                  icon: CupertinoIcons.nosign,
+                  title: '게시판 차단 관리',
+                  onTap: () => _openSupportBoard(open_blocks: true),
                 ),
                 _buildSettingsRow(
                   icon: CupertinoIcons.doc_text,

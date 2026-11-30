@@ -1,0 +1,452 @@
+// ignore_for_file: non_constant_identifier_names
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/privacy_policy.dart';
+import '../application/support_board_providers.dart';
+import '../domain/support_board.dart';
+import 'support_board_widgets.dart';
+import 'support_compose_page.dart';
+
+class SupportDetailPage extends ConsumerStatefulWidget {
+  const SupportDetailPage({
+    super.key,
+    required this.post_id,
+    required this.launch_external,
+    this.submitted = false,
+  });
+
+  final String post_id;
+  final ExternalPageLauncher launch_external;
+  final bool submitted;
+
+  @override
+  ConsumerState<SupportDetailPage> createState() => _SupportDetailPageState();
+}
+
+class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
+  bool _busy = false;
+  String? _feedback;
+  Object? _error;
+
+  Future<void> _composeReply() async {
+    if (_busy) return;
+    _busy = true;
+    final result = await Navigator.of(context).push<String>(
+      CupertinoPageRoute(
+        builder: (_) => SupportComposePage(
+          post_id: widget.post_id,
+          launch_external: widget.launch_external,
+        ),
+      ),
+    );
+    _busy = false;
+    if (!mounted || result == null) return;
+    setState(() {
+      _feedback = '추가 설명을 보냈어요.';
+      _error = null;
+    });
+    ref.invalidate(supportPostsProvider);
+    await ref.read(supportThreadProvider(widget.post_id).notifier).refresh();
+  }
+
+  Future<void> _report(SupportReportTarget target, {String? reply_id}) async {
+    if (_busy) return;
+    final account_id = ref.read(supportAccountProvider);
+    setState(() => _busy = true);
+    final reason = await showCupertinoModalPopup<SupportReportReason>(
+      context: context,
+      useRootNavigator: false,
+      builder: (sheet_context) => CupertinoActionSheet(
+        title: Text(target.label),
+        message: const Text('신고 사유를 선택해 주세요.'),
+        actions: [
+          for (final reason in SupportReportReason.values)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.of(sheet_context).pop(reason),
+              child: Text(reason.label),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(sheet_context).pop(),
+          child: const Text('취소'),
+        ),
+      ),
+    );
+    if (!mounted || account_id != ref.read(supportAccountProvider)) return;
+    setState(() => _busy = false);
+    if (reason == null) return;
+
+    await _perform(
+      (repository) =>
+          repository.report(widget.post_id, target, reason, reply_id: reply_id),
+      feedback: '신고가 접수됐어요.',
+    );
+  }
+
+  Future<void> _confirmRemoval({required bool block}) async {
+    if (_busy) return;
+    final account_id = ref.read(supportAccountProvider);
+    setState(() => _busy = true);
+    final confirmed = await confirmSupportAction(
+      context,
+      title: block ? '이 작성자의 글을 숨길까요?' : '이 문의를 삭제할까요?',
+      message: block
+          ? '이 작성자의 공개 글은 나에게 표시되지 않습니다. 설정의 게시판 차단 관리에서 해제할 수 있습니다.'
+          : '글과 답변이 게시판과 내 문의에서 사라집니다.',
+      action: block ? '숨기기' : '삭제',
+      destructive: !block,
+    );
+    if (!mounted || account_id != ref.read(supportAccountProvider)) return;
+    setState(() => _busy = false);
+    if (!confirmed) return;
+
+    await _perform(
+      (repository) => block
+          ? repository.blockAuthor(widget.post_id)
+          : repository.withdraw(widget.post_id),
+      close: true,
+    );
+  }
+
+  Future<void> _perform(
+    Future<void> Function(SupportBoardRepository repository) action, {
+    String? feedback,
+    bool close = false,
+  }) async {
+    setState(() {
+      _busy = true;
+      _feedback = null;
+      _error = null;
+    });
+    try {
+      await action(ref.read(supportRepositoryProvider));
+      if (!mounted) return;
+      if (close) {
+        ref.invalidate(supportPostsProvider);
+        Navigator.of(context).pop();
+      } else {
+        setState(() => _feedback = feedback);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error);
+      if (error is ApiException) {
+        if (error.code == 'SUPPORT_BOARD_DISABLED') {
+          ref.invalidate(supportCapabilitiesProvider);
+        }
+        if (error.statusCode == 404 ||
+            error.code == 'SUPPORT_AUTHOR_UNAVAILABLE') {
+          ref.invalidate(supportPostsProvider);
+          await ref
+              .read(supportThreadProvider(widget.post_id).notifier)
+              .refresh(clear: error.statusCode == 404);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final capability = ref.watch(supportCapabilitiesProvider);
+    final mode = capability.asData?.value.mode;
+    final provider = supportThreadProvider(widget.post_id);
+    final thread =
+        mode == SupportBoardMode.open || mode == SupportBoardMode.readOnly
+        ? ref.watch(provider)
+        : null;
+    if (thread != null) {
+      ref.listen(provider, (_, next) {
+        final stale_page = next.asData?.value.more_error;
+        final error = next.error ?? stale_page;
+        if (error is! ApiException) return;
+        if (error.code == 'SUPPORT_BOARD_DISABLED') {
+          ref.invalidate(supportCapabilitiesProvider);
+        }
+        if (error.statusCode != 404) return;
+        ref.invalidate(supportPostsProvider);
+        if (stale_page != null) ref.invalidate(provider);
+      });
+    }
+
+    return SupportScaffold(
+      title: '문의 상세',
+      on_refresh: thread == null
+          ? null
+          : () => ref.read(provider.notifier).refresh(),
+      slivers: [
+        if (thread == null && capability.isLoading)
+          const SupportSection(child: SupportLoading())
+        else if (thread == null)
+          SupportSection(
+            child: _DetailsUnavailable(
+              error: capability.error,
+              retry: capability.hasError
+                  ? () => ref.invalidate(supportCapabilitiesProvider)
+                  : null,
+              launch_external: widget.launch_external,
+            ),
+          )
+        else
+          ...thread.when(
+            loading: () => const [SupportSection(child: SupportLoading())],
+            error: (error, _) => [
+              SupportSection(
+                child: _DetailsUnavailable(
+                  error: error,
+                  retry: error is ApiException && error.statusCode == 404
+                      ? null
+                      : () => ref.read(provider.notifier).refresh(),
+                  launch_external: widget.launch_external,
+                ),
+              ),
+            ],
+            data: (feed) => _buildThread(
+              feed,
+              write_enabled: mode == SupportBoardMode.open,
+              load_more: ref.read(provider.notifier).loadMore,
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _buildThread(
+    SupportFeed<SupportReply, SupportDetail> feed, {
+    required bool write_enabled,
+    required VoidCallback load_more,
+  }) {
+    final detail = feed.header;
+    final closed = detail.post.workflow_status == 'CLOSED';
+    return [
+      SupportSection(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_feedback != null || widget.submitted)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SupportNotice(_feedback ?? '문의가 접수됐어요.'),
+              ),
+            if (_error case final error?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SupportNotice(supportErrorText(error), error: true),
+              ),
+            _PostContent(detail: detail),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (detail.is_mine)
+                  _action('문의 삭제', () => _confirmRemoval(block: false)),
+                if (detail.can_report)
+                  _action('게시글 신고', () => _report(SupportReportTarget.post)),
+                if (detail.can_report_author)
+                  _action('작성자 신고', () => _report(SupportReportTarget.author)),
+                if (detail.can_block_author)
+                  _action('이 작성자 글 숨기기', () => _confirmRemoval(block: true)),
+              ],
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 16, bottom: 8),
+              child: Text('답변', style: AppTheme.heading_small),
+            ),
+            if (feed.page.items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: SupportNotice('표시할 답변이 없습니다.'),
+              ),
+          ],
+        ),
+      ),
+      SliverList.builder(
+        itemCount: feed.page.items.length,
+        itemBuilder: (context, index) {
+          final reply = feed.page.items[index];
+          return _ReplyTile(
+            key: ValueKey(reply.id),
+            reply: reply,
+            mine: detail.is_mine,
+            report: detail.can_report && reply.developer && reply.public
+                ? _action(
+                    '개발자 답변 신고',
+                    () =>
+                        _report(SupportReportTarget.reply, reply_id: reply.id),
+                  )
+                : null,
+          );
+        },
+      ),
+      SupportSection(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SupportMore(
+              has_more: feed.page.next_cursor != null,
+              is_loading: feed.loading_more,
+              error: feed.more_error,
+              on_load: load_more,
+            ),
+            if (detail.is_mine)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: switch ((detail.can_reply && write_enabled, closed)) {
+                  (true, _) => CupertinoButton.filled(
+                    minimumSize: support_button_size,
+                    onPressed: _busy ? null : _composeReply,
+                    child: const Text('개발자에게 추가 설명'),
+                  ),
+                  (_, true) => const SupportNotice(
+                    '종료된 문의입니다. 다른 내용은 새 문의로 보내 주세요.',
+                  ),
+                  _ => const SupportNotice('현재 추가 설명을 보낼 수 없습니다.'),
+                },
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _action(String label, VoidCallback action) => CupertinoButton(
+    minimumSize: support_button_size,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    onPressed: _busy ? null : action,
+    child: Text(
+      label,
+      style: AppTheme.body_medium.copyWith(color: AppTheme.primary_dark_color),
+    ),
+  );
+}
+
+class _DetailsUnavailable extends StatelessWidget {
+  const _DetailsUnavailable({
+    required this.error,
+    required this.launch_external,
+    this.retry,
+  });
+
+  final Object? error;
+  final VoidCallback? retry;
+  final ExternalPageLauncher launch_external;
+
+  @override
+  Widget build(BuildContext context) => SupportPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SupportNotice(
+          error == null ? '현재 게시판을 이용할 수 없습니다.' : supportErrorText(error!),
+          error: error != null,
+        ),
+        if (retry != null)
+          CupertinoButton(
+            minimumSize: support_button_size,
+            padding: EdgeInsets.zero,
+            onPressed: retry,
+            child: const Text('다시 시도'),
+          ),
+        CupertinoButton(
+          minimumSize: support_button_size,
+          padding: EdgeInsets.zero,
+          onPressed: () =>
+              openCustomerSupport(context, launcher: launch_external),
+          child: const Text('웹 고객 지원'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _PostContent extends StatelessWidget {
+  const _PostContent({required this.detail});
+
+  final SupportDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final post = detail.post;
+    final date = detail.is_mine ? post.created_at : post.published_at;
+    final workflow = supportWorkflowLabel(post.workflow_status);
+    final publication = supportPublicationLabel(post.publication_status);
+    return SupportPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            supportCategoryLabel(post.category),
+            style: AppTheme.body_medium.copyWith(
+              color: AppTheme.primary_dark_color,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(post.title, style: AppTheme.heading_medium),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              const SupportNotice('익명'),
+              if (date != null) SupportNotice(supportDate(date)),
+              if (workflow != null) SupportNotice(workflow),
+              if (publication != null) SupportNotice(publication),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(detail.body, style: AppTheme.body_large),
+          if (post.publication_status == 'PENDING') ...[
+            const SizedBox(height: 16),
+            const SupportNotice('운영자 승인 전에는 다른 사용자가 이 문의를 볼 수 없습니다.'),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ReplyTile extends StatelessWidget {
+  const _ReplyTile({
+    super.key,
+    required this.reply,
+    required this.mine,
+    this.report,
+  });
+
+  final SupportReply reply;
+  final bool mine;
+  final Widget? report;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: SupportPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                reply.developer ? '개발자' : '내 추가 설명',
+                style: AppTheme.body_medium.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (mine) SupportNotice(reply.public ? '공개 답변' : '나와 개발자만'),
+              SupportNotice(supportDate(reply.created_at)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(reply.body, style: AppTheme.body_large),
+          if (report != null) report!,
+        ],
+      ),
+    ),
+  );
+}

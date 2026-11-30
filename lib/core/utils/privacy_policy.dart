@@ -18,7 +18,7 @@ Future<bool> launchPrivacyPolicy(Uri url) => launchExternalPage(url);
 Future<void> openPrivacyPolicy(
   BuildContext context, {
   PrivacyPolicyLauncher launcher = launchPrivacyPolicy,
-}) => _openExternalPage(
+}) => openExternalPage(
   context,
   url: privacy_policy_url,
   page_name: '개인정보처리방침',
@@ -28,18 +28,19 @@ Future<void> openPrivacyPolicy(
 Future<void> openCustomerSupport(
   BuildContext context, {
   ExternalPageLauncher launcher = launchExternalPage,
-}) => _openExternalPage(
+}) => openExternalPage(
   context,
   url: customer_support_url,
   page_name: '고객 지원',
   launcher: launcher,
 );
 
-Future<void> _openExternalPage(
+Future<void> openExternalPage(
   BuildContext context, {
   required Uri url,
   required String page_name,
   required ExternalPageLauncher launcher,
+  bool use_root_navigator = true,
 }) async {
   try {
     if (await launcher(url)) return;
@@ -49,6 +50,7 @@ Future<void> _openExternalPage(
   if (!context.mounted) return;
   await showCupertinoDialog<void>(
     context: context,
+    useRootNavigator: use_root_navigator,
     builder: (dialog_context) => CupertinoAlertDialog(
       title: const Text('페이지 열기 실패'),
       content: Text(

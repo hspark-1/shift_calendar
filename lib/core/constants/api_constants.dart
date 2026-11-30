@@ -83,4 +83,6 @@ class ApiConstants {
   static const String group_invitations = '/group-invitations';
   static const String group_invitations_received =
       '/group-invitations/received';
+
+  static const String support_board = '/support-board';
 }
