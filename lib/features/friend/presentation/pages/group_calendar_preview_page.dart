@@ -274,6 +274,7 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
   late DateTime _focused_day;
   DateTime? _selected_day;
   int _overview_focus_revision = 0;
+  int _detail_dismiss_revision = 0;
 
   CalendarFormat get _calendar_format => CalendarLayoutPolicy.visibleFormat(
     screen_height: MediaQuery.sizeOf(context).height,
@@ -321,12 +322,23 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
     });
   }
 
-  void _goToToday() {
+  void _toggleTodayDetail() {
     final today = _normalizeDate(DateTime.now());
+    final today_is_visible = CalendarLayoutPolicy.pageContainsDate(
+      focused_day: _focused_day,
+      format: _calendar_format,
+      date: today,
+    );
+    if (today_is_visible && isSameDay(_selected_day, today)) {
+      setState(() => _detail_dismiss_revision++);
+      return;
+    }
     setState(() {
-      _focused_day = today;
-      _overview_focus_revision++;
-      _selected_day = null;
+      _selected_day = today;
+      if (!today_is_visible) {
+        _focused_day = today;
+        _overview_focus_revision++;
+      }
     });
   }
 
@@ -418,7 +430,7 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
       onNextMonth: _goToNextMonth,
       onSelectYearMonth: _showYearMonthPicker,
       header_key: const ValueKey('group-preview-month-header'),
-      onToday: _goToToday,
+      onToday: _toggleTodayDetail,
       today_key: const ValueKey('group-preview-today-button'),
       trailing: const SizedBox.shrink(),
       month_view: CalendarMonthView<void>(
@@ -485,6 +497,7 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
     return CalendarScheduleDismissible(
       key: ValueKey(day_data.date),
       onClose: () => setState(() => _selected_day = null),
+      dismiss_revision: _detail_dismiss_revision,
       child: Container(
         key: const ValueKey('group-preview-selected-day-detail'),
         margin: const EdgeInsets.symmetric(horizontal: AppTheme.spacing_md),
@@ -495,7 +508,6 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
           children: [
             CalendarScheduleHeader(
               selected_date: day_data.date,
-              onClose: () => setState(() => _selected_day = null),
               header_key: const ValueKey('group-preview-selected-day-header'),
               summary_key: const ValueKey('group-preview-day-summary'),
               summary_chips: [

@@ -14,10 +14,7 @@ import 'package:table_calendar/table_calendar.dart';
 /// 기존 상세 회귀는 월간 화면에서 실제 날짜 탭으로 진입한 뒤 실행한다.
 Future<void> openCalendarDetails(WidgetTester tester) async {
   if (find.byType(CupertinoAlertDialog).evaluate().isNotEmpty) return;
-  if (find
-          .byKey(const ValueKey('calendar-schedule-close'))
-          .evaluate()
-          .isNotEmpty ||
+  if (find.byType(CalendarScheduleDismissible).evaluate().isNotEmpty ||
       find.byKey(const ValueKey('shift-add-card')).evaluate().isNotEmpty) {
     return;
   }
@@ -35,6 +32,14 @@ Future<void> openCalendarDetails(WidgetTester tester) async {
   await revealCalendarDate(tester, label);
   await tester.pumpAndSettle();
   await tester.tap(label);
+  await tester.pumpAndSettle();
+}
+
+Future<void> dismissCalendarDetails(WidgetTester tester) async {
+  final header = find.byType(CalendarScheduleHeader);
+  await tester.ensureVisible(header);
+  await tester.pump();
+  await tester.drag(header, const Offset(0, 150));
   await tester.pumpAndSettle();
 }
 
@@ -67,6 +72,7 @@ Future<void> verifyCalendarDetailTransitions(
   WidgetTester tester, {
   required String calendar_key,
   required String detail_key,
+  required String today_key,
 }) async {
   final calendar = find.byKey(ValueKey(calendar_key));
   final detail = find.byKey(ValueKey(detail_key));
@@ -76,9 +82,7 @@ Future<void> verifyCalendarDetailTransitions(
   expect(detail, findsNothing);
   await openCalendarDetails(tester);
   expect(detail, findsOneWidget);
-  final close = find.byKey(const ValueKey('calendar-schedule-close'));
-  expect(tester.getSize(close).width, greaterThanOrEqualTo(44));
-  expect(tester.getSize(close).height, greaterThanOrEqualTo(44));
+  expect(find.byKey(const ValueKey('calendar-schedule-close')), findsNothing);
   expect(
     tester.widget<TableCalendar>(calendar).selectedDayPredicate!(
       initial.focusedDay,
@@ -89,9 +93,7 @@ Future<void> verifyCalendarDetailTransitions(
       .widget<TableCalendar>(calendar)
       .focusedDay
       .month;
-  await tester.ensureVisible(close);
-  await tester.tap(close);
-  await tester.pumpAndSettle();
+  await dismissCalendarDetails(tester);
   expect(detail, findsNothing);
   expect(
     tester.widget<TableCalendar>(calendar).calendarFormat,
@@ -169,6 +171,103 @@ Future<void> verifyCalendarDetailTransitions(
     ),
     findsNothing,
   );
+  final today = DateTime.now();
+  final other_date = DateTime(today.year, today.month - 2, 15);
+  tester.widget<TableCalendar>(calendar).onDaySelected!(other_date, other_date);
+  await tester.pumpAndSettle();
+
+  final today_button = find.byKey(ValueKey(today_key));
+  await tester.ensureVisible(today_button);
+  await tester.tap(today_button);
+  await tester.pumpAndSettle();
+  expect(
+    isSameDay(tester.widget<TableCalendar>(calendar).focusedDay, today),
+    isTrue,
+  );
+  expect(
+    tester.widget<TableCalendar>(calendar).selectedDayPredicate!(today),
+    isTrue,
+  );
+  expect(detail, findsOneWidget);
+
+  final visible_other_date = DateTime(
+    today.year,
+    today.month,
+    today.day == 1 ? 2 : 1,
+  );
+  tester.widget<TableCalendar>(calendar).onDaySelected!(
+    visible_other_date,
+    visible_other_date,
+  );
+  await tester.pumpAndSettle();
+  final visible_page = tester.widget<TableCalendar>(calendar).focusedDay;
+  await tester.ensureVisible(today_button);
+  await tester.tap(today_button);
+  await tester.pumpAndSettle();
+  final same_page = tester.widget<TableCalendar>(calendar);
+  expect(same_page.focusedDay, visible_page);
+  expect(same_page.selectedDayPredicate!(today), isTrue);
+
+  final next_month_button = find.byIcon(CupertinoIcons.chevron_right);
+  for (var step = 0; step < 2; step++) {
+    await tester.ensureVisible(next_month_button);
+    await tester.tap(next_month_button);
+    await tester.pumpAndSettle();
+  }
+  expect(
+    find.byKey(
+      ValueKey('CellContent-${today.year}-${today.month}-${today.day}'),
+    ),
+    findsNothing,
+  );
+  expect(
+    tester.widget<TableCalendar>(calendar).selectedDayPredicate!(today),
+    isTrue,
+  );
+  await tester.ensureVisible(today_button);
+  await tester.tap(today_button);
+  await tester.pumpAndSettle();
+  expect(
+    isSameDay(tester.widget<TableCalendar>(calendar).focusedDay, today),
+    isTrue,
+  );
+  expect(detail, findsOneWidget);
+
+  await tester.tap(today_button);
+  await tester.pump();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 120));
+  expect(detail, findsOneWidget);
+  final moving_card = tester.widget<Transform>(
+    find.byKey(const ValueKey('calendar-schedule-drag-transform')),
+  );
+  expect(moving_card.transform.storage[13], greaterThan(0));
+  await tester.pumpAndSettle();
+  expect(detail, findsNothing);
+
+  for (var step = 0; step < 2; step++) {
+    await tester.ensureVisible(next_month_button);
+    await tester.tap(next_month_button);
+    await tester.pumpAndSettle();
+  }
+  expect(
+    find.byKey(
+      ValueKey('CellContent-${today.year}-${today.month}-${today.day}'),
+    ),
+    findsNothing,
+  );
+  expect(detail, findsNothing);
+  await tester.tap(today_button);
+  await tester.pumpAndSettle();
+  expect(
+    isSameDay(tester.widget<TableCalendar>(calendar).focusedDay, today),
+    isTrue,
+  );
+  expect(
+    tester.widget<TableCalendar>(calendar).selectedDayPredicate!(today),
+    isTrue,
+  );
+  expect(detail, findsOneWidget);
   expect(tester.takeException(), isNull);
 }
 
@@ -293,20 +392,43 @@ Future<void> verifyResponsiveCalendar(
       next_table.focusedDay.year * 12 + next_table.focusedDay.month,
       table.focusedDay.year * 12 + table.focusedDay.month + 1,
     );
+    final selected_date = tester
+        .widget<CalendarScheduleHeader>(find.byType(CalendarScheduleHeader))
+        .selected_date;
+    final current_date = DateTime.now();
+    final today_cell = find.byKey(
+      ValueKey(
+        'CellContent-${current_date.year}-${current_date.month}-${current_date.day}',
+      ),
+    );
+    final today_is_visible = today_cell.evaluate().isNotEmpty;
     await tester.ensureVisible(today);
     await tester.pumpAndSettle();
     await tester.tap(today);
     await tester.pumpAndSettle();
+    if (today_is_visible && isSameDay(selected_date, current_date)) {
+      expect(find.byType(CalendarScheduleHeader), findsNothing);
+      expect(
+        tester.widget<TableCalendar>(calendar).focusedDay.month,
+        next_table.focusedDay.month,
+      );
+      await tester.tap(today);
+      await tester.pumpAndSettle();
+    }
     final updated_table = tester.widget<TableCalendar<void>>(calendar);
-    expect(isSameDay(updated_table.focusedDay, DateTime.now()), isTrue);
-    expect(updated_table.selectedDayPredicate!(DateTime.now()), isFalse);
+    if (today_is_visible) {
+      expect(updated_table.focusedDay, next_table.focusedDay);
+    } else {
+      expect(isSameDay(updated_table.focusedDay, current_date), isTrue);
+    }
+    expect(updated_table.selectedDayPredicate!(current_date), isTrue);
     expect(updated_table.calendarFormat, expected_format);
-    await openCalendarDetails(tester);
-    final close = find.byKey(const ValueKey('calendar-schedule-close'));
-    await tester.ensureVisible(close);
-    await tester.tap(close);
+    expect(find.byKey(const ValueKey('calendar-schedule-close')), findsNothing);
+    await tester.ensureVisible(today);
     await tester.pumpAndSettle();
-    expect(close, findsNothing);
+    await tester.tap(today);
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarScheduleHeader), findsNothing);
     expect(
       tester.widget<TableCalendar>(calendar).calendarFormat,
       expected_format,

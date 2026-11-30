@@ -89,4 +89,38 @@ void main() {
       56,
     );
   });
+
+  test('월간은 마지막 행에 표시되는 다음 달과 다음 해 날짜를 포함한다', () {
+    final focused_day = DateTime(2026, 12, 15);
+    bool includes(DateTime day) => CalendarLayoutPolicy.pageContainsDate(
+      focused_day: focused_day,
+      format: CalendarFormat.month,
+      date: day,
+    );
+
+    expect(includes(DateTime(2026, 11, 28)), isFalse);
+    expect(includes(DateTime(2026, 11, 29)), isTrue);
+    expect(includes(DateTime(2027, 1, 2, 23, 59)), isTrue);
+    expect(includes(DateTime(2027, 1, 3)), isFalse);
+  });
+
+  test('주 단위 보기는 같은 달의 다른 페이지와 월 경계를 구분한다', () {
+    final focused_day = DateTime(2026, 11, 24);
+    final ranges = {
+      CalendarFormat.week: DateTime(2026, 11, 28),
+      CalendarFormat.twoWeeks: DateTime(2026, 12, 5),
+      CalendarFormat.threeWeeks: DateTime(2026, 12, 12),
+    };
+    for (final entry in ranges.entries) {
+      bool includes(DateTime day) => CalendarLayoutPolicy.pageContainsDate(
+        focused_day: focused_day,
+        format: entry.key,
+        date: day,
+      );
+      expect(includes(DateTime(2026, 11, 21)), isFalse);
+      expect(includes(DateTime(2026, 11, 22)), isTrue);
+      expect(includes(entry.value), isTrue);
+      expect(includes(entry.value.add(const Duration(days: 1))), isFalse);
+    }
+  });
 }

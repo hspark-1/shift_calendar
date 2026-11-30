@@ -51,6 +51,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
   DateTime _focused_day = DateTime.now();
   DateTime? _selected_day;
   int _overview_focus_revision = 0;
+  int _detail_dismiss_revision = 0;
 
   // 근무 추가 모드 상태
   bool _is_shift_add_mode = false;
@@ -82,10 +83,13 @@ class CalendarPageState extends ConsumerState<CalendarPage>
   bool get _isShortScreen => MediaQuery.sizeOf(context).height < 750;
 
   CalendarFormat get _visibleCalendarFormat =>
+      _calendarFormatFor(is_month_overview: _is_month_overview);
+
+  CalendarFormat _calendarFormatFor({required bool is_month_overview}) =>
       CalendarLayoutPolicy.visibleFormat(
         screen_height: MediaQuery.sizeOf(context).height,
         preferred_format: _calendar_format,
-        is_month_overview: _is_month_overview,
+        is_month_overview: is_month_overview,
       );
 
   // 확장 모드 시 행 높이
@@ -599,13 +603,51 @@ class CalendarPageState extends ConsumerState<CalendarPage>
     );
   }
 
-  /// 헤더와 현재 하단 탭 재선택이 공유하는 오늘 이동 액션.
-  void goToToday() {
+  /// 현재 하단 탭 재선택은 오늘로 이동하고 일반 상세를 접는다.
+  void goToToday() => _focusToday(
+    _normalizeDate(DateTime.now()),
+    show_detail: _is_shift_add_mode,
+  );
+
+  void _toggleTodayDetail() {
     final today = _normalizeDate(DateTime.now());
+    if (_is_shift_add_mode) {
+      _focusToday(today, show_detail: true);
+      return;
+    }
+    final current_format = _visibleCalendarFormat;
+    final today_is_visible = CalendarLayoutPolicy.pageContainsDate(
+      focused_day: _focused_day,
+      format: current_format,
+      date: today,
+    );
+    if (today_is_visible && isSameDay(_selected_day, today)) {
+      setState(() => _detail_dismiss_revision++);
+      return;
+    }
+    final detail_format = _calendarFormatFor(is_month_overview: false);
+    final keep_page =
+        today_is_visible &&
+        (current_format == detail_format ||
+            CalendarLayoutPolicy.pageContainsDate(
+              focused_day: _focused_day,
+              format: detail_format,
+              date: today,
+            ));
+    _focusToday(today, show_detail: true, move_calendar: !keep_page);
+  }
+
+  void _focusToday(
+    DateTime today, {
+    required bool show_detail,
+    bool move_calendar = true,
+  }) {
     setState(() {
-      _focused_day = today;
-      _overview_focus_revision++;
-      _selected_day = _is_shift_add_mode ? today : null;
+      if (move_calendar) {
+        _focused_day = today;
+        _overview_focus_revision++;
+      }
+      _selected_day = show_detail ? today : null;
     });
     _loadCalendarData(today);
     _loadHolidays(today.year, month: today.month);
@@ -619,7 +661,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
       onPreviousMonth: _goToPreviousMonth,
       onNextMonth: _goToNextMonth,
       onSelectYearMonth: _showYearMonthPicker,
-      onToday: goToToday,
+      onToday: _toggleTodayDetail,
       trailing: CupertinoButton(
         minimumSize: const Size(44, 44),
         padding: EdgeInsets.zero,
@@ -1179,6 +1221,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
     return CalendarScheduleCard(
       key: const ValueKey('calendar-schedule-card'),
       onClose: _closeDetail,
+      dismiss_revision: _detail_dismiss_revision,
       is_loading: !is_loaded && range.last_error == null,
       load_error: !is_loaded && range.last_error != null
           ? '일정을 불러오지 못했습니다.'

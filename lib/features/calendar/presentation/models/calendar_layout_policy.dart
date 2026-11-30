@@ -6,6 +6,7 @@ import 'package:table_calendar/table_calendar.dart';
 
 abstract final class CalendarLayoutPolicy {
   static const double short_screen_height = 750;
+  static final first_calendar_day = DateTime.utc(2000, 1, 1);
 
   static CalendarFormat visibleFormat({
     required double screen_height,
@@ -39,6 +40,33 @@ abstract final class CalendarLayoutPolicy {
         CalendarFormat.twoWeeks => 2,
         CalendarFormat.week => 1,
       };
+
+  /// 표시 중인 페이지의 첫 일요일을 TableCalendar의 페이지 기준으로 계산한다.
+  static DateTime pageStart(DateTime focused_day, CalendarFormat format) {
+    final base_day = format == CalendarFormat.month
+        ? DateTime.utc(focused_day.year, focused_day.month)
+        : normalizeDate(focused_day);
+    final week_start = base_day.subtract(Duration(days: base_day.weekday % 7));
+    if (format == CalendarFormat.month) return week_start;
+
+    final first_week = first_calendar_day.subtract(
+      Duration(days: first_calendar_day.weekday % 7),
+    );
+    final week_index = week_start.difference(first_week).inDays ~/ 7;
+    final week_on_page = week_index % weekCount(format, focused_day);
+    return week_start.subtract(Duration(days: week_on_page * 7));
+  }
+
+  static bool pageContainsDate({
+    required DateTime focused_day,
+    required CalendarFormat format,
+    required DateTime date,
+  }) {
+    final start = pageStart(focused_day, format);
+    final end = start.add(Duration(days: weekCount(format, focused_day) * 7));
+    final day = normalizeDate(date);
+    return !day.isBefore(start) && day.isBefore(end);
+  }
 
   static double overviewRowHeight({
     required DateTime month,

@@ -713,6 +713,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('calendar-today-button')));
     await tester.pumpAndSettle();
     expect(
+      find.byKey(const ValueKey('calendar-schedule-card')),
+      findsOneWidget,
+    );
+    expect(
       isSameDay(tester.widget<TableCalendar>(calendar).focusedDay, today),
       isTrue,
     );

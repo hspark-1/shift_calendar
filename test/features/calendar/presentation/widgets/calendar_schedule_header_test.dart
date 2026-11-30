@@ -207,7 +207,6 @@ void main() {
                         margin: const EdgeInsets.all(16),
                         decoration: AppTheme.cardDecoration(),
                         child: CalendarScheduleHeader(
-                          onClose: () {},
                           selected_date: DateTime(2026, 11, 12),
                           holiday_name: holiday,
                           summary_chips: const [
@@ -230,11 +229,9 @@ void main() {
             find.byKey(const ValueKey('selected-day-header')),
           );
           final title = find.text('11월 12일 목요일');
-          final close = find.byKey(const ValueKey('calendar-schedule-close'));
-          expect(tester.getSize(close), const Size(44, 44));
           expect(
-            tester.getRect(title).overlaps(tester.getRect(close)),
-            isFalse,
+            find.byKey(const ValueKey('calendar-schedule-close')),
+            findsNothing,
           );
           for (final label in [
             '11월 12일 목요일',
@@ -256,10 +253,6 @@ void main() {
               const TextSelection(baseOffset: 0, extentOffset: 11),
             );
             expect(boxes.map((box) => box.top).toSet(), hasLength(1));
-            expect(
-              tester.getRect(find.text('근무 123명')).top,
-              greaterThanOrEqualTo(tester.getRect(title).bottom),
-            );
           }
           if (width == 768 && scale == 1 && holiday == null) {
             expect(header_rect.height, 44.5);

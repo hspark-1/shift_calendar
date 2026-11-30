@@ -42,6 +42,7 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
   late DateTime _focused_day;
   DateTime? _selected_day;
   int _overview_focus_revision = 0;
+  int _detail_dismiss_revision = 0;
   int _shown_error_revision = 0;
   bool _handled_group_not_found = false;
 
@@ -177,7 +178,7 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
       onNextMonth: () => _moveMonth(1),
       onSelectYearMonth: _showYearMonthPicker,
       header_key: const ValueKey('group-calendar-month-header'),
-      onToday: _goToToday,
+      onToday: _toggleTodayDetail,
       today_key: const ValueKey('group-calendar-today-button'),
       trailing: state.is_loading
           ? const CupertinoActivityIndicator(radius: 8)
@@ -277,6 +278,7 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
     return CalendarScheduleDismissible(
       key: ValueKey(selected_day),
       onClose: () => setState(() => _selected_day = null),
+      dismiss_revision: _detail_dismiss_revision,
       child: Container(
         key: const ValueKey('group-calendar-selected-day-detail'),
         margin: const EdgeInsets.symmetric(horizontal: AppTheme.spacing_md),
@@ -287,7 +289,6 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
           children: [
             CalendarScheduleHeader(
               selected_date: selected_day,
-              onClose: () => setState(() => _selected_day = null),
               header_key: const ValueKey('group-calendar-selected-day-header'),
               summary_chips: [
                 if (is_loaded) ...[
@@ -373,12 +374,23 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
         .ensureMonthLoaded(month);
   }
 
-  void _goToToday() {
+  void _toggleTodayDetail() {
     final today = _normalizeDate(DateTime.now());
+    final today_is_visible = CalendarLayoutPolicy.pageContainsDate(
+      focused_day: _focused_day,
+      format: _calendar_format,
+      date: today,
+    );
+    if (today_is_visible && isSameDay(_selected_day, today)) {
+      setState(() => _detail_dismiss_revision++);
+      return;
+    }
     setState(() {
-      _focused_day = today;
-      _overview_focus_revision++;
-      _selected_day = null;
+      _selected_day = today;
+      if (!today_is_visible) {
+        _focused_day = today;
+        _overview_focus_revision++;
+      }
     });
     ref
         .read(groupCalendarRangeProvider(widget.group_id).notifier)

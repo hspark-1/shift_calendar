@@ -197,6 +197,7 @@ void main() {
       tester,
       calendar_key: 'group-calendar',
       detail_key: 'group-calendar-selected-day-detail',
+      today_key: 'group-calendar-today-button',
     );
   });
 

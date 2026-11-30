@@ -1,6 +1,7 @@
 // ignore_for_file: non_constant_identifier_names
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
@@ -124,5 +125,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('drag-card')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('카드 접근성 닫기 동작으로 일정 카드를 닫는다', (tester) async {
+    final semantics_handle = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(cardApp());
+      await tester.pumpAndSettle();
+
+      const action = CustomSemanticsAction(label: '일정 카드 닫기');
+      final card_semantics = find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            (widget.properties.customSemanticsActions?.containsKey(action) ??
+                false),
+      );
+      final node = tester.getSemantics(card_semantics);
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.customAction),
+        isTrue,
+      );
+      tester
+          .element(card_semantics)
+          .findRenderObject()!
+          .owner!
+          .semanticsOwner!
+          .performAction(
+            node.id,
+            SemanticsAction.customAction,
+            CustomSemanticsAction.getIdentifier(action),
+          );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('drag-card')), findsNothing);
+    } finally {
+      semantics_handle.dispose();
+    }
   });
 }

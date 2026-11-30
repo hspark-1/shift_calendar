@@ -73,6 +73,7 @@ void main() {
       tester,
       calendar_key: 'group-preview-calendar',
       detail_key: 'group-preview-selected-day-detail',
+      today_key: 'group-preview-today-button',
     );
   });
 

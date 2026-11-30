@@ -229,7 +229,10 @@ void main() {
         entry.key,
       )..addFont(rootBundle.load(entry.value))).load();
     }
-    final output = Directory('artifacts/calendar_overview_2026-11-22');
+    final output = Directory(
+      Platform.environment['CALENDAR_OVERVIEW_RENDER_OUTPUT'] ??
+          'artifacts/calendar_overview_2026-11-22',
+    )..createSync(recursive: true);
     final measurements = <String, Object>{};
     for (final scenario in [
       (
@@ -369,18 +372,21 @@ void main() {
       tester.widget<TableCalendar>(calendar).onDaySelected!(focused, focused);
       await tester.pumpAndSettle();
       final card = find.byKey(const ValueKey('calendar-schedule-card'));
-      final close = find.byKey(const ValueKey('calendar-schedule-close'));
-      await tester.ensureVisible(close);
+      final header = find.byKey(const ValueKey('selected-day-header'));
+      await tester.ensureVisible(header);
       await tester.pumpAndSettle();
-      expect(close.hitTestable(), findsOneWidget);
-      expect(tester.getSize(close).height, greaterThanOrEqualTo(44));
+      expect(header.hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('calendar-schedule-close')),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull, reason: scenario.name);
       measurements[scenario.name] = {
         'overview_format': overview_format.name,
         'overview_row_height': overview_row_height,
         'detail_row_height': tester.widget<TableCalendar>(calendar).rowHeight,
         'card_height': tester.getSize(card).height,
-        'close_size': tester.getSize(close).toString(),
+        'has_close_button': false,
         'exceptions': 0,
       };
       await _capture(
@@ -418,7 +424,7 @@ void main() {
         await gesture.up();
         await tester.pumpAndSettle();
       }
-      await tester.tap(close);
+      await tester.drag(header, const Offset(0, 150));
       await tester.pumpAndSettle();
       expect(card, findsNothing);
       expect(tester.takeException(), isNull, reason: scenario.name);

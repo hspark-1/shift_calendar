@@ -41,6 +41,7 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
   DateTime _focusedDay = DateTime.now();
   DateTime? _detail_day;
   int _overview_focus_revision = 0;
+  int _detail_dismiss_revision = 0;
 
   CalendarFormat get _visibleCalendarFormat =>
       CalendarLayoutPolicy.visibleFormat(
@@ -127,12 +128,23 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
     _moveToMonth(next_month);
   }
 
-  void _goToToday() {
+  void _toggleTodayDetail() {
     final today = _normalizeDate(DateTime.now());
+    final today_is_visible = CalendarLayoutPolicy.pageContainsDate(
+      focused_day: _focusedDay,
+      format: _visibleCalendarFormat,
+      date: today,
+    );
+    if (today_is_visible && isSameDay(_detail_day, today)) {
+      setState(() => _detail_dismiss_revision++);
+      return;
+    }
     setState(() {
-      _detail_day = null;
-      _focusedDay = today;
-      _overview_focus_revision++;
+      _detail_day = today;
+      if (!today_is_visible) {
+        _focusedDay = today;
+        _overview_focus_revision++;
+      }
     });
     _loadCalendarData(today);
     _loadHolidays(today);
@@ -271,7 +283,7 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
       onPreviousMonth: _goToPreviousMonth,
       onNextMonth: _goToNextMonth,
       onSelectYearMonth: _showYearMonthPicker,
-      onToday: _goToToday,
+      onToday: _toggleTodayDetail,
       today_key: const ValueKey('friend-calendar-today-button'),
       trailing: calendar_range_state.is_loading
           ? const CupertinoActivityIndicator(radius: 8)
@@ -356,6 +368,7 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
     return CalendarScheduleCard(
       key: const ValueKey('friend-selected-day-schedule-card'),
       onClose: () => setState(() => _detail_day = null),
+      dismiss_revision: _detail_dismiss_revision,
       is_loading: !is_loaded && range.last_error == null,
       load_error: !is_loaded && range.last_error != null
           ? '일정을 불러오지 못했습니다.'

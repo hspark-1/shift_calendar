@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -19,10 +20,12 @@ class CalendarScheduleDismissible extends StatefulWidget {
     super.key,
     required this.onClose,
     required this.child,
+    this.dismiss_revision = 0,
   });
 
   final VoidCallback onClose;
   final Widget child;
+  final int dismiss_revision;
 
   @override
   State<CalendarScheduleDismissible> createState() =>
@@ -61,6 +64,21 @@ class _CalendarScheduleDismissibleState
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(CalendarScheduleDismissible oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dismiss_revision != widget.dismiss_revision) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _dismiss();
+      });
+    }
+  }
+
+  void _dismiss() {
+    final height = context.size?.height;
+    if (height != null) _animateTo(height, close: true);
   }
 
   void _start(DragStartDetails details) {
@@ -146,13 +164,19 @@ class _CalendarScheduleDismissibleState
       onCancel: _cancel,
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onVerticalDragStart: _start,
-          onVerticalDragUpdate: _update,
-          onVerticalDragEnd: _end,
-          onVerticalDragCancel: _cancel,
-          child: widget.child,
+        child: Semantics(
+          container: true,
+          customSemanticsActions: {
+            const CustomSemanticsAction(label: '일정 카드 닫기'): _dismiss,
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragStart: _start,
+            onVerticalDragUpdate: _update,
+            onVerticalDragEnd: _end,
+            onVerticalDragCancel: _cancel,
+            child: widget.child,
+          ),
         ),
       ),
     ),
@@ -192,6 +216,7 @@ class CalendarScheduleCard extends StatelessWidget {
     this.footer,
     this.is_content_hidden = false,
     this.onClose,
+    this.dismiss_revision = 0,
     this.is_loading = false,
     this.load_error,
     this.onRetry,
@@ -206,6 +231,7 @@ class CalendarScheduleCard extends StatelessWidget {
   final Widget? footer;
   final bool is_content_hidden;
   final VoidCallback? onClose;
+  final int dismiss_revision;
   final bool is_loading;
   final String? load_error;
   final VoidCallback? onRetry;
@@ -229,7 +255,6 @@ class CalendarScheduleCard extends StatelessWidget {
               total_count: is_content_hidden || is_loading || load_error != null
                   ? null
                   : total_count,
-              onClose: onClose,
             ),
             Expanded(
               child: is_content_hidden
@@ -284,6 +309,7 @@ class CalendarScheduleCard extends StatelessWidget {
         : CalendarScheduleDismissible(
             key: ValueKey(selected_date),
             onClose: onClose!,
+            dismiss_revision: dismiss_revision,
             child: card,
           );
   }
@@ -300,7 +326,6 @@ class CalendarScheduleHeader extends StatelessWidget {
     this.summary_chips = const [],
     this.header_key = const ValueKey('selected-day-header'),
     this.summary_key,
-    this.onClose,
   });
 
   final DateTime selected_date;
@@ -310,7 +335,6 @@ class CalendarScheduleHeader extends StatelessWidget {
   final List<CalendarScheduleSummaryChip> summary_chips;
   final Key header_key;
   final Key? summary_key;
-  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -371,53 +395,16 @@ class CalendarScheduleHeader extends StatelessWidget {
     );
     final header = Container(
       key: header_key,
-      padding: EdgeInsets.symmetric(
+      padding: const EdgeInsets.symmetric(
         horizontal: AppTheme.spacing_md,
-        vertical: onClose == null ? AppTheme.spacing_sm : 0,
+        vertical: AppTheme.spacing_sm,
       ),
       decoration: const BoxDecoration(
         border: Border(
           bottom: BorderSide(color: AppTheme.outline_variant_color, width: 0.5),
         ),
       ),
-      child: onClose == null
-          ? content
-          : Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppTheme.spacing_sm,
-                    ),
-                    child: content,
-                  ),
-                ),
-                CupertinoButton(
-                  key: const ValueKey('calendar-schedule-close'),
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(44, 44),
-                  onPressed: onClose,
-                  child: Semantics(
-                    label: '일정 카드 닫기',
-                    child: ExcludeSemantics(
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: const BoxDecoration(
-                          color: AppTheme.surface_container_low_color,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.xmark,
-                          size: 14,
-                          color: AppTheme.on_surface_variant_color,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      child: content,
     );
     final scope = _CalendarScheduleDragScope.maybeOf(context);
     return scope == null

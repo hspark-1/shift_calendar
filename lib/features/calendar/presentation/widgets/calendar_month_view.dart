@@ -10,8 +10,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../models/calendar_day_presentation.dart';
 import '../models/calendar_layout_policy.dart';
 
-final _first_calendar_day = DateTime.utc(2000, 1, 1);
-
 class CalendarMonthHeader extends StatelessWidget {
   const CalendarMonthHeader({
     super.key,
@@ -217,7 +215,7 @@ class CalendarMonthView<T> extends StatelessWidget {
     final week_segments = <DateTime, List<CalendarEventSegment>>{};
     final calendar = TableCalendar<T>(
       key: calendar_key,
-      firstDay: _first_calendar_day,
+      firstDay: CalendarLayoutPolicy.first_calendar_day,
       lastDay: DateTime.utc(2050, 12, 31),
       focusedDay: focused_day,
       calendarFormat: calendar_format,
@@ -781,16 +779,13 @@ class _CalendarOverviewState extends State<_CalendarOverview> {
         _reveal_focus = false;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_scroll_controller.hasClients) return;
-          final first_weekday =
-              DateTime(
-                widget.focused_day.year,
-                widget.focused_day.month,
-                1,
-              ).weekday %
+          final page_start = CalendarLayoutPolicy.pageStart(
+            widget.focused_day,
+            widget.calendar_format,
+          );
+          final week_index =
+              normalizeDate(widget.focused_day).difference(page_start).inDays ~/
               7;
-          final week_index = widget.calendar_format == CalendarFormat.month
-              ? (first_weekday + widget.focused_day.day - 1) ~/ 7
-              : _fixedFormatWeekIndex();
           final position = _scroll_controller.position;
           final offset =
               (week_index * row_height -
@@ -807,20 +802,4 @@ class _CalendarOverviewState extends State<_CalendarOverview> {
       );
     },
   );
-
-  int _fixedFormatWeekIndex() {
-    final first_week = _first_calendar_day.subtract(
-      Duration(days: _first_calendar_day.weekday % 7),
-    );
-    final focused = DateTime.utc(
-      widget.focused_day.year,
-      widget.focused_day.month,
-      widget.focused_day.day,
-    );
-    return (focused.difference(first_week).inDays ~/ 7) %
-        CalendarLayoutPolicy.weekCount(
-          widget.calendar_format,
-          widget.focused_day,
-        );
-  }
 }

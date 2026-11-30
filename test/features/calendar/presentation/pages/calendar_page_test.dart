@@ -247,6 +247,7 @@ void main() {
       tester,
       calendar_key: 'main-calendar',
       detail_key: 'calendar-schedule-card',
+      today_key: 'calendar-today-button',
     );
   });
 
@@ -484,9 +485,11 @@ void main() {
         tester.widget<TableCalendar>(calendar).calendarFormat,
         CalendarFormat.threeWeeks,
       );
-      final close = find.byKey(const ValueKey('calendar-schedule-close'));
-      await tester.ensureVisible(close);
-      await tester.tap(close);
+      expect(
+        find.byKey(const ValueKey('calendar-schedule-close')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('calendar-today-button')));
       await tester.pumpAndSettle();
       expect(card, findsNothing);
       expect(
@@ -1053,7 +1056,8 @@ void main() {
     );
     expect(sunday_date_text.style?.color, AppTheme.accent_red_color);
 
-    final next_day = DateTime(now.year, now.month, now.day + 1);
+    // 같은 월의 다음 날짜에서 선택 전후의 셀 위치를 비교한다.
+    final next_day = DateTime(now.year, now.month, sunday.day + 1);
     final next_cell = find.byKey(
       ValueKey(
         'CellContent-${next_day.year}-${next_day.month}-${next_day.day}',
@@ -1166,7 +1170,7 @@ void main() {
       const Offset(-360, 0),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('calendar-schedule-close')));
+    await tester.tap(find.byKey(const ValueKey('calendar-today-button')));
     await tester.pumpAndSettle();
     expect(find.text(event.title), findsNothing);
     expect(find.byKey(const ValueKey('calendar-schedule-card')), findsNothing);
@@ -1180,7 +1184,7 @@ void main() {
       const Offset(-360, 0),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('calendar-schedule-close')));
+    await tester.tap(find.byKey(const ValueKey('calendar-today-button')));
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     expect(service.delete_request_count, 1);
@@ -1260,7 +1264,7 @@ void main() {
     );
     tester.widget<TableCalendar>(calendar).onDaySelected!(tomorrow, tomorrow);
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('calendar-schedule-close')));
+    await dismissCalendarDetails(tester);
     await tester.pump();
     result.complete(
       CalendarRangeResponse(

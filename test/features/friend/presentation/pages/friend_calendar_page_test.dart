@@ -213,6 +213,7 @@ void main() {
       tester,
       calendar_key: 'friend-calendar',
       detail_key: 'friend-selected-day-schedule-card',
+      today_key: 'friend-calendar-today-button',
     );
   });
 
@@ -270,7 +271,7 @@ void main() {
     });
   }
 
-  testWidgets('오늘은 카드를 접고 날짜 재선택은 거절 재확인을 중복 없이 수행한다', (tester) async {
+  testWidgets('오늘 카드를 다시 열면 거절 재확인을 하고 날짜 재선택 조회는 중복하지 않는다', (tester) async {
     final requests = <RequestOptions>[];
     final response = Completer<Map<String, dynamic>>();
     await tester.pumpWidget(
@@ -301,8 +302,14 @@ void main() {
       find.byKey(const ValueKey('friend-calendar-today-button')),
     );
     await tester.pumpAndSettle();
-    expect(requests.length, 3);
+    expect(requests.length, 2);
     expect(find.byType(CalendarScheduleCard), findsNothing);
+    await tester.tap(
+      find.byKey(const ValueKey('friend-calendar-today-button')),
+    );
+    await tester.pumpAndSettle();
+    expect(requests.length, 3);
+    expect(find.byType(CalendarScheduleCard), findsOneWidget);
     expect(find.text('네트워크 연결을 확인해주세요.'), findsOneWidget);
     await tester.tap(find.text('확인'));
     await tester.pumpAndSettle();
@@ -639,11 +646,8 @@ void main() {
       tester.widget<TableCalendar>(calendar).calendarFormat,
       CalendarFormat.threeWeeks,
     );
-    final close = find.byKey(const ValueKey('calendar-schedule-close'));
-    await tester.ensureVisible(close);
-    await tester.tap(close);
-    await tester.pumpAndSettle();
-    expect(close, findsNothing);
+    await dismissCalendarDetails(tester);
+    expect(find.byType(CalendarScheduleCard), findsNothing);
     expect(
       tester.widget<TableCalendar>(calendar).calendarFormat,
       CalendarFormat.threeWeeks,
@@ -898,6 +902,10 @@ void main() {
     final calendar_bottom = tester.getBottomLeft(calendar).dy;
     expect(selection_box_bottom, lessThanOrEqualTo(calendar_bottom));
 
+    if (isSameDay(last_day, selected_date)) {
+      tester.widget<TableCalendar>(calendar).onDaySelected!(sunday, sunday);
+      await tester.pumpAndSettle();
+    }
     final future_month = DateTime(
       selected_date.year,
       selected_date.month + 3,
@@ -920,8 +928,7 @@ void main() {
 
     final today_calendar = tester.widget<TableCalendar>(calendar);
     expect(isSameDay(today_calendar.focusedDay, selected_date), isTrue);
-    expect(today_calendar.selectedDayPredicate!(selected_date), isFalse);
-    await openCalendarDetails(tester);
+    expect(today_calendar.selectedDayPredicate!(selected_date), isTrue);
     expect(
       find.text(DateFormat('M월 d일 EEEE', 'ko_KR').format(selected_date)),
       findsOneWidget,
