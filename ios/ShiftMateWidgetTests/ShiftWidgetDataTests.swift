@@ -19,12 +19,14 @@ struct ShiftWidgetDataTests {
         try expect(snapshot.eventCount(on: snapshot.parseDate("2026-11-22")!) == 0, "known zero events")
         try expect(snapshot.eventCount(on: snapshot.parseDate("2026-12-28")!) == nil, "uncovered event count is unknown")
         let events_content = ShiftWidgetDayContent(reference_date: today, snapshot: snapshot, day: .today)
-        try expect(events_content.inline_label == "오늘 · 일정 2개 · N 23:00 - 07:00", "inline surfaces events before time")
+        try expect(events_content.inline_label == "일정 2개 · N", "today inline only shows event count and shift code")
         try expect(events_content.lock_accessibility_label.contains("개인 일정 2개"), "VoiceOver event context")
+        try expect(events_content.lock_accessibility_label.contains("23:00 - 07:00"), "VoiceOver keeps the full shift time")
         var many = snapshot
         many.event_counts = [snapshot.dateKey(today): 123]
         let many_content = ShiftWidgetDayContent(reference_date: today, snapshot: many, day: .today)
         try expect(many_content.event_label == "일정 99+개", "large count stays compact")
+        try expect(many_content.inline_label == "일정 99+개 · N", "inline keeps the compact count")
         try expect(many_content.lock_accessibility_label.contains("개인 일정 123개"), "large count VoiceOver stays exact")
         var legacy_json = try JSONSerialization.jsonObject(with: Data(raw.utf8)) as! [String: Any]
         legacy_json.removeValue(forKey: "event_counts")
@@ -52,8 +54,15 @@ struct ShiftWidgetDataTests {
         let tomorrow_content = ShiftWidgetDayContent(reference_date: today, snapshot: both_days, day: .tomorrow)
         try expect(today_content.shift?.code == "N", "today selects today's shift")
         try expect(tomorrow_content.shift?.code == "CUSTOM", "tomorrow selects custom code")
-        try expect(today_content.inline_label == "오늘 N · 23:00 - 07:00", "today compact inline")
-        try expect(tomorrow_content.inline_label == "내일 CUSTOM · 22:00 - 06:00", "tomorrow compact inline")
+        try expect(today_content.inline_label == "N", "today inline omits an unknown event count")
+        try expect(tomorrow_content.inline_label == "내일 · CUSTOM", "tomorrow inline keeps the day prefix")
+        var with_tomorrow_events = both_days
+        with_tomorrow_events.event_counts = [snapshot.dateKey(next_date): 3]
+        let tomorrow_events = ShiftWidgetDayContent(reference_date: today, snapshot: with_tomorrow_events, day: .tomorrow)
+        try expect(tomorrow_events.inline_label == "내일 · 일정 3개 · CUSTOM", "tomorrow inline shows day, event count and shift code")
+        with_tomorrow_events.event_counts = [:]
+        let tomorrow_zero = ShiftWidgetDayContent(reference_date: today, snapshot: with_tomorrow_events, day: .tomorrow)
+        try expect(tomorrow_zero.inline_label == "내일 · CUSTOM", "zero events leave no extra separator")
         try expect(!tomorrow_content.lock_accessibility_label.contains("익일"), "lock accessibility uses compact time")
         try expect(ShiftWidgetDay.tomorrow.following_title == "모레", "tomorrow footer label")
         try expect(snapshot.dateKey(tomorrow_content.following_date!) == "2026-11-23", "day after tomorrow footer date")
@@ -67,7 +76,13 @@ struct ShiftWidgetDataTests {
         try expect(end_tomorrow.event_count == nil, "expired target has no event indicator")
         try expect(end_tomorrow.inline_label == "ShiftMate · 앱에서 동기화", "out of coverage prompts sync")
         let missing = ShiftWidgetDayContent(reference_date: next_date, snapshot: snapshot, day: .tomorrow)
-        try expect(missing.inline_label == "내일 등록된 근무 없음", "known missing is not expired")
+        try expect(missing.inline_label == "내일 · 근무 미등록", "known missing is not expired")
+        let today_missing = ShiftWidgetDayContent(reference_date: next_date, snapshot: snapshot, day: .today)
+        try expect(today_missing.inline_label == "근무 미등록", "today missing shift omits the day prefix")
+        var events_without_shift = snapshot
+        events_without_shift.event_counts = [snapshot.dateKey(next_date): 4]
+        let events_only = ShiftWidgetDayContent(reference_date: today, snapshot: events_without_shift, day: .tomorrow)
+        try expect(events_only.inline_label == "내일 · 일정 4개 · 근무 미등록", "events stay visible without a shift")
         let logged_out = ShiftWidgetDayContent(reference_date: today, snapshot: nil, day: .tomorrow)
         try expect(!logged_out.is_covered, "tomorrow logged out")
         try expect(logged_out.event_label == nil, "logged out has no event indicator")
@@ -99,7 +114,7 @@ struct ShiftWidgetDataTests {
         try expect(off.lock_time_label == nil, "lock OFF does not fabricate time")
         let off_snapshot = ShiftWidgetSnapshot(schema_version: 1, owner_id: snapshot.owner_id, timezone: snapshot.timezone,
             updated_at: snapshot.updated_at, start_date: snapshot.start_date, end_date: snapshot.end_date, shifts: [off])
-        try expect(ShiftWidgetDayContent(reference_date: today, snapshot: off_snapshot, day: .today).inline_label == "오늘 OFF · 휴무", "OFF inline keeps custom code/name")
+        try expect(ShiftWidgetDayContent(reference_date: today, snapshot: off_snapshot, day: .today).inline_label == "OFF", "inline keeps the code for a shift without times")
         let utc_evening = ISO8601DateFormatter().date(from: "2026-11-21T16:00:00Z")!
         let local_tomorrow = ShiftWidgetDayContent(reference_date: utc_evening, snapshot: snapshot, day: .tomorrow)
         try expect(snapshot.dateKey(local_tomorrow.target_date!) == "2026-11-23", "tomorrow uses owner local date instead of UTC date")

@@ -6,6 +6,11 @@
 - `ios/Runner/ShiftAlarmIntents.swift`의 보조 Intent와 시스템 중지 기록은 AppIntents·AlarmKit으로 실행된다. 직접 취소 Intent는 현재 예약 ID·등록 세대를 확인하고 같은 근무의 남은 회차를 취소한다. `ios/Runner/ShiftAlarmStore.swift`는 Foundation과 Runner Application Support의 `ShiftAlarm/actions.json`을 사용한다. Intent와 Flutter 브리지가 같은 파일에서 예약 매핑과 취소 결과를 읽는다.
 - **Behavior change**로 Debug·Profile·Release의 시스템 보조 버튼이 Swift 백그라운드 취소를 호출한다. 설정에서 사용자가 직접 연 ‘예약된 알람’ 모달은 근무별 예약·취소 상태와 재예약을 제공한다. 근무 타입 폼의 테스트 알람은 제목을 비워서 예약하고 15초·45초 후에 울리며 별도 예약 ID를 사용한다. `SHIFT_ALARM_SECONDARY_ACTION=off`는 보조 버튼을 숨기는 롤백 빌드에 사용한다. [시스템 알람 화면 계획과 인수](SHIFT_ALARM_SYSTEM_UI_IMPLEMENTATION_PLAN.md)
 
+## 설정 행 높이와 한 줄 위젯 (2026-11-24, ADR-0119)
+
+- `SettingsPage`의 공통 설정 행은 기본 글자 크기에서 56 논리px다. 세로 여백을 글자 쪽에 적용해 `출근 알람 권한`의 토글 터치 영역 44 논리px를 행 안에 배치한다. 글자가 여러 줄인 행은 내용에 맞게 커진다.
+- WidgetKit 한 줄 위젯은 `ShiftWidgetDayContent.inline_label`로 오늘의 `일정 N개 · 코드`와 내일의 `내일 · 일정 N개 · 코드`를 구성한다. 일정이 0개이거나 미확인이면 건수를 생략하고, 근무가 없으면 `근무 미등록`을 표시한다. VoiceOver는 근무 시간과 실제 일정 건수를 읽는다. [위젯 가이드](IOS_WIDGET_GUIDE.md)
+
 ## 출근 알람 권한과 편집 (2026-11-24, ADR-0116)
 
 - `ShiftMateApp`의 첫 활성 프레임 → `ShiftAlarmCoordinator.requestInitialAuthorization` → 기존 Swift AlarmKit 채널로 권한을 조회한다. 앱 업데이트 확인과 로그인 전에도 iOS 26 이상의 미결정 권한을 요청한다. 설정의 ‘출근 알람 권한’ 항목은 라벨과 현재 권한을 반영하는 토글을 표시한다. 토글을 누르면 iOS의 앱 설정을 열고, 복귀하면 권한과 예약을 다시 확인한다.

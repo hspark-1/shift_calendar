@@ -42,11 +42,10 @@ struct ShiftWidgetDayContent {
     }
     var inline_label: String {
         guard is_covered else { return "ShiftMate · 앱에서 동기화" }
-        if let event_label {
-            return "\(day.title) · \(event_label) · \(shift.map { "\($0.code) \($0.lock_time_label ?? $0.name)" } ?? "근무 미등록")"
-        }
-        guard let shift else { return "\(day.title) 등록된 근무 없음" }
-        return "\(day.title) \(shift.code) · \(shift.lock_time_label ?? shift.name)"
+        let day_label = day == .tomorrow ? day.title : nil
+        return [day_label, event_label, shift?.code ?? "근무 미등록"]
+            .compactMap { $0 }
+            .joined(separator: " · ")
     }
     var lock_accessibility_label: String {
         guard is_covered else { return "ShiftMate를 열어 근무표 동기화" }
