@@ -82,8 +82,43 @@ void main() async {
 }
 
 /// 메인 앱 위젯
-class ShiftMateApp extends StatelessWidget {
+class ShiftMateApp extends ConsumerStatefulWidget {
   const ShiftMateApp({super.key});
+
+  @override
+  ConsumerState<ShiftMateApp> createState() => _ShiftMateAppState();
+}
+
+class _ShiftMateAppState extends ConsumerState<ShiftMateApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _requestInitialAlarmAuthorization();
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _requestInitialAlarmAuthorization();
+  }
+
+  void _requestInitialAlarmAuthorization() {
+    unawaited(
+      ref.read(shiftAlarmProvider.notifier).requestInitialAuthorization(),
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +169,18 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
     }
   }
 
+  Future<void> _startAuthenticatedPush(String? user_id) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await ref.read(shiftAlarmProvider.notifier).initial_authorization;
+    if (!mounted) return;
+    final current = ref.read(authProvider);
+    if (current.status == AuthStatus.authenticated &&
+        current.user?.id == user_id) {
+      await ref.read(pushCoordinatorProvider).startAuthenticated();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
@@ -164,7 +211,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
       final coordinator = ref.read(pushCoordinatorProvider);
       if (next.status == AuthStatus.authenticated &&
           previous?.status != AuthStatus.authenticated) {
-        coordinator.startAuthenticated();
+        unawaited(_startAuthenticatedPush(next.user?.id));
       } else if (next.status == AuthStatus.unauthenticated &&
           previous?.status == AuthStatus.authenticated) {
         ref.read(pendingPushNotificationNavigationProvider.notifier).state =

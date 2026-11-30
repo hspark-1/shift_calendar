@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shift_mate/core/network/api_client.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
+import 'package:shift_mate/features/app_update/application/app_update_controller.dart';
 import 'package:shift_mate/features/calendar/data/models/shift_type_api_model.dart';
 import 'package:shift_mate/features/calendar/data/services/work_shift_service.dart';
 import 'package:shift_mate/features/calendar/presentation/widgets/shift_type_form_modal.dart';
@@ -17,7 +19,12 @@ import 'package:shift_mate/features/shift_alarm/data/shift_alarm_journal.dart';
 import 'package:shift_mate/features/shift_alarm/data/shift_alarm_platform.dart';
 import 'package:shift_mate/features/shift_alarm/domain/shift_alarm_schedule.dart';
 import 'package:shift_mate/features/shift_alarm/domain/shift_alarm_settings.dart';
-import 'package:shift_mate/features/shift_alarm/presentation/shift_alarm_page.dart';
+import 'package:shift_mate/features/shift_alarm/presentation/upcoming_shift_alarms_sheet.dart';
+import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:shift_mate/features/auth/domain/entities/user.dart';
+import 'package:shift_mate/features/auth/presentation/pages/settings_page.dart';
+import 'package:shift_mate/features/auth/presentation/providers/auth_provider.dart';
+import 'package:shift_mate/main.dart' show AuthWrapper, ShiftMateApp;
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -29,13 +36,16 @@ ShiftAlarmWork _work({
   DateTime? date,
   Duration? start = const Duration(hours: 8, minutes: 30),
   ShiftAlarmSettings settings = _three,
+  int? color,
+  String name = '데이',
 }) => ShiftAlarmWork(
   id: id,
   date: date ?? DateTime.utc(2026, 11, 25),
   shift_type_id: type,
-  name: '데이',
+  name: name,
   start: start,
   settings: settings,
+  color: color,
 );
 
 class _AlarmPlatform implements ShiftAlarmPlatform {
@@ -46,13 +56,19 @@ class _AlarmPlatform implements ShiftAlarmPlatform {
   bool listing_fails = false;
   bool cancel_fails = false;
   bool omit_scheduled = false;
+  bool replacement_fails = false;
   int maximum = 100;
   int authorization_requests = 0;
+  int settings_opened = 0;
   ShiftAlarmAuthorization permission = ShiftAlarmAuthorization.authorized;
   String? journal;
   final registered = <String, SystemShiftAlarm>{};
   final schedules = <String>[];
+  final targets = <String, ShiftAlarmTarget>{};
   final cancels = <String>[];
+  final actions =
+      <({String scope, ShiftAlarmGroupKey group, ShiftAlarmAction action})>[];
+  ShiftAlarmDeviceState device = const ShiftAlarmDeviceState();
 
   @override
   Stream<Object?> get changes => const Stream.empty();
@@ -76,11 +92,21 @@ class _AlarmPlatform implements ShiftAlarmPlatform {
   }
 
   @override
-  Future<void> schedule(String id, DateTime at, String title) async {
-    if (registered.length >= maximum) {
+  Future<void> schedule(
+    ShiftAlarmTarget target, {
+    required String secondary,
+    String? legacy_title,
+  }) async {
+    final id = target.id;
+    final at = target.at;
+    if (replacement_fails && registered.containsKey(id)) {
+      throw PlatformException(code: 'replacement_failed');
+    }
+    if (registered.length >= maximum && !registered.containsKey(id)) {
       throw PlatformException(code: 'maximum_limit_reached');
     }
     schedules.add(id);
+    targets[id] = target;
     if (!omit_scheduled) registered[id] = (id: id, at: at, scheduled: true);
   }
 
@@ -92,7 +118,44 @@ class _AlarmPlatform implements ShiftAlarmPlatform {
   }
 
   @override
-  Future<bool> openSettings() async => true;
+  Future<void> setScope(String? scope, {String? forget}) async {}
+
+  @override
+  Future<ShiftAlarmDeviceState> deviceState(
+    String scope, {
+    bool retry = false,
+  }) async => device;
+
+  @override
+  Future<void> prune(
+    String scope,
+    DateTime start,
+    DateTime end,
+    Set<String> work_ids,
+  ) async {}
+
+  @override
+  Future<void> action(
+    String scope,
+    ShiftAlarmGroupKey group,
+    ShiftAlarmAction action,
+  ) async {
+    actions.add((scope: scope, group: group, action: action));
+  }
+
+  @override
+  Future<void> testAlarm(
+    String scope,
+    String name,
+    int color,
+    String secondary,
+  ) async {}
+
+  @override
+  Future<bool> openSettings() async {
+    settings_opened++;
+    return true;
+  }
 
   @override
   Future<String?> readJournal() async => journal;
@@ -101,10 +164,48 @@ class _AlarmPlatform implements ShiftAlarmPlatform {
   Future<void> writeJournal(String payload) async => journal = payload;
 }
 
+class _TestAuthRepository implements AuthRepository {
+  _TestAuthRepository(this.signed_in);
+
+  final bool signed_in;
+
+  @override
+  Future<bool> isLoggedIn() async => signed_in;
+
+  @override
+  Future<User> getProfile() async => const User(
+    id: 'owner',
+    email: 'owner@example.test',
+    name: '근무자',
+    requires_profile_setup: false,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _PendingAppUpdate extends AppUpdateController {
+  _PendingAppUpdate() : super(repository: null);
+
+  final pending = Completer<void>();
+
+  @override
+  Future<void> check() => pending.future;
+}
+
 class _Harness {
-  _Harness({bool enabled = true}) {
+  _Harness({
+    bool enabled = true,
+    bool signed_in = true,
+    AppUpdateController? app_update,
+  }) {
     app = ProviderContainer(
       overrides: [
+        if (app_update != null)
+          appUpdateControllerProvider.overrideWith((_) => app_update),
+        authRepositoryProvider.overrideWithValue(
+          _TestAuthRepository(signed_in),
+        ),
         shiftAlarmProvider.overrideWith(
           (_) => ShiftAlarmCoordinator(
             platform: platform,
@@ -146,6 +247,19 @@ class _Harness {
 
 void main() {
   setUpAll(tz_data.initializeTimeZones);
+
+  test('시스템 보조 버튼은 숨김을 설정한 경우를 제외하면 직접 취소로 등록한다', () {
+    const action = String.fromEnvironment('SHIFT_ALARM_SECONDARY_ACTION');
+    final container = ProviderContainer(
+      overrides: [dioProvider.overrideWithValue(Dio())],
+    );
+    addTearDown(container.dispose);
+
+    expect(
+      container.read(shiftAlarmProvider.notifier).secondary,
+      action == 'off' ? 'off' : 'direct',
+    );
+  });
 
   test('기본값, OFF 부분 수정, 기존 응답, 반복 조합', () {
     const defaults = ShiftAlarmSettings();
@@ -335,6 +449,88 @@ void main() {
     expect(h.platform.registered, isEmpty);
   });
 
+  test('같은 근무의 취소는 동기화와 표시 변경에 유지되고 시간 변경에는 새로 계산된다', () async {
+    final h = _Harness()
+      ..work = [_work(), _work(id: 'next', date: DateTime.utc(2026, 11, 26))];
+    await h.start();
+    final first = h.state.reservations.first;
+    final group = (
+      work_id: first.group.work_id,
+      revision: first.group.revision,
+    );
+    h.now = first.at.add(const Duration(seconds: 1));
+    for (final slot in first.group.slots) {
+      h.platform.registered.remove(slot.id);
+    }
+    h.platform.device = ShiftAlarmDeviceState(excluded: {group: 0});
+    h.work = [_work(name: '주간', color: 0xFF112233), h.work.last];
+    await h.controller.sync();
+    await h.controller.sync();
+    expect(h.platform.schedules, hasLength(6));
+    expect(h.state.status, ShiftAlarmStatus.verified);
+    expect(
+      h.state.reservations.map((item) => item.group.work_id),
+      everyElement('next'),
+    );
+
+    h.work = [_work(start: const Duration(hours: 9)), h.work.last];
+    await h.controller.sync();
+    expect(
+      h.state.reservations
+          .where((item) => item.group.work_id == group.work_id)
+          .map((item) => item.index),
+      [1, 2],
+    );
+    expect(h.state.reservations, hasLength(5));
+  });
+
+  test('30일 경계가 이동해도 전체 회차와 취소 구성 식별자는 보존된다', () {
+    final now = DateTime.utc(2026, 11, 23, 23, 2);
+    final date = DateTime.utc(2026, 12, 24);
+    final original = _work(date: date, color: 0xFF112233);
+    final location = tz.getLocation('Asia/Seoul');
+    final first = planShiftAlarms(
+      scope: 'scope',
+      work: [original],
+      now: now,
+      location: location,
+    ).targets.single;
+    final after = planShiftAlarms(
+      scope: 'scope',
+      work: [_work(date: date, name: '주간')],
+      now: now.add(const Duration(hours: 1)),
+      location: location,
+    ).targets;
+    expect(first.group.slots, hasLength(3));
+    expect(after, hasLength(3));
+    expect(
+      after.map((item) => item.group.revision),
+      everyElement(first.group.revision),
+    );
+    expect(after.first.id, first.id);
+    expect(first.title, '데이 근무 · 08:30 출근');
+  });
+
+  test('표시 교체 실패 시 이전 예약을 유지하고 다음 동기화에서 다시 교체한다', () async {
+    final h = _Harness();
+    await h.start();
+    final original = Map.of(h.platform.registered);
+    h.platform.replacement_fails = true;
+    h.work = [_work(color: 0xFF112233)];
+    await h.controller.sync();
+    expect(h.platform.registered, original);
+    expect(h.state.status, ShiftAlarmStatus.partial);
+    expect(h.platform.cancels, isEmpty);
+    h.platform.replacement_fails = false;
+    await h.controller.sync();
+    expect(h.platform.registered, original);
+    expect(h.state.status, ShiftAlarmStatus.verified);
+    expect(
+      h.platform.targets.values.map((item) => item.color),
+      everyElement(0xFF112233),
+    );
+  });
+
   test('삭제 실패는 확인 필요이며 복구 후 다시 확인', () async {
     final h = _Harness();
     await h.start();
@@ -415,25 +611,44 @@ void main() {
     expect(h.platform.registered.keys.toSet(), {...ids, 'unrelated'});
   });
 
-  test('권한 요청은 수동, 테스트 예약은 독립적으로 검증·정리', () async {
+  test('앱 초기화는 로그인과 조회 전에 미결정 권한을 한 번만 요청한다', () async {
     final h = _Harness()
       ..platform.permission = ShiftAlarmAuthorization.notDetermined;
-    await h.start();
-    expect(h.state.status, ShiftAlarmStatus.permission);
-    expect(h.platform.authorization_requests, 0);
-    expect(await h.controller.testAlarm(), ShiftAlarmTestResult.scheduled);
+    await Future.wait([
+      h.controller.requestInitialAuthorization(),
+      h.controller.requestInitialAuthorization(),
+    ]);
     expect(h.platform.authorization_requests, 1);
-    await h.controller.sync();
+    expect(h.reads, 0);
+    expect(h.state.authorization, ShiftAlarmAuthorization.authorized);
+    await h.start();
     expect(h.state.reservations, hasLength(3));
-    expect(
-      h.platform.registered[shift_alarm_test_id]!.at,
-      h.now.add(const Duration(minutes: 1)),
+    await h.controller.requestInitialAuthorization();
+    expect(h.platform.authorization_requests, 1);
+  });
+
+  for (final permission in [
+    ShiftAlarmAuthorization.denied,
+    ShiftAlarmAuthorization.authorized,
+  ]) {
+    test('기존 권한 결정이 있으면 다시 요청하지 않는다 $permission', () async {
+      final h = _Harness()..platform.permission = permission;
+      await h.controller.requestInitialAuthorization();
+      expect(h.platform.authorization_requests, 0);
+      expect(h.state.authorization, permission);
+    });
+  }
+
+  test('기존 테스트 알람을 정리하고 출근 예약은 유지한다', () async {
+    final h = _Harness();
+    h.platform.registered[shift_alarm_test_id] = (
+      id: shift_alarm_test_id,
+      at: h.now.add(const Duration(minutes: 1)),
+      scheduled: true,
     );
-    expect(await h.controller.testAlarm(), ShiftAlarmTestResult.scheduled);
-    expect(
-      h.platform.schedules.where((id) => id == shift_alarm_test_id),
-      hasLength(1),
-    );
+    await h.start();
+    expect(h.platform.cancels, [shift_alarm_test_id]);
+    expect(h.state.reservations, hasLength(3));
     await h.controller.endSession();
     expect(h.platform.registered, isEmpty);
   });
@@ -480,7 +695,7 @@ void main() {
     ]);
   });
 
-  test('중지 빌드는 예약을 정리하고 서버 조회 및 새 테스트 예약을 막는다', () async {
+  test('중지 빌드는 기존 예약을 정리하고 조회·권한 요청을 생략한다', () async {
     final h = _Harness(enabled: false);
     final scope = shiftAlarmScope('stage', 'owner');
     final id = shiftAlarmId(scope, 'shift', 0);
@@ -496,7 +711,9 @@ void main() {
     expect(h.state.status, ShiftAlarmStatus.disabled);
     expect(h.platform.registered.keys, ['unrelated']);
     expect(h.reads, 0);
-    expect(await h.controller.testAlarm(), ShiftAlarmTestResult.unavailable);
+    h.platform.permission = ShiftAlarmAuthorization.notDetermined;
+    await h.controller.requestInitialAuthorization();
+    expect(h.platform.authorization_requests, 0);
   });
 
   test('iOS 26 미만에서는 네트워크와 알람 사용 없음', () async {
@@ -507,13 +724,41 @@ void main() {
     expect(h.platform.schedules, isEmpty);
   });
 
+  testWidgets('첫 프레임에서 앱 업데이트 확인과 로그인 전에 권한을 요청하고 복귀에서 중복하지 않는다', (
+    tester,
+  ) async {
+    final app_update = _PendingAppUpdate();
+    final h = _Harness(signed_in: false, app_update: app_update)
+      ..platform.permission = ShiftAlarmAuthorization.notDetermined;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: h.app, child: const ShiftMateApp()),
+    );
+    await tester.pump();
+    expect(find.byType(AuthWrapper), findsNothing);
+    expect(h.platform.authorization_requests, 1);
+    expect(h.reads, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(h.platform.authorization_requests, 1);
+    app_update.pending.complete();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('iOS 채널에서 예약 시각·ID·상태를 왕복한다', (tester) async {
     const channel = MethodChannel('shiftmate/shift_alarm');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final calls = <MethodCall>[];
-    final alarm_id = shift_alarm_test_id;
-    final at = DateTime.utc(2026, 11, 24, 12, 34, 56, 123);
+    final target = planShiftAlarms(
+      scope: 'scope',
+      work: [_work(color: 0xFF112233)],
+      now: DateTime.utc(2026, 11, 24),
+      location: tz.getLocation('Asia/Seoul'),
+    ).targets.first;
+    final alarm_id = target.id;
+    final at = target.at;
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
@@ -530,11 +775,16 @@ void main() {
       const bridge = IosShiftAlarmPlatform();
       expect(await bridge.isSupported(), isTrue);
       expect(await bridge.authorization(), ShiftAlarmAuthorization.authorized);
-      await bridge.schedule(alarm_id, at, '출근 알람');
+      await bridge.schedule(target, secondary: 'direct');
       expect(calls.last.arguments, {
         'id': alarm_id,
         'at': at.millisecondsSinceEpoch,
-        'title': '출근 알람',
+        'title': '데이 근무 · 08:30 출근',
+        'group': target.group.toPlatform(),
+        'index': 0,
+        'color': 0xFF112233,
+        'secondary': 'direct',
+        'legacy_title': null,
       });
       expect((await bridge.alarms()).single, (
         id: alarm_id,
@@ -547,6 +797,82 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
       messenger.setMockMethodCallHandler(channel, null);
     }
+  });
+
+  testWidgets('설정의 예약 목록에서 직접 취소하고 근무별 이력을 확인한다', (tester) async {
+    final h = _Harness();
+    await h.start();
+    final group = h.state.reservations.first.group;
+    final key = (work_id: group.work_id, revision: group.revision);
+    ShiftAlarmDetail detail(
+      int index,
+      ShiftAlarmPhase phase, {
+      bool restore = false,
+    }) => (
+      group: key,
+      date: group.date,
+      name: group.name,
+      start: group.start,
+      id: group.slots[index].id,
+      at: DateTime.fromMillisecondsSinceEpoch(
+        group.slots[index].at,
+        isUtc: true,
+      ),
+      phase: phase,
+      can_restore: restore,
+    );
+    h.platform.device = ShiftAlarmDeviceState(
+      details: [detail(0, ShiftAlarmPhase.scheduled)],
+    );
+    await tester.binding.setSurfaceSize(const Size(667, 375));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: h.app,
+        child: CupertinoApp(
+          theme: AppTheme.lightTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(1.7),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) => CupertinoButton(
+              onPressed: () => showUpcomingShiftAlarms(context),
+              child: const Text('열기'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(find.text('11월 25일 · 데이 · 08:30 출근'), findsOneWidget);
+    final cancel = find.text('남은 알람 모두 끄기');
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(h.platform.actions, isEmpty);
+    h.platform.registered.clear();
+    h.platform.device = ShiftAlarmDeviceState(
+      details: [
+        detail(0, ShiftAlarmPhase.stopped),
+        detail(1, ShiftAlarmPhase.cancelled, restore: true),
+        detail(2, ShiftAlarmPhase.needsCheck, restore: true),
+      ],
+      excluded: {key: 0},
+    );
+    await tester.tap(find.text('끄기'));
+    await tester.pumpAndSettle();
+    expect(h.platform.actions.single.action, ShiftAlarmAction.cancel);
+    expect(find.textContaining('취소됨'), findsOneWidget);
+    expect(find.textContaining('중지됨'), findsOneWidget);
+    expect(find.textContaining('확인 필요'), findsOneWidget);
+    expect(find.text('취소 다시 확인'), findsOneWidget);
+    expect(find.text('이 근무 알람 다시 예약'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('알람만 끄고 저장하면 상세와 근무 시간을 생략한다', (tester) async {
@@ -593,9 +919,153 @@ void main() {
     });
   });
 
-  testWidgets('작은 화면과 가로에서 큰 글자의 상태와 예약을 표시한다', (tester) async {
-    final h = _Harness();
+  testWidgets('설정의 알람 토글은 실제 권한을 보이고 시스템 설정으로 이동한다', (tester) async {
+    final h = _Harness()..platform.permission = ShiftAlarmAuthorization.denied;
+    final text_scale = ValueNotifier(1.0);
+    addTearDown(text_scale.dispose);
+    await h.app.read(authProvider.notifier).checkAuthStatus();
     await h.start();
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: h.app,
+        child: CupertinoApp(
+          theme: AppTheme.lightTheme,
+          builder: (context, child) => ValueListenableBuilder<double>(
+            valueListenable: text_scale,
+            builder: (context, scale, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(scale),
+                disableAnimations: true,
+              ),
+              child: child!,
+            ),
+            child: child,
+          ),
+          home: const SettingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('출근 알람 권한'), findsOneWidget);
+    expect(find.text('내 출근 알람'), findsNothing);
+    expect(find.text('시스템 설정'), findsNothing);
+    final toggle = find.byKey(const ValueKey('shift-alarm-permission-switch'));
+    Finder rowFor(String title) =>
+        find.ancestor(of: find.text(title), matching: find.byType(Row)).first;
+    final permissions = rowFor('출근 알람 권한');
+    expect(tester.getSize(permissions).height, 56);
+    expect(
+      tester.getSize(permissions).height,
+      tester.getSize(rowFor('근무 패턴 설정')).height,
+    );
+    expect(
+      tester.getSize(permissions).height,
+      tester.getSize(rowFor('예약된 알람')).height,
+    );
+    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(44));
+
+    text_scale.value = 1.8;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(h.platform.settings_opened, 1);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+    h.platform.permission = ShiftAlarmAuthorization.authorized;
+    await h.controller.sync();
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(h.platform.settings_opened, 2);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+    expect(find.text('알람 테스트'), findsNothing);
+    expect(find.text('상태 다시 확인'), findsNothing);
+    h.platform.supported = false;
+    await h.controller.sync();
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoSwitch>(toggle).onChanged, isNull);
+    expect(find.text('iOS 26 이상 지원'), findsNothing);
+    await tester.binding.setSurfaceSize(const Size(667, 375));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('현재 예약 조회는 오프라인에서도 실제 기기의 다음 알람만 시간순으로 읽는다', () async {
+    final h = _Harness()
+      ..work = [
+        _work(),
+        _work(id: 'shift-2', date: DateTime.utc(2026, 11, 26)),
+      ];
+    await h.start();
+    final scheduled = h.platform.registered.values.toList();
+    expect(scheduled, hasLength(6));
+    h.now = scheduled[0].at;
+    final inactive = scheduled[1];
+    final removed = scheduled[2];
+    final actual = h.platform.registered;
+    actual
+      ..clear()
+      ..addEntries(scheduled.reversed.map((alarm) => MapEntry(alarm.id, alarm)))
+      ..[inactive.id] = (id: inactive.id, at: inactive.at, scheduled: false)
+      ..remove(removed.id)
+      ..[shift_alarm_test_id] = (
+        id: shift_alarm_test_id,
+        at: scheduled.last.at,
+        scheduled: true,
+      )
+      ..['unrelated'] = (
+        id: 'unrelated',
+        at: scheduled.last.at,
+        scheduled: true,
+      );
+    h.failure = StateError('오프라인');
+    await h.controller.sync();
+    final reads = h.reads;
+    final journal = h.platform.journal;
+
+    expect(await h.controller.readUpcomingAlarms(), [
+      for (final alarm in scheduled.skip(3)) alarm.at,
+    ]);
+    expect(h.reads, reads);
+    expect(h.platform.schedules, hasLength(6));
+    expect(h.platform.cancels, isEmpty);
+    expect(h.platform.journal, journal);
+  });
+
+  test('예약 조회는 계정이 다르거나 예약 소유자를 확인할 수 없으면 시간 표시를 보류한다', () async {
+    final h = _Harness();
+    await h.start('first-account');
+    final original_journal = h.platform.journal;
+    h.platform.journal = null;
+    await expectLater(
+      h.controller.readUpcomingAlarms(),
+      throwsA(ShiftAlarmReadError.unavailable),
+    );
+    h.platform.journal = original_journal;
+    h.platform.cancel_fails = true;
+    await h.start('other-account');
+    await expectLater(
+      h.controller.readUpcomingAlarms(),
+      throwsA(ShiftAlarmReadError.unavailable),
+    );
+  });
+
+  testWidgets('설정에서 실제 기기 알람 목록을 열고 오류 후 재조회한다', (tester) async {
+    final h = _Harness()
+      ..work = [
+        for (var day = 25; day <= 29; day++)
+          _work(id: 'shift-$day', date: DateTime.utc(2026, 11, day)),
+      ];
+    await h.app.read(authProvider.notifier).checkAuthStatus();
+    await h.start();
+    final scheduled = h.platform.registered.values.toList();
+    h.platform.listing_fails = true;
     await tester.binding.setSurfaceSize(const Size(320, 568));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -610,17 +1080,243 @@ void main() {
             ),
             child: child!,
           ),
-          home: const ShiftAlarmPage(),
+          home: const SettingsPage(),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('예약 완료'), findsOneWidget);
-    expect(find.text('3개'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.binding.setSurfaceSize(const Size(667, 375));
+    final entry = find.text('예약된 알람');
+    final sheet = find.byKey(const ValueKey('upcoming-shift-alarms-sheet'));
+    Finder inSheet(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    Future<void> press(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await press(entry);
+    expect(inSheet('예약된 알람을 확인하지 못했어요.'), findsOneWidget);
+    h.platform.listing_fails = false;
+    h.platform.registered.remove(scheduled.last.id);
+    await press(inSheet('다시 확인'));
+    expect(inSheet('총 14개'), findsOneWidget);
+    String labelFor(DateTime time) {
+      final local = time.toLocal();
+      return '${local.month}월 ${local.day}일 ${alarmClockText(local)}';
+    }
+
+    final first = inSheet(labelFor(scheduled.first.at));
+    final last = inSheet(labelFor(scheduled[13].at));
+    expect(first.hitTestable(), findsOneWidget);
+    expect(inSheet(labelFor(scheduled.last.at)), findsNothing);
+    final scroll = find.byKey(const ValueKey('upcoming-shift-alarms-scroll'));
+    await tester.ensureVisible(last);
     await tester.pumpAndSettle();
-    expect(find.text('예약 완료'), findsOneWidget);
+    expect(last.hitTestable(), findsOneWidget);
+    expect(
+      tester.getRect(scroll).bottom,
+      lessThan(tester.getTopLeft(inSheet('닫기')).dy),
+    );
+    await press(inSheet('닫기'));
+    expect(sheet, findsNothing);
+
+    h.platform.registered.clear();
+    await press(entry);
+    expect(inSheet('울릴 알람이 없어요.'), findsOneWidget);
+    await press(inSheet('닫기'));
+    h.platform.permission = ShiftAlarmAuthorization.denied;
+    await press(entry);
+    expect(inSheet('알람 권한을 허용한 뒤 확인해 주세요.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('시간 지정을 끄면 알람을 숨기고 저장에서 알람 설정을 생략한다', (tester) async {
+    final shift = ShiftTypeApiModel(
+      shiftTypeId: 'type',
+      code: 'D',
+      name: '데이',
+      startTime: '08:30:00',
+      endTime: '16:30:00',
+      crossesMidnight: false,
+      durationMinutes: 480,
+      alarm_settings: _three,
+    );
+    UpdateShiftTypeRequest? submitted;
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: ShiftTypeFormModal(
+          shiftType: shift,
+          existingTypes: [shift],
+          alarm_state: const ShiftAlarmState(
+            supported: true,
+            server_ready: true,
+          ),
+          onUpdate: (request) async {
+            submitted = request;
+            return '테스트 응답';
+          },
+        ),
+      ),
+    );
+    final time = find.byKey(const Key('shift_type_has_time_switch'));
+    final alarm = find.byKey(const Key('shift_alarm_enabled'));
+    await tester.ensureVisible(time);
+    expect(alarm, findsOneWidget);
+    await tester.tap(time);
+    await tester.pumpAndSettle();
+    expect(alarm, findsNothing);
+    expect(find.byKey(const ValueKey('shift-alarm-preview')), findsNothing);
+    await tester.tap(time);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoSwitch>(alarm).value, isTrue);
+    await tester.tap(time);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shift_type_complete_button')));
+    await tester.pumpAndSettle();
+    expect(submitted?.toJson(), {
+      'code': 'D',
+      'name': '데이',
+      'start_time': null,
+      'end_time': null,
+    });
+  });
+
+  testWidgets('선행 시간 휠, 반복 없음~4회, 1~10분 간격과 전날 미리보기', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final shift = ShiftTypeApiModel(
+      shiftTypeId: 'type',
+      code: 'N',
+      name: '야간',
+      startTime: '00:30:00',
+      endTime: '08:00:00',
+      crossesMidnight: false,
+      durationMinutes: 450,
+      alarm_settings: const ShiftAlarmSettings(enabled: true),
+    );
+    UpdateShiftTypeRequest? submitted;
+    await tester.pumpWidget(
+      CupertinoApp(
+        theme: AppTheme.lightTheme,
+        home: ShiftTypeFormModal(
+          shiftType: shift,
+          existingTypes: [shift],
+          alarm_state: const ShiftAlarmState(
+            supported: true,
+            server_ready: true,
+          ),
+          onUpdate: (request) async {
+            submitted = request;
+            return '테스트 응답';
+          },
+        ),
+      ),
+    );
+    final lead = find.byKey(const Key('shift-alarm-lead-time'));
+    final count = find.byKey(const Key('shift-alarm-total-count'));
+    final interval = find.byKey(const Key('shift-alarm-repeat-interval'));
+    final preview = find.byKey(const Key('shift-alarm-preview'));
+    Finder repeatValue(String value) =>
+        find.descendant(of: count, matching: find.text(value));
+    expect(repeatValue('없음'), findsOneWidget);
+    expect(repeatValue('첫 알람만 울려요.'), findsNothing);
+    expect(interval, findsNothing);
+
+    Future<void> press(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await press(lead);
+    expect(
+      find.byKey(const ValueKey('elapsed-time-picker-sheet')),
+      findsOneWidget,
+    );
+    final hours = tester
+        .widget<CupertinoPicker>(
+          find.byKey(const ValueKey('elapsed-hours-wheel')),
+        )
+        .scrollController!;
+    final minutes = tester
+        .widget<CupertinoPicker>(
+          find.byKey(const ValueKey('elapsed-minutes-wheel')),
+        )
+        .scrollController!;
+    final apply = find.byKey(const ValueKey('time-picker-apply'));
+    minutes.jumpToItem(0);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoButton>(apply).onPressed, isNull);
+    hours.jumpToItem(1);
+    await tester.pumpAndSettle();
+    minutes.jumpToItem(35);
+    await tester.pumpAndSettle();
+    expect(find.text('1시간 35분'), findsOneWidget);
+    hours.jumpToItem(24);
+    await tester.pumpAndSettle();
+    expect(find.text('24시간 0분'), findsOneWidget);
+    hours.jumpToItem(1);
+    await tester.pumpAndSettle();
+    minutes.jumpToItem(35);
+    await tester.pumpAndSettle();
+    await press(apply);
+    expect(find.text('1시간 35분 전'), findsOneWidget);
+    expect(
+      find.descendant(of: preview, matching: find.text('전날 22:55')),
+      findsOneWidget,
+    );
+
+    await press(count);
+    final sheet = find.byType(CupertinoActionSheet);
+    Finder choice(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    for (final label in ['없음', '1회', '2회', '3회', '4회']) {
+      expect(choice(label), findsOneWidget);
+    }
+    expect(choice('5회'), findsNothing);
+    await press(choice('4회'));
+    expect(repeatValue('4회'), findsOneWidget);
+    expect(repeatValue('첫 알람 포함 총 5번'), findsNothing);
+    expect(interval, findsOneWidget);
+
+    await press(interval);
+    for (var minute = 1; minute <= 10; minute++) {
+      expect(choice('$minute분'), findsOneWidget);
+    }
+    expect(choice('11분'), findsNothing);
+    await press(choice('10분'));
+    for (final clock in [
+      '전날 22:55',
+      '전날 23:05',
+      '전날 23:15',
+      '전날 23:25',
+      '전날 23:35',
+    ]) {
+      expect(
+        find.descendant(of: preview, matching: find.text(clock)),
+        findsOneWidget,
+      );
+    }
+    await press(find.byKey(const Key('shift_type_complete_button')));
+    expect(submitted?.toJson(), {
+      'code': 'N',
+      'name': '야간',
+      'alarm_minutes_before': 95,
+      'alarm_repeat_count': 5,
+      'alarm_repeat_interval_minutes': 10,
+    });
+
+    await press(count);
+    await press(choice('없음'));
+    expect(interval, findsNothing);
+    expect(
+      find.byKey(const ValueKey('shift-alarm-preview-time-1')),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -648,8 +1344,20 @@ void main() {
     await tester.pumpWidget(
       app(const ShiftAlarmState(supported: true, server_ready: true)),
     );
-    await tester.ensureVisible(find.text('08:00 / 08:05 / 08:10'));
-    expect(find.text('08:00 / 08:05 / 08:10'), findsOneWidget);
+    final preview = find.byKey(const ValueKey('shift-alarm-preview'));
+    await tester.ensureVisible(preview);
+    expect(
+      find.descendant(of: preview, matching: find.text('08:00')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: preview, matching: find.text('08:05')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: preview, matching: find.text('08:10')),
+      findsOneWidget,
+    );
     await tester.pumpWidget(app(const ShiftAlarmState(supported: false)));
     final toggle = tester.widget<CupertinoSwitch>(
       find.byKey(const Key('shift_alarm_enabled')),

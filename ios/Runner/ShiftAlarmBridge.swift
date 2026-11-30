@@ -1,6 +1,5 @@
 import AlarmKit
 import Flutter
-import SwiftUI
 import UIKit
 
 private let work_prefix = "534d4101-"
@@ -12,6 +11,7 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
   private var alarm_observation: Task<Void, Never>?
   private var authorization_observation: Task<Void, Never>?
   private var timezone_observation: Task<Void, Never>?
+  private var action_observation: Task<Void, Never>?
 
   init(messenger: FlutterBinaryMessenger) {
     methods = FlutterMethodChannel(name: "shiftmate/shift_alarm", binaryMessenger: messenger)
@@ -33,6 +33,7 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
     alarm_observation?.cancel()
     authorization_observation?.cancel()
     timezone_observation?.cancel()
+    action_observation?.cancel()
   }
 
   func onListen(withArguments arguments: Any?, eventSink: @escaping FlutterEventSink) -> FlutterError? {
@@ -56,6 +57,12 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
         eventSink("timezone")
       }
     }
+    action_observation = Task { @MainActor in
+      for await _ in NotificationCenter.default.notifications(named: ShiftAlarmActions.changed) {
+        guard !Task.isCancelled else { break }
+        eventSink("alarm_action")
+      }
+    }
     return nil
   }
 
@@ -68,9 +75,11 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
     alarm_observation?.cancel()
     authorization_observation?.cancel()
     timezone_observation?.cancel()
+    action_observation?.cancel()
     alarm_observation = nil
     authorization_observation = nil
     timezone_observation = nil
+    action_observation = nil
   }
 
   @MainActor
@@ -90,6 +99,7 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
 
     do {
       let manager = AlarmManager.shared
+      let actions = ShiftAlarmActions.shared
       let arguments = call.arguments as? [String: Any]
       switch call.method {
       case "authorization":
@@ -99,39 +109,37 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
       case "list":
         let alarms = try manager.alarms.compactMap { alarm -> [String: Any]? in
           let id = alarm.id.uuidString.lowercased()
-          guard isManaged(id), let schedule = alarm.schedule,
-                case let .fixed(at) = schedule else { return nil }
+          guard isManaged(id), let slot = ShiftAlarmActions.slot(alarm) else { return nil }
           return [
             "id": id,
-            "at": Int64((at.timeIntervalSince1970 * 1000).rounded()),
+            "at": slot.at,
             "scheduled": alarm.state == .scheduled,
           ]
         }
         result(alarms)
       case "schedule":
-        guard let raw_id = arguments?["id"] as? String, isManaged(raw_id),
-              let id = UUID(uuidString: raw_id),
+        guard let raw_id = arguments?["id"] as? String, raw_id.hasPrefix(work_prefix),
               let epoch = arguments?["at"] as? NSNumber,
-              let title = arguments?["title"] as? String, !title.isEmpty else {
-          result(FlutterError(code: "invalid_arguments", message: nil, details: nil))
-          return
-        }
-        let at = Date(timeIntervalSince1970: epoch.doubleValue / 1000)
-        guard at > Date() else {
-          result(FlutterError(code: "elapsed", message: nil, details: nil))
-          return
-        }
-        guard manager.authorizationState == .authorized else {
-          result(FlutterError(code: "permission", message: nil, details: nil))
-          return
-        }
-        let attributes = AlarmAttributes<ShiftAlarmMetadata>(
-          presentation: AlarmPresentation(alert: makeAlert(title)),
-          tintColor: Color(uiColor: .systemBlue)
+              let title = arguments?["title"] as? String, !title.isEmpty,
+              let group_payload = arguments?["group"] as? [String: Any],
+              let index = arguments?["index"] as? Int,
+              let color = arguments?["color"] as? NSNumber,
+              let secondary = (arguments?["secondary"] as? String).flatMap(ShiftAlarmSecondary.init)
+        else { throw ShiftAlarmActionError.invalid_arguments }
+        let group = try JSONDecoder().decode(
+          ShiftAlarmGroup.self, from: JSONSerialization.data(withJSONObject: group_payload)
         )
-        _ = try await manager.schedule(id: id, configuration: .alarm(
-          schedule: .fixed(at), attributes: attributes
-        ))
+        guard group.isValid, !group.is_test, group.slots.indices.contains(index),
+              group.slots[index] == ShiftAlarmSlot(id: raw_id, at: epoch.int64Value),
+              group.slots.allSatisfy({ $0.id.hasPrefix(work_prefix) }),
+              color.int64Value >= 0, color.int64Value <= Int64(UInt32.max) else {
+          throw ShiftAlarmActionError.invalid_arguments
+        }
+        try await actions.schedule(
+          .init(group: group, index: index, generation: UUID().uuidString,
+                title: title, color: color.uint32Value, secondary: secondary),
+          legacy_title: arguments?["legacy_title"] as? String
+        )
         result(nil)
       case "cancel":
         guard let raw_id = arguments?["id"] as? String, isManaged(raw_id),
@@ -140,9 +148,48 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
           return
         }
         // Fetch again so retrying a cancellation is safe after daemon removal.
-        if try manager.alarms.contains(where: { $0.id == id }) {
+        if let alarm = try manager.alarms.first(where: { $0.id == id }) {
+          if raw_id.hasPrefix(work_prefix) {
+            guard alarm.state == .scheduled, let slot = ShiftAlarmActions.slot(alarm),
+                  slot.at > ShiftAlarmActions.epoch(Date()) else {
+              throw ShiftAlarmActionError.elapsed
+            }
+          }
           try manager.cancel(id: id)
         }
+        result(nil)
+      case "setScope":
+        try actions.setScope(arguments?["scope"] as? String, forget: arguments?["forget"] as? String)
+        result(nil)
+      case "deviceState":
+        guard let scope = arguments?["scope"] as? String else {
+          throw ShiftAlarmActionError.invalid_arguments
+        }
+        result(try actions.deviceState(scope: scope, retry: arguments?["retry"] as? Bool ?? false))
+      case "prune":
+        guard let scope = arguments?["scope"] as? String,
+              let start = arguments?["start"] as? String, let end = arguments?["end"] as? String,
+              let work_ids = arguments?["work_ids"] as? [String] else {
+          throw ShiftAlarmActionError.invalid_arguments
+        }
+        try actions.prune(scope: scope, start: start, end: end, work_ids: Set(work_ids))
+        result(nil)
+      case "alarmAction":
+        guard let scope = arguments?["scope"] as? String,
+              let work_id = arguments?["work_id"] as? String,
+              let revision = arguments?["revision"] as? String,
+              let action = arguments?["action"] as? String else {
+          throw ShiftAlarmActionError.invalid_arguments
+        }
+        try actions.action(.init(scope: scope, work_id: work_id, revision: revision), action: action)
+        result(nil)
+      case "testAlarm":
+        guard let scope = arguments?["scope"] as? String,
+              let name = arguments?["name"] as? String, !name.isEmpty,
+              let color = arguments?["color"] as? NSNumber,
+              let secondary = (arguments?["secondary"] as? String).flatMap(ShiftAlarmSecondary.init)
+        else { throw ShiftAlarmActionError.invalid_arguments }
+        try await actions.testAlarm(scope: scope, name: name, color: color.uint32Value, secondary: secondary)
         result(nil)
       case "openSettings":
         guard let url = URL(string: UIApplication.openSettingsURLString) else {
@@ -151,7 +198,7 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
         }
         result(await UIApplication.shared.open(url))
       case "readJournal":
-        let url = try journalURL()
+        let url = try ShiftAlarmStore.file("reservations.json")
         do {
           result(try String(contentsOf: url, encoding: .utf8))
         } catch let error as NSError where error.domain == NSCocoaErrorDomain
@@ -163,7 +210,7 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
           result(FlutterError(code: "invalid_arguments", message: nil, details: nil))
           return
         }
-        let url = try journalURL()
+        let url = try ShiftAlarmStore.file("reservations.json")
         try Data(payload.utf8).write(
           to: url,
           options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
@@ -174,25 +221,15 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
       }
     } catch AlarmManager.AlarmError.maximumLimitReached {
       result(FlutterError(code: "maximum_limit_reached", message: nil, details: nil))
+    } catch let error as ShiftAlarmActionError {
+      result(FlutterError(code: error.rawValue, message: nil, details: nil))
     } catch {
       result(FlutterError(code: "alarm_operation_failed", message: nil, details: nil))
     }
   }
 
-  private func journalURL() throws -> URL {
-    let base = try FileManager.default.url(
-      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-    )
-    var directory = base.appendingPathComponent("ShiftAlarm", isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    var values = URLResourceValues()
-    values.isExcludedFromBackup = true
-    try directory.setResourceValues(values)
-    return directory.appendingPathComponent("reservations.json", isDirectory: false)
-  }
-
   private func isManaged(_ id: String) -> Bool {
-    id.hasPrefix(work_prefix) || id == test_id
+    id.hasPrefix(work_prefix) || id == test_id || id.hasPrefix(shift_alarm_test_prefix)
   }
 
   @available(iOS 26.0, *)
@@ -205,24 +242,4 @@ final class ShiftAlarmBridge: NSObject, FlutterStreamHandler {
     }
   }
 
-  @available(iOS 26.0, *)
-  private func makeAlert(_ title: String) -> AlarmPresentation.Alert {
-    let resource = LocalizedStringResource(stringLiteral: title)
-    if #available(iOS 26.1, *) {
-      return AlarmPresentation.Alert(title: resource)
-    } else {
-      return makeInitialAlert(resource)
-    }
-  }
-
-  @available(iOS, introduced: 26.0, obsoleted: 26.1)
-  private func makeInitialAlert(_ title: LocalizedStringResource) -> AlarmPresentation.Alert {
-    AlarmPresentation.Alert(
-      title: title,
-      stopButton: AlarmButton(text: "중지", textColor: .white, systemImageName: "stop.fill")
-    )
-  }
 }
-
-@available(iOS 26.0, *)
-private struct ShiftAlarmMetadata: AlarmMetadata {}

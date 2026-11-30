@@ -20,6 +20,8 @@ class ShiftAlarmJournal {
 
   String? scope;
   bool cleanup;
+  // ignore: non_constant_identifier_names
+  final forgotten_scopes = <String>{};
   final entries = <String, AlarmJournalEntry>{};
 
   static ShiftAlarmJournal decode(String? payload) {
@@ -40,6 +42,9 @@ class ShiftAlarmJournal {
       'entries': final Map<String, dynamic> entries,
     }) {
       final journal = ShiftAlarmJournal(scope: scope, cleanup: cleanup);
+      if (json['forgotten_scopes'] case final List values) {
+        journal.forgotten_scopes.addAll(values.whereType<String>());
+      }
       for (final entry in entries.entries) {
         if (entry.value case [
           final int at,
@@ -67,6 +72,8 @@ class ShiftAlarmJournal {
     'version': 1,
     'scope': scope,
     'cleanup': cleanup,
+    if (forgotten_scopes.isNotEmpty)
+      'forgotten_scopes': forgotten_scopes.toList(),
     'entries': entries.map((id, entry) => MapEntry(id, entry.toJson())),
   });
 }

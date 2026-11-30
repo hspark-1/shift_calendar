@@ -12,13 +12,13 @@ class PickerSelectionSummary extends StatelessWidget {
     super.key,
     required this.icon,
     required this.value,
-    required this.action_label,
-    required this.onAction,
+    this.action_label,
+    this.onAction,
   });
 
   final IconData icon;
   final String value;
-  final String action_label;
+  final String? action_label;
   final VoidCallback? onAction;
 
   double _textWidth(BuildContext context, String text, TextStyle style) {
@@ -60,12 +60,6 @@ class PickerSelectionSummary extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final value_width = _textWidth(context, value, value_style);
-          final action_width = math.max(
-            48.0,
-            _textWidth(context, action_label, action_style) + 24,
-          );
-          final inline =
-              constraints.maxWidth >= 50 + value_width + 12 + action_width;
           final value_text = Text(value, style: value_style);
           final value_widget = constraints.maxWidth >= 50 + value_width
               ? Row(
@@ -90,13 +84,21 @@ class PickerSelectionSummary extends StatelessWidget {
                   ],
                 )
               : value_text;
+          final label = action_label;
+          if (label == null) return value_widget;
+          final action_width = math.max(
+            48.0,
+            _textWidth(context, label, action_style) + 24,
+          );
+          final inline =
+              constraints.maxWidth >= 50 + value_width + 12 + action_width;
           final action = CupertinoButton(
             minimumSize: const Size(48, 48),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             color: AppTheme.surface_color,
             borderRadius: BorderRadius.circular(AppTheme.chip_radius),
             onPressed: onAction,
-            child: Text(action_label, style: action_style),
+            child: Text(label, style: action_style),
           );
           return inline
               ? Row(

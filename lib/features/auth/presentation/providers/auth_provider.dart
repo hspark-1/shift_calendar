@@ -415,7 +415,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     try {
       await _repository.deleteAccount(user);
-      await _ref.read(shiftAlarmProvider.notifier).endSession();
+      await _ref
+          .read(shiftAlarmProvider.notifier)
+          .endSession(deleted_owner: user.id);
       await _ref.read(widgetSyncCoordinatorProvider).setSession();
       _invalidateAccountScopedProviders();
       state = const AuthState(status: AuthStatus.unauthenticated);
@@ -438,7 +440,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       if (error.statusCode == 401 ||
           error.code == 'ACCOUNT_DELETION_IN_PROGRESS') {
-        await _ref.read(shiftAlarmProvider.notifier).endSession();
+        await _ref
+            .read(shiftAlarmProvider.notifier)
+            .endSession(
+              deleted_owner: error.code == 'ACCOUNT_DELETION_IN_PROGRESS'
+                  ? user.id
+                  : null,
+            );
         await _ref.read(widgetSyncCoordinatorProvider).setSession();
         _invalidateAccountScopedProviders();
         state = const AuthState(status: AuthStatus.unauthenticated);

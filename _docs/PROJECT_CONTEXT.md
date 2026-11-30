@@ -1,5 +1,18 @@
 # 프로젝트 컨텍스트
 
+## iOS 시스템 출근 알람 화면 (2026-11-30, ADR-0120·0121)
+
+- Flutter는 본인 근무표의 근무명·출근 시각·타입 색상과 전체 회차를 계산한다. Swift는 iOS 26 이상에서 시스템 기본음과 Snooze가 없는 일회성 알람을 등록한다. 첫 알람 포함 최대 5회와 30일 시각 범위를 적용한다.
+- `ios/Runner/ShiftAlarmIntents.swift`의 보조 Intent와 시스템 중지 기록은 AppIntents·AlarmKit으로 실행된다. 직접 취소 Intent는 현재 예약 ID·등록 세대를 확인하고 같은 근무의 남은 회차를 취소한다. `ios/Runner/ShiftAlarmStore.swift`는 Foundation과 Runner Application Support의 `ShiftAlarm/actions.json`을 사용한다. Intent와 Flutter 브리지가 같은 파일에서 예약 매핑과 취소 결과를 읽는다.
+- **Behavior change**로 Debug·Profile·Release의 시스템 보조 버튼이 Swift 백그라운드 취소를 호출한다. 설정에서 사용자가 직접 연 ‘예약된 알람’ 모달은 근무별 예약·취소 상태와 재예약을 제공한다. 근무 타입 폼의 테스트 알람은 제목을 비워서 예약하고 15초·45초 후에 울리며 별도 예약 ID를 사용한다. `SHIFT_ALARM_SECONDARY_ACTION=off`는 보조 버튼을 숨기는 롤백 빌드에 사용한다. [시스템 알람 화면 계획과 인수](SHIFT_ALARM_SYSTEM_UI_IMPLEMENTATION_PLAN.md)
+
+## 출근 알람 권한과 편집 (2026-11-24, ADR-0116)
+
+- `ShiftMateApp`의 첫 활성 프레임 → `ShiftAlarmCoordinator.requestInitialAuthorization` → 기존 Swift AlarmKit 채널로 권한을 조회한다. 앱 업데이트 확인과 로그인 전에도 iOS 26 이상의 미결정 권한을 요청한다. 설정의 ‘출근 알람 권한’ 항목은 라벨과 현재 권한을 반영하는 토글을 표시한다. 토글을 누르면 iOS의 앱 설정을 열고, 복귀하면 권한과 예약을 다시 확인한다.
+- 설정 → 근무 관리 → ‘예약된 알람’에서 `showUpcomingShiftAlarms(context)`를 호출한다. `shift_alarm/presentation/upcoming_shift_alarms_sheet.dart`는 Cupertino, 공용 `PickerSheetFrame`과 `ShiftAlarmCoordinator.readUpcomingAlarms`에 의존하는 조회 모달이다. 모달을 열 때 실제 AlarmKit의 미래 예약을 현재 계정 저널로 확인해 기기 현지 시간순으로 표시한다. 근무표 API 연결 없이 읽을 수 있다.
+- `ShiftTypeFormModal`은 시간을 지정한 타입에서 출근 알람을 표시한다. 첫 알람은 기존 `TimePickerSheet`의 시간·분 휠을 사용한다. ‘반복 횟수’ 필드는 `없음` 또는 `1회`~`4회` 중 선택된 값을 보여 준다. 반복을 선택하면 1~10분 간격을 고를 수 있다. 예상 시각에는 알람의 순서와 날짜가 넘어갈 때 ‘전날’을 표시한다.
+- `calendar/presentation/widgets/shift_type_setting_field.dart`의 `ShiftTypeSettingField`는 `AppTheme`와 Cupertino를 사용하는 공용 입력 필드다. 근무 시간과 알람에서 `label`, `value`, `onPressed`로 같은 스타일을 사용한다. 자정을 넘는 종료 시각에는 `detail`로 ‘다음 날’을 표시한다. 기존 저장값과 API 계약은 [프론트엔드 계획](SHIFT_ALARM_FRONTEND_IMPLEMENTATION_PLAN.md)을 따른다.
+
 ## 오늘 버튼과 일정 카드 (2026-11-24, ADR-0117·ADR-0115)
 
 - 내·친구·실제 그룹·그룹 미리보기에 공통으로 적용한다. 헤더의 ‘오늘’은 `CalendarLayoutPolicy.pageContainsDate`로 월간 또는 주 단위 페이지에 오늘이 있는지 먼저 확인한다. 오늘이 페이지 밖이면 오늘 페이지로 이동해 오늘 카드를 연다. 페이지 안에 오늘이 있으면 이미 열린 오늘 카드를 아래로 닫거나 오늘 카드를 표시한다. 상세를 열며 달력 형식이 바뀌는 경우에도 오늘 날짜가 표시되도록 한다.
@@ -9,9 +22,9 @@
 
 ## 자동 출근 알람 프론트엔드 구현 (2026-11-24, ADR-0114)
 
-- 로그인·가입 완료 → 근무 타입 폼에서 설정 저장 → 인증 Dio의 본인 근무표 조회 → Riverpod 동기화 → iOS 26 AlarmKit 실제 목록 확인 → 설정의 ‘내 출근 알람’으로 연결한다. DB 설정과 기기의 권한·예약 결과는 독립적으로 표시한다. 기존 iOS 최소 배포 대상은 15다. 구현 조건과 Stage 인수 범위는 [프론트엔드 계획](SHIFT_ALARM_FRONTEND_IMPLEMENTATION_PLAN.md)을 따른다.
+- 로그인·가입 완료 → 근무 타입 폼에서 설정 저장 → 인증 Dio의 본인 근무표 조회 → Riverpod 동기화 → iOS 26 AlarmKit 실제 목록 확인으로 이어진다. 폼 저장 후 서버 설정과 기기 예약 결과를 구분해 표시한다. 기존 iOS 최소 배포 대상은 15다. 구현 조건과 Stage 인수 범위는 [프론트엔드 계획](SHIFT_ALARM_FRONTEND_IMPLEMENTATION_PLAN.md)을 따른다.
 - 본인 근무표의 `include_alarm_settings=true`, `alarm_settings_version=1`, 근무가 참조한 `start_time`과 `shift_type_id`를 사용한다. 서버의 알람 기능을 확인할 수 없는 응답은 예약을 변경하지 않고 알람 설정 입력을 제한한다. 대조한 서버 구현은 인접 저장소 `af6d9a7`이다.
-- 30일은 실제 UTC 예약 시각 기준이다. 유효한 프로필 시간대를 우선하고, 사용자가 그 값을 지정하지 않았거나 유효하지 않으면 기기 시간대를 사용한다. 반복 최대 5회와 선행·간격 최대 1,440분을 적용한다. 앱 복귀, 권한·시간대 변경, 근무표·근무 타입 저장 성공 및 수동 확인에서 동기화한다.
+- 30일은 실제 UTC 예약 시각 기준이다. 유효한 프로필 시간대를 우선하고, 사용자가 그 값을 지정하지 않았거나 유효하지 않으면 기기 시간대를 사용한다. 저장 계약은 첫 알람 포함 최대 5개와 선행·간격 최대 1,440분을 적용한다. 앱 복귀, 권한·시간대 변경, 근무표·근무 타입 저장 성공 시 동기화한다.
 - `SHIFT_ALARMS_ENABLED=false`로 빌드하면 다음 실행이나 복귀에서 출근·테스트 예약 정리를 시도한다. 알람 UUID의 관리 범위를 식별하고 기존 설정을 보존한다. 서버 응답 불확실, 권한 거부, 기기 미실행에서는 정리 결과를 보장할 수 없다. 테스트와 롤백은 WORKLOG와 계획서를 따른다.
 
 ## 자동 출근 알람 기능 구현 계획 (2026-11-23)

@@ -9,6 +9,7 @@ import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
 import '../../../shift_alarm/domain/shift_alarm_settings.dart';
 import '../../../shift_alarm/presentation/shift_alarm_form_section.dart';
 import 'shift_color_picker_page.dart';
+import 'shift_type_setting_field.dart';
 import 'time_picker_sheet.dart';
 
 class _UpperCaseTextInputFormatter extends TextInputFormatter {
@@ -63,15 +64,13 @@ class ShiftTypeFormModal extends StatefulWidget {
     this.onCreate,
     this.onUpdate,
     this.alarm_state,
-    this.onRequestAlarmAuthorization,
-    this.onOpenAlarmSettings,
+    this.on_alarm_test,
   });
 
   final Future<String?> Function(CreateShiftTypeRequest request)? onCreate;
   final Future<String?> Function(UpdateShiftTypeRequest request)? onUpdate;
   final ShiftAlarmState? alarm_state;
-  final VoidCallback? onRequestAlarmAuthorization;
-  final VoidCallback? onOpenAlarmSettings;
+  final Future<void> Function(String name, int color)? on_alarm_test;
 
   @override
   State<ShiftTypeFormModal> createState() => _ShiftTypeFormModalState();
@@ -95,10 +94,17 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
   String? _code_error;
   String? _time_error;
   String? _alarm_error;
+  String? _alarm_test_message;
+  bool _testing_alarm = false;
   final _alarm_section_key = GlobalKey();
   late final _original_alarm =
       widget.shiftType?.alarm_settings ?? const ShiftAlarmSettings();
   late ShiftAlarmSettings _alarm_settings = _original_alarm;
+
+  ShiftAlarmSettings get _saved_alarm_settings =>
+      !_alarm_settings.enabled && !_alarm_settings.is_valid
+      ? _original_alarm.copyWith(enabled: false)
+      : _alarm_settings;
 
   bool get _can_edit_alarm =>
       widget.alarm_state?.can_edit == true &&
@@ -225,6 +231,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
     setState(() {
       _has_time = has_time;
       _time_error = null;
+      _alarm_error = null;
     });
   }
 
@@ -351,13 +358,15 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
       _time_error = _has_time && (_startTime == null || _endTime == null)
           ? '시작 시간과 종료 시간을 모두 선택해주세요.'
           : null;
-      final changed_alarm = _alarm_settings
+      final changed_alarm = _saved_alarm_settings
           .changesFrom(_original_alarm)
           .isNotEmpty;
-      _alarm_error = changed_alarm && !_can_edit_alarm
+      _alarm_error = !_has_time
+          ? null
+          : changed_alarm && !_can_edit_alarm
           ? '서버 알람 설정을 확인한 뒤 다시 저장해 주세요.'
-          : !_alarm_settings.is_valid
-          ? '마지막 알람은 근무 시작 전이어야 해요.'
+          : !_saved_alarm_settings.is_valid
+          ? '마지막 알람이 근무 시작 전에 울리도록 시간을 조정해 주세요.'
           : null;
     });
     final has_duplicate = _hasDuplicateCode();
@@ -401,8 +410,8 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
         ? _timeOfDayToTimeString(_endTime!)
         : null;
 
-    final alarm_changes = _can_edit_alarm
-        ? _alarm_settings.changesFrom(_original_alarm)
+    final alarm_changes = _has_time && _can_edit_alarm
+        ? _saved_alarm_settings.changesFrom(_original_alarm)
         : const <String, Object>{};
     final existing = widget.shiftType;
     if (existing == null) {
@@ -528,17 +537,23 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                               _buildColorRow(),
                               const SizedBox(height: 20),
                               _buildTimeCard(),
-                              if (widget.alarm_state
-                                  case final ShiftAlarmState alarm_state) ...[
+                              if (_has_time && widget.alarm_state != null) ...[
                                 const SizedBox(height: 20),
                                 ShiftAlarmFormSection(
                                   key: _alarm_section_key,
-                                  state: alarm_state,
+                                  state: widget.alarm_state!,
                                   settings: _alarm_settings,
                                   error: _alarm_error,
                                   can_edit: _can_edit_alarm,
-                                  has_start: _has_time && _startTime != null,
-                                  start: _has_time && _startTime != null
+                                  on_test:
+                                      widget.on_alarm_test == null ||
+                                          _testing_alarm
+                                      ? null
+                                      : _testAlarm,
+                                  test_message: _testing_alarm
+                                      ? '테스트 알람을 예약하고 있어요.'
+                                      : _alarm_test_message,
+                                  start: _startTime != null
                                       ? Duration(
                                           hours: _startTime!.hour,
                                           minutes: _startTime!.minute,
@@ -548,9 +563,6 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                                     _alarm_settings = settings;
                                     _alarm_error = null;
                                   }),
-                                  onRequestAuthorization:
-                                      widget.onRequestAlarmAuthorization,
-                                  onOpenSettings: widget.onOpenAlarmSettings,
                                 ),
                               ],
                             ],
@@ -567,6 +579,29 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
         ),
       ),
     );
+  }
+
+  Future<void> _testAlarm() async {
+    final test = widget.on_alarm_test;
+    if (test == null || _testing_alarm) return;
+    setState(() => _testing_alarm = true);
+    final name = _nameController.text.trim();
+    String message;
+    try {
+      await test(name.isEmpty ? '근무' : name, _selectedColor.toARGB32());
+      message = '약 15초 뒤에 첫 알람, 45초 뒤에 두 번째 알람이 울려요.';
+    } on ShiftAlarmReadError catch (error) {
+      message = error == ShiftAlarmReadError.permission
+          ? '설정에서 출근 알람 권한을 허용해 주세요.'
+          : '테스트 알람을 예약할 수 없어요.';
+    } catch (_) {
+      message = '테스트 알람 예약을 확인하지 못했어요.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _testing_alarm = false;
+      _alarm_test_message = message;
+    });
   }
 
   Widget _buildSaveFooter(bool is_edit) {
@@ -982,48 +1017,17 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
   Widget _buildTimeField({required bool is_start}) {
     final label = is_start ? '시작 시간' : '종료 시간';
     final time = is_start ? _startTime : _endTime;
-    return CupertinoButton(
+    return ShiftTypeSettingField(
       key: Key(
         is_start ? 'shift_type_start_time_row' : 'shift_type_end_time_row',
       ),
-      minimumSize: const Size(44, 56),
-      padding: const EdgeInsets.all(14),
-      color: AppTheme.surface_color,
-      borderRadius: AppTheme.input_border_radius,
-      onPressed: () => _selectTime(is_start),
-      child: SizedBox(
-        width: double.infinity,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_variant_color,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              time == null ? '시간 선택' : _timeOfDayToDisplayString(time),
-              key: Key(
-                is_start
-                    ? 'shift_type_start_time_value'
-                    : 'shift_type_end_time_value',
-              ),
-              style: AppTheme.body_large.copyWith(fontWeight: FontWeight.w600),
-            ),
-            if (!is_start && _crosses_midnight) ...[
-              const SizedBox(height: 4),
-              Text(
-                '다음 날',
-                style: AppTheme.body_medium.copyWith(
-                  color: AppTheme.primary_dark_color,
-                ),
-              ),
-            ],
-          ],
-        ),
+      label: label,
+      value: time == null ? '시간 선택' : _timeOfDayToDisplayString(time),
+      value_key: Key(
+        is_start ? 'shift_type_start_time_value' : 'shift_type_end_time_value',
       ),
+      detail: !is_start && _crosses_midnight ? '다음 날' : null,
+      onPressed: () => _selectTime(is_start),
     );
   }
 

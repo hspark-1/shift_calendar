@@ -6,18 +6,24 @@ import '../../../../core/theme/app_theme.dart';
 import 'picker_sheet_frame.dart';
 import 'picker_selection_summary.dart';
 
-/// 시작시간·종료시간처럼 시/분 단위 시간을 선택하는 공용 하단 시트다.
+/// 선행 시간을 시간·분 단위로 표시한다.
+String formatElapsedTime(Duration time) =>
+    '${time.inHours}시간 ${time.inMinutes.remainder(60)}분';
+
+/// 시작·종료 시각과 선행 시간에 사용하는 공용 하단 시트다.
 class TimePickerSheet extends StatefulWidget {
   const TimePickerSheet({
     super.key,
     required this.title,
     required this.initial_time,
     this.selection_hint = '원하는 시간을 선택하세요',
+    this.is_elapsed = false,
   });
 
   final String title;
   final Duration initial_time;
   final String selection_hint;
+  final bool is_elapsed;
 
   @override
   State<TimePickerSheet> createState() => _TimePickerSheetState();
@@ -31,7 +37,11 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
   @override
   void initState() {
     super.initState();
-    _selected_time = _normalizeTime(widget.initial_time);
+    _selected_time = widget.is_elapsed
+        ? Duration(
+            minutes: widget.initial_time.inMinutes.clamp(1, 24 * 60).toInt(),
+          )
+        : _normalizeTime(widget.initial_time);
   }
 
   Duration _normalizeTime(Duration time) {
@@ -85,7 +95,7 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
   Widget build(BuildContext context) {
     final compact_actions = MediaQuery.textScalerOf(context).scale(16) > 20;
     return PickerSheetFrame(
-      key_prefix: 'time-picker',
+      key_prefix: widget.is_elapsed ? 'elapsed-time-picker' : 'time-picker',
       height: 520 + MediaQuery.paddingOf(context).bottom,
       onDismiss: _cancel,
       body: Column(
@@ -100,7 +110,12 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                     children: [
                       Text(widget.title, style: AppTheme.heading_small),
                       const SizedBox(height: 2),
-                      Text(widget.selection_hint, style: AppTheme.body_small),
+                      Text(
+                        widget.is_elapsed && _selected_time == Duration.zero
+                            ? '근무 시작보다 최소 1분 일찍 울려야 해요.'
+                            : widget.selection_hint,
+                        style: AppTheme.body_small,
+                      ),
                     ],
                   ),
                 ),
@@ -120,9 +135,11 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: PickerSelectionSummary(
               icon: CupertinoIcons.clock,
-              value: _formatTime(_selected_time),
-              action_label: '지금',
-              onAction: _selectCurrentTime,
+              value: widget.is_elapsed
+                  ? formatElapsedTime(_selected_time)
+                  : _formatTime(_selected_time),
+              action_label: widget.is_elapsed ? null : '지금',
+              onAction: widget.is_elapsed ? null : _selectCurrentTime,
             ),
           ),
           const SizedBox(height: 14),
@@ -130,7 +147,7 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                for (final label in const ['시', '분'])
+                for (final label in [widget.is_elapsed ? '시간' : '시', '분'])
                   Expanded(
                     child: Text(
                       label,
@@ -152,22 +169,28 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                 borderRadius: AppTheme.card_border_radius,
                 child: ColoredBox(
                   color: AppTheme.surface_container_low_color,
-                  child: CupertinoDatePicker(
-                    key: ValueKey(_picker_revision),
-                    mode: CupertinoDatePickerMode.time,
-                    initialDateTime: _toPickerDateTime(_selected_time),
-                    use24hFormat: true,
-                    itemExtent: 44,
-                    backgroundColor: AppTheme.surface_container_low_color,
-                    onDateTimeChanged: (date) {
-                      setState(() {
-                        _selected_time = Duration(
-                          hours: date.hour,
-                          minutes: date.minute,
-                        );
-                      });
-                    },
-                  ),
+                  child: widget.is_elapsed
+                      ? _ElapsedTimeWheels(
+                          value: _selected_time,
+                          onChanged: (time) =>
+                              setState(() => _selected_time = time),
+                        )
+                      : CupertinoDatePicker(
+                          key: ValueKey(_picker_revision),
+                          mode: CupertinoDatePickerMode.time,
+                          initialDateTime: _toPickerDateTime(_selected_time),
+                          use24hFormat: true,
+                          itemExtent: 44,
+                          backgroundColor: AppTheme.surface_container_low_color,
+                          onDateTimeChanged: (date) {
+                            setState(() {
+                              _selected_time = Duration(
+                                hours: date.hour,
+                                minutes: date.minute,
+                              );
+                            });
+                          },
+                        ),
                 ),
               ),
             ),
@@ -201,7 +224,9 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 color: AppTheme.primary_color,
                 borderRadius: AppTheme.input_border_radius,
-                onPressed: _applySelection,
+                onPressed: widget.is_elapsed && _selected_time == Duration.zero
+                    ? null
+                    : _applySelection,
                 child: Text(
                   compact_actions ? '적용' : '선택한 시간 적용',
                   semanticsLabel: '선택한 시간 적용',
@@ -219,11 +244,108 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
   }
 }
 
+class _ElapsedTimeWheels extends StatefulWidget {
+  const _ElapsedTimeWheels({required this.value, required this.onChanged});
+
+  final Duration value;
+  final ValueChanged<Duration> onChanged;
+
+  @override
+  State<_ElapsedTimeWheels> createState() => _ElapsedTimeWheelsState();
+}
+
+class _ElapsedTimeWheelsState extends State<_ElapsedTimeWheels> {
+  late final _hours = FixedExtentScrollController(
+    initialItem: widget.value.inHours,
+  );
+  late final _minutes = FixedExtentScrollController(
+    initialItem: widget.value.inMinutes.remainder(60),
+  );
+
+  @override
+  void dispose() {
+    _hours.dispose();
+    _minutes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final is_max_hour = widget.value.inHours == 24;
+    return Row(
+      children: [
+        Expanded(
+          child: _wheel(
+            key: const ValueKey('elapsed-hours-wheel'),
+            controller: _hours,
+            count: 25,
+            unit: '시간',
+            onChanged: (hour) {
+              if (hour == 24 && _minutes.hasClients) _minutes.jumpToItem(0);
+              widget.onChanged(
+                Duration(
+                  hours: hour,
+                  minutes: hour == 24
+                      ? 0
+                      : widget.value.inMinutes.remainder(60),
+                ),
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: IgnorePointer(
+            ignoring: is_max_hour,
+            child: ExcludeSemantics(
+              excluding: is_max_hour,
+              child: _wheel(
+                key: const ValueKey('elapsed-minutes-wheel'),
+                controller: _minutes,
+                count: 60,
+                unit: '분',
+                onChanged: (minute) {
+                  if (widget.value.inHours != 24) {
+                    widget.onChanged(
+                      Duration(hours: widget.value.inHours, minutes: minute),
+                    );
+                  }
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _wheel({
+    required Key key,
+    required FixedExtentScrollController controller,
+    required int count,
+    required String unit,
+    required ValueChanged<int> onChanged,
+  }) => CupertinoPicker.builder(
+    key: key,
+    scrollController: controller,
+    itemExtent: 44,
+    childCount: count,
+    onSelectedItemChanged: onChanged,
+    itemBuilder: (context, index) => Center(
+      child: Text(
+        index.toString().padLeft(2, '0'),
+        semanticsLabel: '$index$unit',
+        style: AppTheme.body_large,
+      ),
+    ),
+  );
+}
+
 Future<Duration?> showTimePickerSheet({
   required BuildContext context,
   required String title,
   required Duration initial_time,
   String selection_hint = '원하는 시간을 선택하세요',
+  bool is_elapsed = false,
 }) async {
   final route = CupertinoModalPopupRoute<Duration>(
     barrierDismissible: true,
@@ -231,6 +353,7 @@ Future<Duration?> showTimePickerSheet({
       title: title,
       initial_time: initial_time,
       selection_hint: selection_hint,
+      is_elapsed: is_elapsed,
     ),
   );
   final result = await Navigator.of(context, rootNavigator: true).push(route);

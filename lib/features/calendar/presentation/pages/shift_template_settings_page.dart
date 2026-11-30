@@ -1,7 +1,5 @@
 // ignore_for_file: non_constant_identifier_names
 
-import 'dart:async';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_exception.dart';
@@ -78,8 +76,9 @@ class _ShiftTemplateSettingsPageState
               builder: (context, ref, _) => ShiftTypeFormModal(
                 existingTypes: state.shiftTypes,
                 alarm_state: ref.watch(shiftAlarmProvider),
-                onRequestAlarmAuthorization: _requestAlarmAuthorization,
-                onOpenAlarmSettings: _openAlarmSettings,
+                on_alarm_test: ref
+                    .read(shiftAlarmProvider.notifier)
+                    .scheduleTestAlarm,
                 onCreate: (request) async {
                   final success = await ref
                       .read(shiftTemplateSettingsProvider.notifier)
@@ -117,8 +116,9 @@ class _ShiftTemplateSettingsPageState
                 shiftType: shiftType,
                 existingTypes: state.shiftTypes,
                 alarm_state: ref.watch(shiftAlarmProvider),
-                onRequestAlarmAuthorization: _requestAlarmAuthorization,
-                onOpenAlarmSettings: _openAlarmSettings,
+                on_alarm_test: ref
+                    .read(shiftAlarmProvider.notifier)
+                    .scheduleTestAlarm,
                 onUpdate: (request) async {
                   final updated = await ref
                       .read(shiftTemplateSettingsProvider.notifier)
@@ -146,14 +146,6 @@ class _ShiftTemplateSettingsPageState
     }
   }
 
-  void _requestAlarmAuthorization() {
-    unawaited(ref.read(shiftAlarmProvider.notifier).requestAuthorization());
-  }
-
-  void _openAlarmSettings() {
-    unawaited(ref.read(shiftAlarmProvider.notifier).openSettings());
-  }
-
   Future<void> _showAlarmSaveResult(
     ShiftTypeApiModel saved,
     Map<String, Object> changes,
@@ -171,11 +163,10 @@ class _ShiftTemplateSettingsPageState
         : switch (status) {
             ShiftAlarmStatus.verified => '알람 설정을 저장했고 기기 예약을 확인했어요.',
             ShiftAlarmStatus.empty => '알람 설정을 저장했어요. 현재 예약할 출근 알람이 없어요.',
-            ShiftAlarmStatus.partial =>
-              '알람 설정을 저장했어요. 일부 예약은 내 출근 알람에서 확인해 주세요.',
+            ShiftAlarmStatus.partial => '알람 설정을 저장했어요. 일부 알람만 예약됐어요.',
             ShiftAlarmStatus.permission =>
               '알람 설정을 저장했어요. 예약하려면 이 기기에서 알람을 허용해 주세요.',
-            _ => '알람 설정을 저장했어요. 내 출근 알람에서 기기 예약 상태를 다시 확인해 주세요.',
+            _ => '알람 설정을 저장했어요. 기기 예약은 아직 확인하지 못했어요.',
           };
     await showCupertinoDialog<void>(
       context: context,

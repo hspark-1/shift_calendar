@@ -5,12 +5,14 @@ import 'dart:convert';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:uuid/uuid.dart';
 
+import '../../../core/utils/color_parser.dart';
 import 'shift_alarm_settings.dart';
 
 const shift_alarm_window = Duration(days: 30);
 const _alarm_namespace = '9d90c201-61c9-4ecc-bfed-c58751bef9e6';
 const shift_alarm_id_prefix = '534d4101-';
 const shift_alarm_test_id = '534d5401-df03-4fd4-94bd-acde6fde8140';
+const shift_alarm_live_test_prefix = '534d5402-';
 
 String shiftAlarmScope(String environment, String owner_id) =>
     jsonEncode([environment, owner_id]);
@@ -31,6 +33,7 @@ class ShiftAlarmWork {
     required this.name,
     required this.start,
     required this.settings,
+    this.color,
   });
 
   final String id;
@@ -39,6 +42,7 @@ class ShiftAlarmWork {
   final String name;
   final Duration? start;
   final ShiftAlarmSettings settings;
+  final int? color;
 
   factory ShiftAlarmWork.fromJson(Map<String, dynamic> json) {
     final id = json['work_shift_id'];
@@ -70,6 +74,7 @@ class ShiftAlarmWork {
       name: name,
       start: raw_start == null ? null : _parseStart(raw_start as String),
       settings: ShiftAlarmSettings.fromJson(settings),
+      color: _alarmColor(json['shift_type_color']),
     );
   }
 
@@ -82,22 +87,67 @@ class ShiftAlarmWork {
   }
 }
 
-class ShiftAlarmTarget {
-  const ShiftAlarmTarget({
-    required this.id,
-    required this.at,
-    required this.shift_type_id,
+int? _alarmColor(Object? value) {
+  final color = parseApiColorValue(value);
+  if (color == null || color < -0x80000000 || color > 0xFFFFFFFF) return null;
+  return color & 0xFFFFFFFF;
+}
+
+class ShiftAlarmGroup {
+  const ShiftAlarmGroup({
+    required this.scope,
+    required this.work_id,
+    required this.date,
     required this.name,
-    required this.work_start,
+    required this.start,
+    required this.starts_at,
+    required this.revision,
+    required this.slots,
   });
 
-  final String id;
-  final DateTime at;
-  final String shift_type_id;
+  final String scope;
+  final String work_id;
+  final String date;
   final String name;
-  final String work_start;
+  final String start;
+  final DateTime starts_at;
+  final String revision;
+  final List<({String id, int at})> slots;
 
-  String get title => '$name 근무 출근 알람 · $work_start 출근';
+  Map<String, Object> toPlatform() => {
+    'scope': scope,
+    'work_id': work_id,
+    'date': date,
+    'name': name,
+    'start': start,
+    'starts_at': starts_at.millisecondsSinceEpoch,
+    'revision': revision,
+    'slots': [
+      for (final slot in slots) {'id': slot.id, 'at': slot.at},
+    ],
+  };
+}
+
+class ShiftAlarmTarget {
+  const ShiftAlarmTarget({
+    required this.shift_type_id,
+    required this.group,
+    required this.index,
+    this.color,
+  });
+
+  final String shift_type_id;
+  final ShiftAlarmGroup group;
+  final int index;
+  final int? color;
+
+  String get id => group.slots[index].id;
+  DateTime get at =>
+      DateTime.fromMillisecondsSinceEpoch(group.slots[index].at, isUtc: true);
+  String get name => group.name;
+  String get work_start => group.start;
+  String get title => '$name 근무 · $work_start 출근';
+  String get legacy_title => '$name 근무 출근 알람 · $work_start 출근';
 }
 
 ({DateTime start, DateTime end}) shiftAlarmRange(
@@ -166,18 +216,38 @@ DateTime? _resolveWallClock(DateTime wall_clock, tz.Location location) {
       unresolved++;
       continue;
     }
-    var index = 0;
-    for (final offset in shift.settings.offsets) {
-      final at = work_start.add(offset);
-      final id = shiftAlarmId(scope, shift.id, index++);
-      if (at.isAfter(now) && !at.isAfter(end)) {
+    final times = [
+      for (final offset in shift.settings.offsets)
+        work_start.add(offset).millisecondsSinceEpoch,
+    ];
+    final group = ShiftAlarmGroup(
+      scope: scope,
+      work_id: shift.id,
+      date: shift.date.toIso8601String().split('T').first,
+      name: shift.name,
+      start: alarmClockText(wall_clock),
+      starts_at: work_start,
+      revision: const Uuid().v5(
+        Namespace.url.value,
+        jsonEncode([
+          shift.shift_type_id,
+          work_start.millisecondsSinceEpoch,
+          times,
+        ]),
+      ),
+      slots: [
+        for (final (index, at) in times.indexed)
+          (id: shiftAlarmId(scope, shift.id, index), at: at),
+      ],
+    );
+    for (final (index, at) in times.indexed) {
+      if (at > now.millisecondsSinceEpoch && at <= end.millisecondsSinceEpoch) {
         targets.add(
           ShiftAlarmTarget(
-            id: id,
-            at: at,
-            name: shift.name,
             shift_type_id: shift.shift_type_id,
-            work_start: alarmClockText(wall_clock),
+            group: group,
+            index: index,
+            color: shift.color,
           ),
         );
       }

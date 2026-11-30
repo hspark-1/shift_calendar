@@ -23,6 +23,8 @@
 		A4155C23B02228AF3B28B28B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A77663211D7134FEAEA4F479 /* Foundation.framework */; };
 		C5F6842C800860D5E9A8574D /* ShiftMateWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 158E2712D50B55C83932A8CE /* ShiftMateWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		DFB95AD608CAEABB25561DE7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5A37AF64327A05FD08F543B0 /* PrivacyInfo.xcprivacy */; };
+		BA110005294D9C20007E0081 /* ShiftAlarmStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA110004294D9C20007E0081 /* ShiftAlarmStore.swift */; };
+		BA110007294D9C20007E0081 /* ShiftAlarmIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA110006294D9C20007E0081 /* ShiftAlarmIntents.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -100,6 +102,8 @@
 		A77663211D7134FEAEA4F479 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		C1213507929923E60F6747F9 /* ShiftMateWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShiftMateWidget.swift; sourceTree = "<group>"; };
 		F06B7A3F59039C57018586FA /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
+		BA110004294D9C20007E0081 /* ShiftAlarmStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShiftAlarmStore.swift; sourceTree = "<group>"; };
+		BA110006294D9C20007E0081 /* ShiftAlarmIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShiftAlarmIntents.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -218,6 +222,8 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				BA110002294D9C20007E0081 /* ShiftAlarmBridge.swift */,
+				BA110006294D9C20007E0081 /* ShiftAlarmIntents.swift */,
+				BA110004294D9C20007E0081 /* ShiftAlarmStore.swift */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -518,6 +524,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				BA110003294D9C20007E0081 /* ShiftAlarmBridge.swift in Sources */,
+				BA110007294D9C20007E0081 /* ShiftAlarmIntents.swift in Sources */,
+				BA110005294D9C20007E0081 /* ShiftAlarmStore.swift in Sources */,
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);

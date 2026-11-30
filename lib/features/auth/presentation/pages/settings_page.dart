@@ -9,7 +9,9 @@ import '../../../../core/utils/privacy_policy.dart';
 import '../../../../core/widgets/profile_image.dart';
 import '../../domain/entities/user.dart';
 import '../../../calendar/presentation/pages/shift_template_settings_page.dart';
-import '../../../shift_alarm/presentation/shift_alarm_page.dart';
+import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
+import '../../../shift_alarm/data/shift_alarm_platform.dart';
+import '../../../shift_alarm/presentation/upcoming_shift_alarms_sheet.dart';
 import '../providers/auth_provider.dart';
 import 'profile_setup_page.dart';
 
@@ -238,16 +240,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   title: '근무 패턴 설정',
                   onTap: _openShiftPatternSettings,
                 ),
-                if (user != null && !auth_state.requires_profile_setup)
+                if (user != null && !auth_state.requires_profile_setup) ...[
+                  _buildAlarmPermissionRow(),
                   _buildSettingsRow(
-                    icon: CupertinoIcons.bell,
-                    title: '내 출근 알람',
-                    onTap: () => Navigator.of(context).push(
-                      CupertinoPageRoute<void>(
-                        builder: (_) => const ShiftAlarmPage(),
-                      ),
-                    ),
+                    icon: CupertinoIcons.list_bullet,
+                    title: '예약된 알람',
+                    onTap: () => showUpcomingShiftAlarms(context),
                   ),
+                ],
               ],
             ),
             SizedBox(height: 24),
@@ -463,12 +463,61 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return divided_children;
   }
 
+  Widget _buildAlarmPermissionRow() {
+    const title = '출근 알람 권한';
+    final (supported, is_enabled, authorization) = ref.watch(
+      shiftAlarmProvider.select(
+        (state) => (
+          state.supported,
+          state.status != ShiftAlarmStatus.disabled,
+          state.authorization,
+        ),
+      ),
+    );
+    return _buildSettingsRow(
+      icon: CupertinoIcons.bell,
+      title: title,
+      trailing: Semantics(
+        label: title,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 51, minHeight: 44),
+          child: CupertinoSwitch(
+            key: const ValueKey('shift-alarm-permission-switch'),
+            value: authorization == ShiftAlarmAuthorization.authorized,
+            activeTrackColor: AppTheme.primary_color,
+            onChanged: supported == true && is_enabled
+                ? (_) => _openAlarmSettings()
+                : null,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAlarmSettings() async {
+    final opened = await ref.read(shiftAlarmProvider.notifier).openSettings();
+    if (opened || !mounted) return;
+    await showCupertinoDialog<void>(
+      context: context,
+      builder: (context) => CupertinoAlertDialog(
+        title: const Text('시스템 설정을 열지 못했어요'),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('확인'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSettingsRow({
     required IconData icon,
     required String title,
     String? value,
     VoidCallback? onTap,
     bool showChevron = true,
+    Widget? trailing,
   }) {
     return _buildRowShell(
       onTap: onTap,
@@ -477,21 +526,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Icon(icon, size: 24, color: AppTheme.primary_color),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: AppTheme.body_large),
-                if (value != null)
-                  Text(
-                    value,
-                    style: AppTheme.body_medium.copyWith(
-                      color: AppTheme.on_surface_variant_color,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: AppTheme.body_large),
+                  if (value != null)
+                    Text(
+                      value,
+                      style: AppTheme.body_medium.copyWith(
+                        color: AppTheme.on_surface_variant_color,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-          if (showChevron && onTap != null)
+          if (trailing != null) ...[
+            const SizedBox(width: 12),
+            trailing,
+          ] else if (showChevron && onTap != null)
             const Icon(
               CupertinoIcons.chevron_right,
               size: 18,
@@ -503,16 +558,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _buildRowShell({required Widget child, VoidCallback? onTap}) {
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      onPressed: onTap,
-      child: Container(
-        constraints: BoxConstraints(minHeight: 56),
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        color: AppTheme.surface_color,
-        child: child,
-      ),
+    final content = Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      color: AppTheme.surface_color,
+      child: child,
     );
+    return onTap == null
+        ? content
+        : CupertinoButton(
+            padding: EdgeInsets.zero,
+            onPressed: onTap,
+            child: content,
+          );
   }
 
   Widget _buildLogoutButton() {

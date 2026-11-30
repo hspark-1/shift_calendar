@@ -13,10 +13,17 @@ import 'package:uuid/uuid.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../calendar/data/services/work_shift_service.dart';
 import '../data/shift_alarm_journal.dart';
 import '../data/shift_alarm_platform.dart';
 import '../domain/shift_alarm_schedule.dart';
+
+// ignore: constant_identifier_names
+const _configured_secondary = String.fromEnvironment(
+  'SHIFT_ALARM_SECONDARY_ACTION',
+  defaultValue: 'direct',
+);
 
 final shiftAlarmProvider =
     StateNotifierProvider<ShiftAlarmCoordinator, ShiftAlarmState>((ref) {
@@ -28,6 +35,7 @@ final shiftAlarmProvider =
           'SHIFT_ALARMS_ENABLED',
           defaultValue: true,
         ),
+        secondary: _configured_secondary == 'off' ? 'off' : 'direct',
         load: service.getWorkShiftsForAlarms,
         device_timezone: () async =>
             (await FlutterTimezone.getLocalTimezone()).identifier,
@@ -50,6 +58,13 @@ enum ShiftAlarmStatus {
   empty,
   partial,
   verified,
+}
+
+enum ShiftAlarmReadError implements Exception {
+  unsupported,
+  disabled,
+  permission,
+  unavailable,
 }
 
 class ShiftAlarmState {
@@ -102,13 +117,12 @@ class ShiftAlarmState {
   );
 }
 
-enum ShiftAlarmTestResult { scheduled, permission, limit, unavailable, failed }
-
 class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
   ShiftAlarmCoordinator({
     required this.platform,
     required this.environment,
     this.enabled = true,
+    this.secondary = 'direct',
     required this.load,
     required this.device_timezone,
     DateTime Function()? now,
@@ -125,6 +139,7 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
   final ShiftAlarmPlatform platform;
   final String environment;
   final bool enabled;
+  final String secondary;
   final ShiftAlarmLoader load;
   final Future<String> Function() device_timezone;
   final DateTime Function() now;
@@ -135,7 +150,7 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
   bool _cleanup_pending = false;
   bool _sync_again = false;
   Future<void>? _sync;
-  Future<void>? _test;
+  Future<void>? _initial_authorization;
   CancelToken? _loading;
   Future<void> _tail = Future.value();
   StreamSubscription<Object?>? _subscription;
@@ -170,7 +185,7 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     _resetView();
   }
 
-  Future<void> endSession() {
+  Future<void> endSession({String? deleted_owner}) {
     _scope = null;
     _invalidateLoad();
     _resetView();
@@ -179,7 +194,13 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     return _serialize(() async {
       try {
         if (await platform.isSupported()) {
-          await _cleanup(await _readJournal());
+          final journal = await _readJournal();
+          if (deleted_owner != null) {
+            journal.forgotten_scopes.add(
+              shiftAlarmScope(environment, deleted_owner),
+            );
+          }
+          await _cleanup(journal);
         }
       } catch (_) {
         _recordFailure('cleanup');
@@ -274,6 +295,17 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
       }
       if (!_current(revision) || scope == null) return;
 
+      if (authorization == ShiftAlarmAuthorization.authorized) {
+        try {
+          await platform.setScope(scope);
+          if (!_current(revision)) return;
+          await platform.deviceState(scope, retry: true);
+        } catch (_) {
+          _recordFailure('deviceActions');
+        }
+        if (!_current(revision)) return;
+      }
+
       final location = await _location();
       if (!_current(revision)) return;
       final range = shiftAlarmRange(now(), location);
@@ -312,6 +344,10 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
         now: current,
         location: location,
       );
+      await platform.setScope(scope);
+      if (!_current(revision)) return;
+      final device = await platform.deviceState(scope);
+      if (!_current(revision)) return;
       final actual = await _listed();
       if (!_current(revision)) return;
       journal.scope = scope;
@@ -327,7 +363,14 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
           if (!_wasRequestedAndElapsed(journal.entries[target.id], current))
             target,
       ];
-      final limit = await _reconcile(revision, journal, actual, targets);
+      final limit = await _reconcile(
+        revision,
+        journal,
+        actual,
+        targets.where((target) => !device.excludes(target)).toList(),
+      );
+      if (!_current(revision)) return;
+      final latest = await platform.deviceState(scope, retry: true);
       if (!_current(revision)) return;
       final verified = await _listed();
       if (!_current(revision)) return;
@@ -343,10 +386,18 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
       }
       await _writeJournal(journal);
       if (!_current(revision)) return;
+      await platform.prune(
+        scope,
+        range.start,
+        range.end,
+        work.map((shift) => shift.id).toSet(),
+      );
+      if (!_current(revision)) return;
       _expected = targets;
       _snapshot_journal = journal;
       _publish(
         verified,
+        latest,
         checked_at: now(),
         window_end: current.add(shift_alarm_window),
         unresolved_time: plan.unresolved > 0,
@@ -364,7 +415,12 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
         pauseSession();
         _cleanup_pending = true;
         try {
-          await _cleanup(await _readJournal());
+          final journal = await _readJournal();
+          if (error.code == 'ACCOUNT_DELETION_IN_PROGRESS' ||
+              error.code == 'USER_NOT_FOUND') {
+            journal.forgotten_scopes.add(scope);
+          }
+          await _cleanup(journal);
         } catch (_) {
           _recordFailure('cleanup');
         }
@@ -391,15 +447,19 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     final desired = {for (final target in targets) target.id: target};
     final retained = <String>{};
     final blocked = <String>{};
+    final replacing = <String, AlarmJournalEntry>{};
     for (final alarm in actual.values) {
       if (!_current(revision)) return false;
       if (alarm.id == shift_alarm_test_id) {
-        if (!alarm.at.isAfter(now()) && alarm.scheduled) {
+        try {
           await platform.cancel(alarm.id);
+        } on PlatformException {
+          _recordFailure('cancel');
         }
         continue;
       }
-      if (!alarm.at.isAfter(now())) {
+      if (alarm.id.startsWith(shift_alarm_live_test_prefix)) continue;
+      if (!alarm.scheduled || !alarm.at.isAfter(now())) {
         // The current alert is handled by the system. Keep its slot from being reused.
         blocked.add(alarm.id);
         continue;
@@ -411,6 +471,15 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
         journal.entries[alarm.id] = entry!.withPhase(
           AlarmJournalPhase.confirmed,
         );
+        continue;
+      }
+      if (target != null &&
+          entry != null &&
+          entry.phase != AlarmJournalPhase.cancelling &&
+          entry.signature.isNotEmpty &&
+          alarm.at == target.at &&
+          entry.at == target.at.millisecondsSinceEpoch) {
+        replacing[alarm.id] = entry;
         continue;
       }
       journal.entries[alarm.id] = AlarmJournalEntry(
@@ -445,15 +514,29 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
       await _writeJournal(journal);
       if (!_current(revision)) return false;
       try {
-        await platform.schedule(target.id, target.at, target.title);
+        final previous = replacing[target.id];
+        await platform.schedule(
+          target,
+          secondary: secondary,
+          legacy_title: previous == null ? null : target.legacy_title,
+        );
       } on PlatformException catch (error) {
+        final previous = replacing[target.id];
+        if (previous != null) {
+          journal.entries[target.id] = previous;
+          await _writeJournal(journal);
+        }
         if (const {
           'maximum_limit_reached',
           'permission',
           'elapsed',
+          'suppressed',
+          'scope_changed',
         }.contains(error.code)) {
-          journal.entries.remove(target.id);
-          await _writeJournal(journal);
+          if (previous == null) {
+            journal.entries.remove(target.id);
+            await _writeJournal(journal);
+          }
           if (error.code == 'maximum_limit_reached') return true;
           if (error.code == 'permission') return false;
         } else {
@@ -465,7 +548,8 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
   }
 
   void _publish(
-    Map<String, SystemShiftAlarm> listed, {
+    Map<String, SystemShiftAlarm> listed,
+    ShiftAlarmDeviceState device, {
     required DateTime checked_at,
     required DateTime window_end,
     required bool unresolved_time,
@@ -477,7 +561,7 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     final expected_ids = <String>{};
     DateTime? first_missing;
     for (final target in _expected) {
-      if (!target.at.isAfter(current)) continue;
+      if (!target.at.isAfter(current) || device.excludes(target)) continue;
       expected_ids.add(target.id);
       final actual = listed[target.id];
       final entry = journal.entries[target.id];
@@ -490,6 +574,7 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     final stale = listed.values.any(
       (alarm) =>
           alarm.id != shift_alarm_test_id &&
+          !alarm.id.startsWith(shift_alarm_live_test_prefix) &&
           alarm.at.isAfter(current) &&
           !expected_ids.contains(alarm.id),
     );
@@ -516,7 +601,7 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
   void _observePlatform() {
     _subscription ??= platform.changes.listen((event) {
       if (!mounted) return;
-      if (event == 'alarms') {
+      if (event == 'alarms' || event == 'alarm_action') {
         _refresh_timer?.cancel();
         _refresh_timer = Timer(const Duration(milliseconds: 180), () {
           unawaited(_serialize(_refreshActual));
@@ -538,14 +623,17 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     if (!mounted) return;
     final revision = _revision;
     final end = state.window_end;
-    if (_scope == null || _snapshot_journal == null || end == null) {
-      return;
-    }
+    final scope = _scope;
+    if (scope == null || _cleanup_pending) return;
     try {
+      final device = await platform.deviceState(scope, retry: true);
+      if (!_current(revision)) return;
+      if (_snapshot_journal == null || end == null) return;
       final actual = await _listed();
       if (!_current(revision)) return;
       _publish(
         actual,
+        device,
         checked_at: now(),
         window_end: end,
         unresolved_time: state.unresolved_time,
@@ -558,30 +646,29 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     }
   }
 
-  Future<ShiftAlarmAuthorization> requestAuthorization() async {
-    final revision = _revision;
-    if (_scope == null || !platform.is_ios || !enabled) {
-      return ShiftAlarmAuthorization.unknown;
-    }
-    final authorization = await _serialize(() async {
-      if (!_current(revision) || state.supported != true) {
-        return ShiftAlarmAuthorization.unknown;
+  Future<void>? get initial_authorization => _initial_authorization;
+
+  /// 로그인과 예약 동기화에 앞서 시스템 권한을 한 번 확인한다.
+  Future<void> requestInitialAuthorization() {
+    if (!mounted || !enabled || !platform.is_ios) return Future.value();
+    return _initial_authorization ??= _requestInitialAuthorization();
+  }
+
+  Future<void> _requestInitialAuthorization() async {
+    try {
+      if (!await platform.isSupported() || !mounted) return;
+      var authorization = await platform.authorization();
+      if (!mounted) return;
+      if (authorization == ShiftAlarmAuthorization.notDetermined) {
+        authorization = await platform.requestAuthorization();
       }
-      try {
-        final current = await platform.authorization();
-        if (!_current(revision)) return ShiftAlarmAuthorization.unknown;
-        return current == ShiftAlarmAuthorization.notDetermined
-            ? await platform.requestAuthorization()
-            : current;
-      } catch (_) {
-        return ShiftAlarmAuthorization.unknown;
-      }
-    });
-    if (_current(revision)) {
-      state = state.copyWith(authorization: authorization);
-      unawaited(sync());
+      if (!mounted) return;
+      final changed = state.authorization != authorization;
+      state = state.copyWith(supported: true, authorization: authorization);
+      if (changed) onDataChanged();
+    } catch (_) {
+      _recordFailure('authorization');
     }
-    return authorization;
   }
 
   Future<bool> openSettings() async {
@@ -592,81 +679,142 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     }
   }
 
-  Future<ShiftAlarmTestResult> testAlarm() async {
-    if (!enabled ||
-        _test != null ||
-        _scope == null ||
-        state.supported != true) {
-      return ShiftAlarmTestResult.unavailable;
-    }
-    final revision = _revision;
-    final task = _serialize(() async {
-      if (!_current(revision) || _cleanup_pending) {
-        return ShiftAlarmTestResult.unavailable;
-      }
-      try {
-        final journal = await _readJournal();
-        if (journal.cleanup ||
-            journal.scope != null && journal.scope != _scope) {
-          return ShiftAlarmTestResult.unavailable;
-        }
-        var auth = await platform.authorization();
-        if (!_current(revision)) return ShiftAlarmTestResult.unavailable;
-        if (auth == ShiftAlarmAuthorization.notDetermined) {
-          auth = await platform.requestAuthorization();
-        }
-        if (!_current(revision)) return ShiftAlarmTestResult.unavailable;
-        state = state.copyWith(authorization: auth);
-        if (auth != ShiftAlarmAuthorization.authorized) {
-          return ShiftAlarmTestResult.permission;
-        }
+  /// 현재 계정의 기기 예약 목록을 읽는다. 서버 조회나 예약 갱신을 시작하지 않는다.
+  Future<List<DateTime>> readUpcomingAlarms() async => [
+    for (final entry in await readAlarmDetails())
+      if (entry.phase == ShiftAlarmPhase.scheduled) entry.at,
+  ];
 
-        final already = (await _listed())[shift_alarm_test_id];
-        if (!_current(revision)) return ShiftAlarmTestResult.unavailable;
-        if (already != null) {
-          if (already.scheduled && already.at.isAfter(now())) {
-            return ShiftAlarmTestResult.scheduled;
-          }
-          await platform.cancel(shift_alarm_test_id);
-        }
-        journal.scope = _scope;
-        await _writeJournal(journal);
-        if (!_current(revision)) return ShiftAlarmTestResult.unavailable;
-        final at = DateTime.fromMillisecondsSinceEpoch(
-          (now().millisecondsSinceEpoch ~/ 1000 + 60) * 1000,
-          isUtc: true,
-        );
-        await platform.schedule(shift_alarm_test_id, at, 'ShiftMate 출근 알람 테스트');
-        final result = (await _listed())[shift_alarm_test_id];
-        if (!_current(revision)) return ShiftAlarmTestResult.unavailable;
-        return result?.scheduled == true &&
-                result!.at.millisecondsSinceEpoch == at.millisecondsSinceEpoch
-            ? ShiftAlarmTestResult.scheduled
-            : ShiftAlarmTestResult.failed;
-      } on PlatformException catch (error) {
-        if (error.code == 'maximum_limit_reached') {
-          return ShiftAlarmTestResult.limit;
-        }
-        if (error.code == 'permission') return ShiftAlarmTestResult.permission;
-        return ShiftAlarmTestResult.failed;
-      } catch (_) {
-        return ShiftAlarmTestResult.failed;
-      }
-    });
-    _test = task.then<void>((_) {});
-    try {
-      return await task;
-    } finally {
-      _test = null;
+  Future<List<ShiftAlarmDetail>> readAlarmDetails() async {
+    final revision = _revision;
+    final scope = _scope;
+    if (!platform.is_ios || !await platform.isSupported()) {
+      throw ShiftAlarmReadError.unsupported;
     }
+    if (!enabled) throw ShiftAlarmReadError.disabled;
+    if (scope == null || !_current(revision) || _cleanup_pending) {
+      throw ShiftAlarmReadError.unavailable;
+    }
+
+    final authorization = await platform.authorization();
+    if (authorization == ShiftAlarmAuthorization.unknown) {
+      throw ShiftAlarmReadError.unavailable;
+    }
+    if (authorization != ShiftAlarmAuthorization.authorized) {
+      throw ShiftAlarmReadError.permission;
+    }
+
+    final journal = await _readJournal();
+    if (journal.cleanup || (journal.scope != null && journal.scope != scope)) {
+      throw ShiftAlarmReadError.unavailable;
+    }
+    final actual = await _listed();
+    final device = await platform.deviceState(scope);
+    final current = now();
+    if (!_current(revision) || _cleanup_pending) {
+      throw ShiftAlarmReadError.unavailable;
+    }
+    final upcoming = actual.values.where(
+      (alarm) =>
+          alarm.id != shift_alarm_test_id &&
+          !alarm.id.startsWith(shift_alarm_live_test_prefix) &&
+          alarm.scheduled &&
+          alarm.at.isAfter(current),
+    );
+    if (upcoming.any((alarm) {
+      final entry = journal.entries[alarm.id];
+      return journal.scope != scope ||
+          entry == null ||
+          entry.signature.isEmpty ||
+          entry.at != alarm.at.millisecondsSinceEpoch;
+    })) {
+      throw ShiftAlarmReadError.unavailable;
+    }
+    final details = [
+      for (final detail in device.details)
+        if (detail.phase != ShiftAlarmPhase.scheduled) detail,
+    ];
+    final scheduled_details = {
+      for (final detail in device.details)
+        if (detail.phase == ShiftAlarmPhase.scheduled) detail.id: detail,
+    };
+    for (final alarm in upcoming) {
+      final detail = scheduled_details[alarm.id];
+      if (detail != null && detail.at == alarm.at) {
+        details.add(detail);
+      } else if (!details.any(
+        (row) => row.id == alarm.id && row.at == alarm.at,
+      )) {
+        details.add((
+          group: null,
+          date: null,
+          name: null,
+          start: null,
+          id: alarm.id,
+          at: alarm.at,
+          phase: ShiftAlarmPhase.scheduled,
+          can_restore: false,
+        ));
+      }
+    }
+    return details..sort((left, right) => left.at.compareTo(right.at));
+  }
+
+  Future<void> applyAction(
+    ShiftAlarmGroupKey group,
+    ShiftAlarmAction action,
+  ) async {
+    final scope = _scope;
+    final revision = _revision;
+    if (!enabled || scope == null || _cleanup_pending) {
+      throw ShiftAlarmReadError.unavailable;
+    }
+    await _serialize(() async {
+      if (!_current(revision)) throw ShiftAlarmReadError.unavailable;
+      await platform.action(scope, group, action);
+      if (!_current(revision)) throw ShiftAlarmReadError.unavailable;
+      await _refreshActual();
+    });
+    if (action == ShiftAlarmAction.restore) {
+      await sync();
+      if (!_current(revision) ||
+          (state.status != ShiftAlarmStatus.verified &&
+              state.status != ShiftAlarmStatus.empty)) {
+        throw ShiftAlarmReadError.unavailable;
+      }
+    }
+  }
+
+  Future<void> scheduleTestAlarm(String name, int color) {
+    final scope = _scope;
+    final revision = _revision;
+    if (!enabled || scope == null || _cleanup_pending) {
+      return Future.error(ShiftAlarmReadError.unavailable);
+    }
+    return _serialize(() async {
+      if (!_current(revision)) throw ShiftAlarmReadError.unavailable;
+      if (!await platform.isSupported()) throw ShiftAlarmReadError.unsupported;
+      if (await platform.authorization() !=
+          ShiftAlarmAuthorization.authorized) {
+        throw ShiftAlarmReadError.permission;
+      }
+      if (!_current(revision)) throw ShiftAlarmReadError.unavailable;
+      await platform.testAlarm(scope, name, color, secondary);
+    });
   }
 
   Future<void> _cleanup(ShiftAlarmJournal journal) async {
     journal.cleanup = true;
     await _writeJournal(journal);
+    await platform.setScope(null);
+    for (final forgotten in journal.forgotten_scopes) {
+      await platform.setScope(null, forget: forgotten);
+    }
     final alarms = await _listed();
     for (final alarm in alarms.values) {
-      if (alarm.id == shift_alarm_test_id || alarm.at.isAfter(now())) {
+      if (alarm.id == shift_alarm_test_id ||
+          alarm.id.startsWith(shift_alarm_live_test_prefix) ||
+          alarm.at.isAfter(now())) {
         try {
           await platform.cancel(alarm.id);
         } on PlatformException {
@@ -676,13 +824,17 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     }
     final remaining = await _listed();
     if (remaining.values.any(
-      (alarm) => alarm.id == shift_alarm_test_id || alarm.at.isAfter(now()),
+      (alarm) =>
+          alarm.id == shift_alarm_test_id ||
+          alarm.id.startsWith(shift_alarm_live_test_prefix) ||
+          alarm.at.isAfter(now()),
     )) {
       throw const FormatException('계정 알람 정리 미확인');
     }
     journal
       ..cleanup = false
       ..scope = null
+      ..forgotten_scopes.clear()
       ..entries.clear();
     await _writeJournal(journal);
     _cleanup_pending = false;
@@ -699,7 +851,8 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
   Future<Map<String, SystemShiftAlarm>> _listed() async => {
     for (final alarm in await platform.alarms())
       if (alarm.id.startsWith(shift_alarm_id_prefix) ||
-          alarm.id == shift_alarm_test_id)
+          alarm.id == shift_alarm_test_id ||
+          alarm.id.startsWith(shift_alarm_live_test_prefix))
         alarm.id: alarm,
   };
 
@@ -721,8 +874,15 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
       entry.at == target.at.millisecondsSinceEpoch &&
       entry.signature == _signature(target);
 
-  String _signature(ShiftAlarmTarget target) =>
-      const Uuid().v5(Namespace.url.value, target.title);
+  String _signature(ShiftAlarmTarget target) => const Uuid().v5(
+    Namespace.url.value,
+    [
+      target.title,
+      target.color ?? AppTheme.primary_color.toARGB32(),
+      target.group.revision,
+      target.index + 1 < target.group.slots.length ? secondary : 'off',
+    ].join('\n'),
+  );
 
   bool _wasRequestedAndElapsed(AlarmJournalEntry? entry, DateTime current) =>
       entry != null &&
