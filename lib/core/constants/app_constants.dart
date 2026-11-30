@@ -10,7 +10,7 @@ class AppConstants {
   static const String app_name = 'ShiftMate';
 
   /// 앱 버전
-  static const String app_version = '1.1.1';
+  static const String app_version = '1.1.2';
 
   /// 서버 API 호환 규격. 스토어 버전·빌드 번호와 독립적으로 관리한다.
   /// Debug에서만 테스트 번호를 허용하며 Profile/Release는 항상 2이다.
