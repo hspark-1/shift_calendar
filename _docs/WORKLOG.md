@@ -1,5 +1,13 @@
 # 작업 로그
 
+## 2026-11-30 변경사항 분리 커밋과 푸시
+
+- [DONE] (FE/iOS) 누적 변경을 기능·릴리스·조사 기록별로 분리했다.
+  - 목적 — 달력, 알람, 위젯과 배포 기록을 독립적으로 검토하고 되돌릴 수 있게 한다.
+  - 변경·영향 — `27f248e`는 오늘 버튼과 일정 카드, `604daf1`은 출근 알람과 iOS 직접 취소, `d007266`은 잠금화면 한 줄 위젯, `eac6ec1`은 1.1.1 (2) 버전과 배포 기록이다. 로컬 API 연결과 근무 타입 오류 조사 내용은 별도 문서 커밋에 포함한다.
+  - 검증 — 전체 Flutter 748건 통과와 기존 1건 건너뜀, 달력 렌더 1건, Swift 위젯 계약 74개, iOS Runner 테스트 4건을 확인했다. 보존한 IPA 3개의 SHA-256은 릴리스 기록과 일치했다.
+  - 반영 대상·롤백 — `origin/develop`을 대상으로 기존 로컬 커밋과 함께 반영한다. 복구가 필요하면 영향을 주는 기능 커밋을 개별적으로 되돌린다.
+
 ## 2026-11-30 테스트 알람 제목 제거
 
 - [DONE] (iOS) 테스트 알람의 시스템 제목 문구를 제거했다.
@@ -37,6 +45,26 @@
   - 검증 — 현재 Swift·Dart 코드, 인접 서버의 색상·알람 응답, iOS 27.1 SDK와 Apple 공식 문서를 대조했다. `flutter test --no-pub test/features/shift_alarm/shift_alarm_test.dart --reporter expanded` 29건 통과. 시스템 화면은 iPhone 인수 단계에 포함한다.
   - 롤백 — 새 계획서와 PROJECT_CONTEXT·WORKLOG의 이번 항목을 제거한다.
   - 다음 — iOS 26.0 및 출시 대상 최신 지원 iOS에서 잠금·앱 종료·재시동 이후 보조 버튼을 검증한다.
+
+## 2026-11-30 Flutter 로컬 API 연결 확인
+
+- [DONE] (FE) Flutter 디버그 실행 설정과 사설 IP의 API 응답을 대조했다.
+  - 목적 — 로컬 디버그 실행이 Mac의 사설 IP로 요청을 보내고, 기기에서 API 응답을 받는지 확인한다.
+  - 설정·서버 — 활성 `ShiftMate (debug local)` 실행에 `USE_LOCAL_API=true`가 전달됐다. 앱 설정의 `172.30.1.93`은 Mac `en0` 주소와 일치했다. Express가 IPv4의 3000번 포트에서 수신했고, Mac에서 해당 IP의 `GET /api/v1/health/live`, `GET /api/v1/health/ready`, `GET /api/v1/app/version-policy?platform=IOS`가 HTTP 200을 반환했다. [실행 구성](../.vscode/launch.json#L35) · [API 주소](../lib/core/constants/api_constants.dart#L15)
+  - 실기기 — iPhone 브라우저에서 상태 URL을 열 때 서버에 LAN TCP 연결이 성립했다. 같은 iPhone의 ShiftMate 디버그 세션은 `http://172.30.1.93:3000/api/v1/app/version-policy?platform=IOS`를 요청하고 `DioExceptionType.connectionError`와 `SocketException`을 기록했다. 버전 정책과 카카오 토큰 요청에 HTTP 상태가 없었다. 검증 중 디버그 세션이 기기 연결을 잃어 소켓 오류 번호와 ShiftMate의 iOS 로컬 네트워크 권한 상태는 확인하지 못했다.
+  - 변경·영향·롤백 — 앱과 서버의 실행 설정은 읽기 전용으로 점검했다. 임시 디버거 로그포인트를 제거했다. 작업 기록을 되돌릴 때는 이 항목을 제거한다.
+
+- [TODO] (FE) 같은 Wi‑Fi에서 ShiftMate 실기기 소켓 연결이 실패한 원인을 확인한다.
+  - 실기기 재현 — 새 `ShiftMate (debug local)` 디버그 세션에서 앱을 전면으로 가져올 때 `172.30.1.93`에 대한 소켓 오류 65 `No route to host`를 확인했다. 현재 iOS Debug 앱 번들에는 Flutter의 로컬 네트워크 권한 설명과 `_dartVmService._tcp`가 포함돼 있다. 앱의 권한 설정과 재시도 결과를 확인 중이다.
+
+## 2026-11-30 근무 타입 수정 API 오류 조사
+
+- [DONE] (BE) `PUT /api/v1/shift-types/:id`의 외래 키 오류 경로를 정적 분석했다.
+  - 목적 — 앱 오류 패널의 `SequelizeForeignKeyConstraintError`가 발생할 수 있는 SQL 작업과 제약조건을 확인한다.
+  - 결과 — 시작·종료 시각을 둘 다 `null`로 넘기면 서버는 해당 타입의 최신 템플릿 버전 시간표를 확인한다. 그 시간표를 참조하는 근무가 모두 삭제 처리된 상태라면 `deleted_at IS NULL` 조회에서 참조를 놓치고 시간표를 물리 삭제한다. 삭제 처리된 근무 행에도 `schedule_id`가 남아 PostgreSQL의 `fk_work_shifts_schedule`이 삭제를 거절한다. 이 조건에서는 SQLSTATE `23503`이 Sequelize 외래 키 오류가 되고, 요청 트랜잭션이 롤백된 뒤 HTTP 500 `INTERNAL_SERVER_ERROR`가 반환된다. [수정 서비스](../../shift_calendar_server/src/services/shiftTemplateService.ts#L854) · [근무 삭제](../../shift_calendar_server/src/services/calendarService.ts#L698) · [외래 키 정의](../../shift_calendar_server/migrations/final_schema.sql#L388)
+  - 요청과 로그 — 현재 앱은 시간 지정을 끄거나 시간이 없는 타입의 이름·색상을 저장할 때 두 시각을 `null`로 보낼 수 있다. 컨트롤러는 `calendar_update_shift_type_failed` 로그에 요청 ID를 넘긴다. 로거는 최상위 `error.code`만 읽으므로 PostgreSQL의 `error.parent.code`와 `error.parent.constraint`는 로그에 남지 않는다. 실제 제약명은 당시 PostgreSQL 원본 오류에서, 이 분기의 실행 조건은 당시 요청 본문과 근무표 상태에서 확인할 수 있다. [요청 직렬화](../lib/features/calendar/data/models/shift_type_api_model.dart#L217) · [오류 로거](../../shift_calendar_server/src/utils/logger.ts#L13)
+  - 검증·영향 — 앱 직렬화, 서버 라우트·트랜잭션, 스키마 도면과 DDL, 설치된 Sequelize의 `23503` 매핑을 대조했다. 11월 24일 서버 배포 기록의 `ea25b63`과 로컬 서버의 관련 코드·DDL이 일치하고, 직전 배포 소스 `8d41231`에도 같은 삭제 분기가 있다. 분석은 소스와 기존 배포 기록에 기반한다. 이번 변경은 작업 기록에만 적용된다.
+  - 롤백 — 이 작업 기록 항목을 제거한다.
 
 ## 2026-11-24 iOS 1.1.1 (2) 배포 빌드
 
