@@ -38,6 +38,14 @@
   - 롤백 — 새 계획서와 PROJECT_CONTEXT·WORKLOG의 이번 항목을 제거한다.
   - 다음 — iOS 26.0 및 출시 대상 최신 지원 iOS에서 잠금·앱 종료·재시동 이후 보조 버튼을 검증한다.
 
+## 2026-11-24 iOS 1.1.1 (2) 배포 빌드
+
+- [DONE] (iOS) App Store 배포용 1.1.1 (2) IPA와 Xcode Archive를 생성했다.
+  - 목적: 설정 행과 잠금화면 한 줄 위젯의 변경을 배포 파일에 포함한다.
+  - 변경·영향: `pubspec.yaml`을 `1.1.1+2`로 갱신하고 운영 설정과 Apple 배포 서명으로 iOS 배포 파일을 만들었다.
+  - 테스트: 관련 Flutter 56건, Swift 74건, IPA 검사 65건을 통과했다. 앱·위젯 버전과 배포 서명, 빌드 1과 달라진 앱·위젯 바이너리, 빌드 1 보존 해시를 확인했다. Archive 57.5초, IPA 내보내기 73.5초. 기본 Launch Image 경고 1건이 있었다.
+  - 파일·롤백: IPA·Archive 경로, 해시와 빌드 재현은 [1.1.1 출시 기록](releases/1.1.1.md)을 따른다. 로컬 롤백에는 `1.1.1+1`과 `build/ios/releases/1.1.1-1/`의 보존본을 사용한다.
+
 ## 2026-11-24 설정 행 높이와 한 줄 위젯
 
 - [DONE] (FE/iOS) 알람 권한 행 높이와 오늘·내일 잠금화면 한 줄 위젯 문구를 조정했다.
@@ -45,6 +53,23 @@
   - 변경·영향: 토글의 44 논리px 터치 영역에 행의 세로 여백이 더해져 생긴 높이차를 제거했다. `SettingsPage`의 세로 여백은 글자에 두고 세 근무 관리 행의 기본 높이를 56 논리px로 맞췄다. `ShiftWidgetDayContent.inline_label`은 오늘에 `일정 N개 · 코드`, 내일에 `내일 · 일정 N개 · 코드`를 표시한다. 위젯 문구는 ADR-0119를 따른다.
   - 테스트: 관련 Flutter 56건과 전체 Flutter 743건 통과, 기존 1건 건너뜀. 세 행의 높이, 토글 터치 크기와 확대 글자에서의 조작을 확인했다. Swift 74검사와 SwiftUI 렌더 테스트 1건·PNG 192장 생성, iOS arm64 시뮬레이터 빌드, 변경 Dart 정적 분석을 통과했다. 오늘·내일·무일정·다량·단색 한 줄 렌더를 육안 확인했다.
   - 롤백: 설정 행의 여백 배치, 위젯 `inline_label`, 관련 테스트와 이번 문서 변경을 복원한다.
+
+## 2026-11-24 iOS 1.1.1 (1) 배포 빌드
+
+- [DONE] (iOS) App Store 배포용 1.1.1 (1) IPA와 Xcode Archive를 생성했다.
+  - 목적: 요청한 버전과 빌드 번호로 현재 앱을 패키징한다.
+  - 변경·영향: `pubspec.yaml`을 `1.1.1+1`, 설정 화면의 표시 버전을 `v1.1.1`로 갱신했다. 기존 운영 설정과 Apple 배포 서명으로 iOS IPA와 Archive를 생성했다.
+  - 테스트: 설정·버전 정책·출근 알람 회귀 50건, `AppConstants` 정적 분석, 앱·위젯 버전·서명·프로비저닝 및 AlarmKit을 포함한 IPA 검사 64건을 통과했다. Archive 59.5초, IPA 내보내기 73.4초. 기본 Launch Image 경고 1건이 있었다.
+  - 파일·롤백: 새 파일의 해시와 검증 방법은 [1.1.1 출시 기록](releases/1.1.1.md)에 기록했다. 이전 1.1.0 (10)은 `build/ios/releases/1.1.0-10/`에 보존했다. 로컬 롤백에는 이전 버전 설정과 보존한 IPA·Archive를 사용한다.
+
+## 2026-11-24 출근 알람 포함 iOS 배포 빌드
+
+- [DONE] (iOS) 현재 작업 트리로 App Store 배포용 `1.1.0(10)` IPA와 Xcode Archive를 생성했다.
+  - 목적: 예약된 출근 알람 모달과 관련 캘린더 변경을 포함한 빌드 파일을 제공한다.
+  - 변경·영향: `pubspec.yaml` 빌드 번호를 10으로 올렸다. 배포용 `build/ios/ipa/ShiftMate.ipa`와 앱·위젯·dSYM을 포함하는 `build/ios/archive/Runner.xcarchive`를 생성했다. 운영 `.env`, 기존 Flutter/Xcode와 Apple 배포 서명을 사용했다.
+  - 테스트: Archive 54.3초, IPA 내보내기 69.8초. 앱·위젯 버전, 배포 서명, 프로비저닝, dSYM, 운영 환경, AlarmKit 권한 문구·약한 링크와 예약 목록의 UI 문자열 등 63개 검사 통과. IPA는 26,723,135 bytes이며 SHA-256은 `ed8551c99c0c6e7ccd9d58979f9884d0f4ce45925ed6bcc9ea700bb9d63e0806`이다. Flutter가 기본 Launch Image 경고 1건을 보고했다.
+  - 롤백: 빌드 번호를 9로 복구하고 `build/ios/releases/1.1.0-9/`의 해시가 일치하는 IPA와 Archive를 사용한다.
+  - 범위: 로컬 빌드와 패키지 검증을 완료했다. App Store Connect 업로드와 실기기 검증은 미수행이다. [출시 문서](releases/1.1.0.md)
 
 ## 2026-11-24 예약된 출근 알람 조회
 

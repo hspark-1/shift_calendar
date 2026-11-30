@@ -11,6 +11,17 @@
 - `SettingsPage`의 공통 설정 행은 기본 글자 크기에서 56 논리px다. 세로 여백을 글자 쪽에 적용해 `출근 알람 권한`의 토글 터치 영역 44 논리px를 행 안에 배치한다. 글자가 여러 줄인 행은 내용에 맞게 커진다.
 - WidgetKit 한 줄 위젯은 `ShiftWidgetDayContent.inline_label`로 오늘의 `일정 N개 · 코드`와 내일의 `내일 · 일정 N개 · 코드`를 구성한다. 일정이 0개이거나 미확인이면 건수를 생략하고, 근무가 없으면 `근무 미등록`을 표시한다. VoiceOver는 근무 시간과 실제 일정 건수를 읽는다. [위젯 가이드](IOS_WIDGET_GUIDE.md)
 
+## iOS 배포용 1.1.1 (2) (2026-11-24)
+
+- 로컬 App Store IPA의 앱·위젯 버전은 `1.1.1 (2)`이며, 설정의 표시 버전은 `v1.1.1`이다. API 호환 번호는 2다. 설정 행 높이와 한 줄 위젯 변경을 포함한다.
+- [1.1.1 출시 기록](releases/1.1.1.md)은 Flutter·Xcode와 Apple 배포 서명을 사용한 빌드의 재현 명령, 검증 결과, 해시 및 롤백 자료를 정리한다. 로컬 IPA를 Transporter에 전달하기 전에 대상 버전과 해시를 대조할 때 사용한다.
+- 최신 IPA와 Archive는 각각 `build/ios/ipa/ShiftMate.ipa`, `build/ios/archive/Runner.xcarchive`다. 직전 1.1.1 (1)은 `build/ios/releases/1.1.1-1/`, 이전 1.1.0 (10)은 `build/ios/releases/1.1.0-10/`에 보존했다.
+
+## 출근 알람 포함 배포용 1.1.0(10) (2026-11-24)
+
+- 오늘 카드와 출근 알람 설정·예약 목록을 포함한 App Store 배포 파일을 만들었다. 당시 버전은 `1.1.0+10`, API 호환 번호는 2다.
+- 빌드 9와 10의 IPA 및 Archive는 각각 `build/ios/releases/1.1.0-9/`, `build/ios/releases/1.1.0-10/`에 보존했다. 재현 명령, 해시, 검증과 롤백은 [1.1.0 출시 기록](releases/1.1.0.md)을 따른다.
+
 ## 출근 알람 권한과 편집 (2026-11-24, ADR-0116)
 
 - `ShiftMateApp`의 첫 활성 프레임 → `ShiftAlarmCoordinator.requestInitialAuthorization` → 기존 Swift AlarmKit 채널로 권한을 조회한다. 앱 업데이트 확인과 로그인 전에도 iOS 26 이상의 미결정 권한을 요청한다. 설정의 ‘출근 알람 권한’ 항목은 라벨과 현재 권한을 반영하는 토글을 표시한다. 토글을 누르면 iOS의 앱 설정을 열고, 복귀하면 권한과 예약을 다시 확인한다.
@@ -41,8 +52,8 @@
 
 ## 위젯 수정 포함 배포용 1.1.0(9) (2026-11-22)
 
-- 목적/변경: 사용자 요청으로 ADR-0113의 위젯 시간 문구·일요일 시작이 포함된 App Store IPA를 생성했다. pubspec1.1.0+9이며 표시 버전1.1.0/API 호환2를 유지한다. 선행8의 버전/해시를 확인해 `build/ios/releases/1.1.0-8/ipa/ShiftMate.ipa`·`Runner.xcarchive`에 보존했다. 아래8 제출 파일 설명은 이전 이력이고 최신 로컬 제출 파일은9다.
-- 산출물/역할·의존성/사용 예: `build/ios/ipa/ShiftMate.ipa`는 Transporter/Xcode 업로드용 배포 파일(26,622,005bytes, SHA-256 `51ba31b220c58d289436efb7d1aaf370471380c7f1dc6b300c83fc0ad3b49b80`), `build/ios/archive/Runner.xcarchive`는 앱/위젯·dSYM/재내보내기 자료다. 기존 Flutter/Xcode·운영 env·Apple 서명에 의존하며 `flutter build ipa --release --no-pub --dart-define-from-file=.env --build-name=1.1.0 --build-number=9 --export-method=app-store`로 Archive53.7초/IPA72.0초에 생성했다. 바이너리·env/인증 파일은 커밋하지 않는다. 기존 releases/1.1.0.md가 최신 제출 문구/검증·미완료 항목의 정본이다.
+- 목적/변경: 사용자 요청으로 ADR-0113의 위젯 시간 문구·일요일 시작이 포함된 App Store IPA를 생성했다. 당시 버전은 `1.1.0+9`, API 호환 번호는 2다. 선행 빌드 8은 `build/ios/releases/1.1.0-8/`에 보존했고 빌드 9는 `build/ios/releases/1.1.0-9/`에서 확인할 수 있다.
+- 산출물/역할·의존성/사용 예: `build/ios/releases/1.1.0-9/ipa/ShiftMate.ipa`는 Transporter/Xcode 업로드용 배포 파일(26,622,005bytes, SHA-256 `51ba31b220c58d289436efb7d1aaf370471380c7f1dc6b300c83fc0ad3b49b80`), `build/ios/releases/1.1.0-9/Runner.xcarchive`는 앱/위젯·dSYM/재내보내기 자료다. 기존 Flutter/Xcode·운영 env·Apple 서명에 의존하며 `flutter build ipa --release --no-pub --dart-define-from-file=.env --build-name=1.1.0 --build-number=9 --export-method=app-store`로 Archive53.7초/IPA72.0초에 생성했다. 바이너리·env/인증 파일은 커밋하지 않는다. 기존 releases/1.1.0.md가 최신 제출 문구/검증·미완료 항목의 정본이다.
 - 검증/영향: 직전 위젯38회귀·Swift68검사·SwiftUI192렌더/확장 빌드에 이어 새 IPA58검사(앱/위젯 배포서명/profile·App Groups·개인정보 manifest·버전/dSYM·운영설정·호환2·8대비 새 AOT/위젯)를 통과했다. 기존 LaunchImage placeholder 안내1건 유지. 실제 업로드/심사/스토어 배포·새파일 실기기 인수는 별도이며 서버 정책·인증/DB/라우팅 변경은 없다.
 - 롤백/기록: pubspec1.1.0+8을 복구하고8 보존본을 사용한다. 임시 검증도구/로그의 역할·의존성/재현은 WORKLOG/릴리스 문서를 따른다. 이번 작업에서 커밋/푸시는 수행하지 않았다.
 
