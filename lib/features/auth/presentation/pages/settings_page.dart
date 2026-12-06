@@ -320,7 +320,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             .watch(installedApkInfoProvider)
                             .when(
                               data: (info) =>
-                                  'v${info.version} (${info.build_number})',
+                                  'v${info.version} (${info.display_build_number})',
                               error: (_, _) => '확인',
                               loading: () => '확인 중',
                             )

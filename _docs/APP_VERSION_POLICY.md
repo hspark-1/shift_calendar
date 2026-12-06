@@ -1,5 +1,74 @@
 # 앱 API 호환 버전과 강제 업데이트
 
+## Android versionCode 관리
+
+**결정일: 2026-12-06 / FE·BE 구현 및 1.2.0(8) APK 공개·정책 배포 완료(서버 배포 기록 기준 20:45 KST).** 기존 빌드7 이하 Android 직접 배포 앱은 표시용 괄호 안 번호와 내부 `versionCode`를 동일하게 사용한다. 빌드8부터 두 값을 별도로 관리하여 표시 버전이 변경되면 표시용 빌드 번호를 1부터 시작할 수 있다. [ADR-0130](DECISIONS.md#adr-0130-android-versioncode와-표시용-빌드-번호를-분리한다).
+
+### 관리하는 값
+
+| 값 | 규칙 | 용도 |
+|---|---|---|
+| 표시 버전 (`versionName`, 서버 `latest_version`) | `MAJOR.MINOR.PATCH` 형식, 숫자 단위로 비교 | 예: 1.3.0 |
+| 표시용 빌드 번호 (`release_build_number`) | 새 표시 버전이면 1부터 시작, 같은 표시 버전을 다시 출시하면 증가 | 예: 1.3.0 (1), 1.3.0 (2) |
+| Android 내부 `versionCode` (서버 기존 `latest_build_number`) | 새 APK 출시마다 이전에 발급한 최고 번호보다 큰 정수, 표시 버전 변경 시에도 초기화 금지 | Android OS 설치 및 선택 업데이트 판정 |
+| API 호환 번호 (`api_compatibility_version`) | 실제 API 호환 규격이 바뀔 때만 증가 | 강제 업데이트 판정 |
+
+Android OS는 낮은 `versionCode`의 덮어쓰기를 다운그레이드로 거절한다. 따라서 표시 버전을 앞자리부터 비교하는 것만으로는 정상 설치를 보장할 수 없다. [Android 공식 버전 관리 문서](https://developer.android.com/studio/publish/versioning?hl=ko)를 따른다.
+
+출시 버전의 순서는 MAJOR → MINOR → PATCH를 숫자로 비교하고, 세 값이 모두 같을 때만 표시용 빌드 번호를 비교한다. 내부 versionCode는 이 출시 순서에서 항상 증가하도록 발급한다. 예를 들어 1.3.0(1)은 1.2.0(8)보다 최신이지만, 실제 설치를 위해서는 8보다 큰 내부 번호가 필요하다.
+
+| 사용자 표시 | 표시용 빌드 번호 | 실제 Android versionCode | API 호환 번호 (예시) |
+|---|---:|---:|---:|
+| 1.2.0 (7) — 이전 공개 APK | 7 | 7 | 2 |
+| 1.2.0 (8) — 최신 공개 APK | 8 | 8 | 2 |
+| 1.3.0 (1) | 1 | 9 | 2 |
+| 1.3.0 (2) | 2 | 10 | 2 |
+| 1.3.1 (1) | 1 | 11 | 2 |
+| 2.0.0 (1) | 1 | 12 | 2 |
+
+1.2.0(7)은 이전 공개 APK, [1.2.0(8)](releases/1.2.0.md#android-빌드-8-2026-12-06)은 실제 발급 및 공개 완료된 APK다. 그 이후 값은 향후 예시이며 예약/출시 완료된 번호가 아니다. 인접 서버 저장소의 2026-12-06 [운영 배포 기록](../../shift_calendar_server/_docs/APP_VERSION_POLICY.md) 및 소스 정본은 Stage·운영 실제 versionCode8/표시8/최신·최소 API 호환 번호2와 로컬 APK의 SHA-256 일치 검증을 기록한다. 서버 선택 필드 계약은 20:26, 최신8 등록은 20:45 KST에 배포 완료. 다음 번호를 부여하기 전 로컬/Direct/동일 applicationId Store 배포 이력을 대조하고 8보다 큰 실제 번호를 사용한다.
+
+### 빌드와 배포
+
+1. 릴리스마다 `_docs/releases/`의 해당 출시 기록에 표시 버전, 표시용 빌드 번호, Android 내부 versionCode, API 호환 번호, 배포 채널, 실제 APK 파일명·SHA-256·서명 증빙을 함께 기록한다. 번호를 중복 발급하거나 한번 배포한 번호로 다른 바이너리를 덮어쓰지 않는다.
+2. Android 빌드 시 `--build-name`은 표시 버전, **`--build-number`는 내부 versionCode**를 전달한다. `pubspec.yaml`의 표시용 빌드 번호나 iOS 빌드 번호 때문에 Android 내부 번호가 초기화되지 않도록 한다. 예: 차기 발급 번호가 9로 확인된 경우:
+
+   ```bash
+   flutter build apk --release --no-pub --flavor direct --dart-define-from-file=.env --build-name=1.3.0 --build-number=9 --dart-define=ANDROID_RELEASE_BUILD_NUMBER=1
+   ```
+
+   `ANDROID_RELEASE_BUILD_NUMBER`는 직접 배포 앱의 **표시 전용** 빌드 번호다. 위 명령으로 빌드하면 실제 versionCode는 9, 앱의 표시 번호는 1이 된다. 새 출시에는 명시적으로 지정한다. 미지정 또는 1~2147483647 범위 밖이면 네이티브에서 읽은 실제 versionCode를 표시하는 fallback을 사용한다. 이 define을 API 호환 번호나 Android 내부 번호를 변경하는 용도로 사용하지 않는다. 기존 iOS 빌드 명령과 Apple 빌드 번호는 독립적으로 관리한다.
+3. 최종 서명 APK의 manifest에서 `versionName`/실제 `versionCode`, 패키지 및 서명을 확인하고, 기존 공식 다운로드 경로에 새 파일명으로 공개한 후 외부 전체 GET의 해시·크기·서명 일치를 검증한다.
+4. 서버 `src/config/appVersionPolicy.ts`의 direct APK 정책에서 실제 `latest_version`, `latest_build_number`, 표시용 `latest_release_build_number`, `update_url`, 크기·SHA-256·서명 등 메타데이터를 함께 갱신하고 서버를 재배포한다. 위 예시의 정책은 version 1.3.0 / build9 / release build1이며, 반드시 APK 빌드 시 지정한 표시 번호와 일치시킨다. 최신 파일은 업로드 디렉터리를 자동 검색하는 방식이 아니라 검증된 정책으로 지정한다.
+5. 단순 버그 수정/신규 기능 출시라면 API 호환 번호와 서버 최소값은 그대로 유지한다. 새 API 규격을 지원하는 앱이 공개되고 설치 가능함을 확인한 뒤에만 최소 호환 번호 인상을 검토한다.
+
+### 기존 업데이트 계약을 보존하는 전환 규칙
+
+- 기존 schema 2의 `latest_build_number`는 **계속 실제 Android versionCode**로 사용한다. 이미 배포된 빌드6/7의 Flutter DTO와 Native 검증기는 이 값으로 증가 여부 및 APK manifest를 비교하므로 표시용 빌드 번호로 의미를 바꾸면 안 된다.
+- 기존 파일명/URL 규칙도 유지한다. 예시 1.3.0 (1)의 실제 versionCode가 9이면 URL은 `https://www.shiftmate.co.kr/download/ShiftMate-1.3.0-9-android.apk`다. 괄호 안 표시용 1을 URL에 넣으면 기존 클라이언트가 정책을 거절한다.
+- FE/BE 코드에 schema 2의 최신 **표시용** 빌드 번호(선택 필드 `latest_release_build_number`)를 구현했다. APK의 선택 필드는 1~2147483647의 정수나 생략/null, NONE에는 생략/null만 허용한다. 생략/null은 기존 내부 번호 표시로 fallback하며 JSON/cache는 값이 존재할 때 보존한다. 기존 schema 1 응답, 실제 `latest_build_number` 값 및 URL 검증 규칙을 보존한다. 서버 배포 기록상 운영에서 최신8/표시8을 반환한다.
+- 신규 앱은 설치된 자신의 표시용 빌드 메타데이터로 현재 버전을 표시하고, 서버의 별도 표시용 값으로 최신 버전을 표시한다. 기존 앱은 새 1.2.0(8)을 실제 7→8로 업데이트할 수 있어야 하며, 이후 1.3.0(1)의 실제 versionCode9도 업데이트할 수 있어야 한다. 이전 UI는 서버의 내부 번호로 표시할 수 있다. 기존 배포 앱을 재빌드하거나 삭제해 강제로 전환하지 않는다.
+- 선택 업데이트의 설치 가능 여부는 `서버 latest_build_number > 설치된 versionCode`와 기존 서명·패키지 검증으로 유지한다. 강제 업데이트는 `설치된 API 호환 번호 < 서버 minimum_compatibility_version`만으로 판단한다.
+
+### 출시 인수 체크리스트 (신규 APK 출시 전후)
+
+- [ ] 기존 공개 1.2.0(7)에서 새 1.2.0(8)/실제 versionCode8을 업데이트하고 설치 데이터 유지 확인. 이후 1.3.0(1)/실제 versionCode9에서 표시 번호 1 확인.
+- [ ] 같은 버전의 1.3.0(2)/실제 versionCode10와 다음 버전 1.3.1(1)/실제 versionCode11 모두 선택 업데이트 가능, 실제 versionCode가 같거나 낮은 APK는 거절.
+- [ ] 새 표시용 번호가 없는 기존 서버와 새 필드가 추가된 서버에서 구버전/신버전 앱의 정책 파싱·캐시·URL·실제 APK 검증을 회귀 테스트.
+- [ ] 실제 APK의 패키지, 서명, 해시·크기·내부 versionCode를 기존 계약대로 검증하고, iOS 및 Store 경로에 영향이 없음을 확인.
+- [ ] 호환 번호 2 유지 시 선택 업데이트만 제공하고, 호환 번호를 올리는 별도 출시에서만 강제 업데이트를 확인.
+- [ ] 출시 기록 및 WORKLOG 갱신. 문제 발생 시 최소값 완화/NONE 등 기존 정책 롤백을 적용하고, 이미 배포된 사용자에게 낮은 versionCode를 설치시키지 않고 더 큰 번호로 수정 릴리스를 제공한다.
+
+### 구현 파일과 테스트
+
+- `lib/features/app_update/data/android_apk_installer.dart`: 실제 설치 버전은 Native MethodChannel, 표시용 빌드 번호는 `ANDROID_RELEASE_BUILD_NUMBER`로 읽고 `InstalledApkInfo.display_build_number`를 제공한다. Native 설치 검증은 실제 `build_number`를 그대로 사용한다.
+- `lib/features/app_update/domain/app_update_policy.dart`: schema 2 선택 필드 파싱·검증·캐시 직렬화 및 `ApkUpdateMetadata.display_build_number` fallback. 내부 버전·URL·서명 비교는 유지한다.
+- `lib/features/auth/presentation/pages/settings_page.dart`, `lib/features/app_update/presentation/apk_update_panel.dart`: 두 표시 지점에만 표시용 번호를 적용한다.
+- 서버 정책 타입·검증·OpenAPI에서 같은 선택 필드를 사용한다. [서버 정책](../../shift_calendar_server/_docs/APP_VERSION_POLICY.md#android-versioncode와-표시용-번호-분리).
+- `test/features/app_update/android_apk_update_test.dart`, `test/features/auth/presentation/pages/settings_page_test.dart`: 7→8/표시1, 레거시 fallback, cache/필수·선택 비교, UI 검증 및 MethodChannel mock. 기존 APK 실제 서명과 설치 수행은 신규 앱 출시 인수에서 추가 확인한다.
+
+FE·BE 코드와 문서를 반영한 후 1.2.0(8) APK에 내부 번호8을 발급했다. FE 빌드 단계에서는 기존 공개7 및 운영 정책을 유지했으며, 후속 서버 작업에서 최신8 정책을 배포했다. iOS 빌드·정책은 그대로 유지했다.
+
 ## 2026-12-06 Release 빌드6 호환1 / 빌드7 호환2 QA
 
 - 사용자 확인 iOS App Store 공개 빌드 1.2.0(2)/호환2(로컬 배포 IPA 동일 버전 및 SHA 확인).

@@ -8,15 +8,21 @@ import '../domain/app_update_policy.dart';
 class InstalledApkInfo {
   final String package_name;
   final String version;
+
+  /// Android OS 설치 순서를 결정하는 실제 versionCode.
   final int build_number;
+  final int? release_build_number;
   final String signing_certificate_sha256;
 
   const InstalledApkInfo({
     required this.package_name,
     required this.version,
     required this.build_number,
+    this.release_build_number,
     required this.signing_certificate_sha256,
   });
+
+  int get display_build_number => release_build_number ?? build_number;
 
   void validateTarget(ApkUpdateMetadata target) {
     if (package_name != target.package_name) {
@@ -33,9 +39,13 @@ class InstalledApkInfo {
 
 class AndroidApkInstaller {
   final MethodChannel channel;
+  final int release_build_number;
 
   const AndroidApkInstaller({
     this.channel = const MethodChannel('com.hspark.shiftmate/apk_update'),
+    this.release_build_number = const int.fromEnvironment(
+      'ANDROID_RELEASE_BUILD_NUMBER',
+    ),
   });
 
   Future<T?> _invoke<T>(
@@ -73,6 +83,10 @@ class AndroidApkInstaller {
       package_name: shiftmate_android_package,
       version: info['version'] as String,
       build_number: info['build_number'] as int,
+      release_build_number:
+          release_build_number > 0 && release_build_number <= 2147483647
+          ? release_build_number
+          : null,
       signing_certificate_sha256: info['signing_certificate_sha256'] as String,
     );
   }

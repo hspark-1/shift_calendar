@@ -79,6 +79,7 @@ class AppUpdatePolicy {
     ApkUpdateMetadata? apk;
     if (method == 'NONE') {
       if (minimum != 0 ||
+          json['latest_release_build_number'] != null ||
           ApkUpdateMetadata.field_names.any(
             (key) => !json.containsKey(key) || json[key] != null,
           )) {
@@ -151,7 +152,10 @@ class ApkUpdateMetadata {
 
   final int compatibility_version;
   final String version;
+
+  /// 실제 Android versionCode이며 URL/설치 검증에 사용한다.
   final int build_number;
+  final int? release_build_number;
   final Uri url;
   final int size_bytes;
   final String sha256;
@@ -162,6 +166,7 @@ class ApkUpdateMetadata {
     required this.compatibility_version,
     required this.version,
     required this.build_number,
+    required this.release_build_number,
     required this.url,
     required this.size_bytes,
     required this.sha256,
@@ -176,6 +181,7 @@ class ApkUpdateMetadata {
     final compatibility = json['latest_compatibility_version'];
     final version = json['latest_version'];
     final build = json['latest_build_number'];
+    final release_build = json['latest_release_build_number'];
     final raw_url = json['update_url'];
     final size = json['apk_size_bytes'];
     final hash = json['apk_sha256'];
@@ -194,6 +200,10 @@ class ApkUpdateMetadata {
         build is! int ||
         build <= 0 ||
         build > _max_policy_integer ||
+        (release_build != null &&
+            (release_build is! int ||
+                release_build <= 0 ||
+                release_build > _max_policy_integer)) ||
         size is! int ||
         size <= 0 ||
         size > max_apk_size_bytes ||
@@ -210,6 +220,7 @@ class ApkUpdateMetadata {
       compatibility_version: compatibility,
       version: version,
       build_number: build,
+      release_build_number: release_build as int?,
       url: Uri.parse(raw_url as String),
       size_bytes: size,
       sha256: hash,
@@ -218,12 +229,16 @@ class ApkUpdateMetadata {
     );
   }
 
+  int get display_build_number => release_build_number ?? build_number;
+
   bool hasNewerBuild(int installed_build) => build_number > installed_build;
 
   Map<String, dynamic> toJson() => {
     'latest_compatibility_version': compatibility_version,
     'latest_version': version,
     'latest_build_number': build_number,
+    if (release_build_number != null)
+      'latest_release_build_number': release_build_number,
     'update_url': url.toString(),
     'apk_size_bytes': size_bytes,
     'apk_sha256': sha256,
@@ -237,6 +252,7 @@ class ApkUpdateMetadata {
       compatibility_version == other.compatibility_version &&
       version == other.version &&
       build_number == other.build_number &&
+      release_build_number == other.release_build_number &&
       url == other.url &&
       size_bytes == other.size_bytes &&
       sha256 == other.sha256 &&
@@ -248,6 +264,7 @@ class ApkUpdateMetadata {
     compatibility_version,
     version,
     build_number,
+    release_build_number,
     url,
     size_bytes,
     sha256,

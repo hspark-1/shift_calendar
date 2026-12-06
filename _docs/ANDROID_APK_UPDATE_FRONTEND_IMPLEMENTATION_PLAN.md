@@ -1,10 +1,11 @@
 # Android 인앱 APK 업데이트 — 프론트엔드 구현 계획
 
 - 작성일: 2026-12-06
-- 상태: **FE 구현 반영, 검증 결과는 10절·WORKLOG·출시 기록 참조. 서버/공개 배포·실기기 인수 전**
+- 상태: **FE 구현 반영, 서버 배포 기록상 최신 공개8 및 Stage/운영 정책 배포 완료(2026-12-06 20:45 KST). 실제 사용자 기기 인수 전.** 최초 구현 검증은 10절·WORKLOG·출시 기록 참조.
 - 목표: Android 빌드 4에 자체 업데이트 기능을 탑재해 수동 설치하고, 이후 빌드부터 앱 안에서 최신 APK 다운로드 및 시스템 설치를 요청할 수 있게 한다.
 - 서버 계약 정본: [ANDROID_APK_UPDATE_SERVER_REQUEST.md](ANDROID_APK_UPDATE_SERVER_REQUEST.md)
 - 기존 계약/실적: [APP_VERSION_POLICY.md](APP_VERSION_POLICY.md), [Android 빌드 3 및 직접 다운로드 기록](releases/1.2.0.md)
+- 신규 출시 기준: [Android versionCode 관리](APP_VERSION_POLICY.md#android-versioncode-관리). 화면의 별도 표시용 빌드 번호는 FE/BE 코드 및 공개8에 반영되었으며 아래 기존 `latest_build_number`/Native versionCode 비교 계약은 유지한다. `ANDROID_RELEASE_BUILD_NUMBER` 및 선택 필드 `latest_release_build_number`를 사용한다.
 
 ## 1. 작업 전 상태와 범위
 

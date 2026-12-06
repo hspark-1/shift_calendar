@@ -1,9 +1,10 @@
 # 서버 담당자 요청서 — Android 인앱 APK 업데이트 정책 확장
 
 - 작성일: 2026-12-06
-- 상태: **FE 구현 완료, 서버 로컬 v2 구현 커밋 08ace92 및 NONE 응답 확인. Stage/운영 활성화와 HTTPS 파일 연동 인수 전**
+- 상태: **FE 구현 완료, 서버 배포 기록상 최신 공개8 및 Stage/운영 정책 배포 완료(2026-12-06 20:45 KST)**. 기존 v2/NONE부터의 구현 및 요청 이력은 아래에 보존한다.
 - 대상 저장소: `shift_calendar_server` (Express/TypeScript), 기존 www Nginx APK 직접 다운로드 경로
 - FE 연계: [ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md](ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md)
+- 신규 출시 기준: [Android versionCode 관리](APP_VERSION_POLICY.md#android-versioncode-관리). 표시용 번호를 분리하더라도 기존 `latest_build_number`와 URL에는 실제 내부 versionCode를 계속 사용한다. FE/BE에 선택 필드 `latest_release_build_number`(APK에서 양의 정수 1~2147483647 또는 생략/null, NONE은 생략/null)가 추가되었다. 기존 필드는 유지한다.
 - 요청 목적: Android 직접 배포 빌드4 이후 앱이 로그인 없이 최신 APK 정보를 조회하고, 공식 HTTPS에서 다운로드하여 검증 후 사용자 승인 설치를 진행하도록 기존 앱 버전 정책 API를 확장해 주세요.
 
 ## 1. 배경 및 기존 구현 확인
@@ -92,6 +93,7 @@ GET /api/v1/app/version-policy?platform=ANDROID&update_channel=APK
 | `latest_compatibility_version` | APK의 실제 내부 API 호환 번호(정수 0~2147483647), 최소값 이상. NONE은 null |
 | `latest_version` | APK의 실제 versionName, 현재 파일명 규칙에 맞춘 X.Y.Z(각 숫자 0 또는 leading zero 없는 양의 정수). NONE은 null |
 | `latest_build_number` | 실제 Android versionCode 정수 1~2147483647, 새 배포 시 이전보다 크게 지정. NONE은 null |
+| `latest_release_build_number` | 선택 표시 번호 정수 1~2147483647, 버전 변경 시 1부터 시작 가능. 생략/null은 실제 versionCode 표시. NONE은 생략/null |
 | `update_method` | APK 또는 NONE. v1에는 이 필드를 추가하지 않음 |
 | `update_url` | APK 방식의 정확한 HTTPS URL(아래 허용목록), NONE은 null |
 | `apk_size_bytes` | 최종 파일의 바이트 수, 양의 정수, FE/BE 공통 제안 상한 536870912(512 MiB). NONE은 null |
@@ -100,7 +102,7 @@ GET /api/v1/app/version-policy?platform=ANDROID&update_channel=APK
 | `apk_signing_certificate_sha256` | 실제 APK 단일 signer 인증서 SHA-256, 콜론 없는 소문자 hex 64자리. NONE은 null. 서명 값은 매 APK와 검증된 기존 배포 키에 대조 |
 | `message` | trim 후 비어 있지 않은 문자열, 최대 300자(기존 검증 기준 유지) |
 
-모든 v2 필드는 필수 존재합니다. APK에서는 메타데이터 전부 non-null, NONE에서는 위 표의 nullable 필드 모두 null이어야 합니다. 표시 버전 및 빌드 번호와 API 호환 번호는 서로 자동 연동하지 않습니다. 예시에서 최소2/최신호환2는 기존 빌드4를 차단하지 않고 최신 빌드가 존재함을 알려 줍니다. 호환3을 지원하는 APK가 실제 출시된 후에만 최신호환3/최소3 정책 인상을 검토합니다. 서버에서 최신 값을 디렉터리 이름 또는 문자열 정렬로 자동 선택하지 않고 검증된 메타데이터 한 건을 명시적으로 선택합니다.
+기존 v2 필드는 모두 필수 존재하며 신규 `latest_release_build_number`만 선택입니다. APK에서는 기존 메타데이터 전부 non-null, NONE에서는 기존 nullable 필드 모두 null이어야 합니다. 표시 버전 및 빌드 번호와 API 호환 번호는 서로 자동 연동하지 않습니다. 예시에서 최소2/최신호환2는 기존 빌드4를 차단하지 않고 최신 빌드가 존재함을 알려 줍니다. 호환3을 지원하는 APK가 실제 출시된 후에만 최신호환3/최소3 정책 인상을 검토합니다. 서버에서 최신 값을 디렉터리 이름 또는 문자열 정렬로 자동 선택하지 않고 검증된 메타데이터 한 건을 명시적으로 선택합니다.
 
 ### URL 허용목록
 
@@ -250,3 +252,13 @@ Stage/운영 활성 상태와 최소 호환 번호:
 - 업데이트 대상: 이전에 공개한 `ShiftMate-1.2.0-7-android.apk` 변경 없음.
 - 6→7 강제 업데이트 검증에서는 **Android direct 채널의 최소 호환 번호를2**로 설정하고 실제 공개 최신7/호환2를 제공합니다. 최소1이면 최신 기능 안내(선택 업데이트)만 가능하며 강제 차단은 되지 않습니다.
 - 새 전달용 JSON `build/android/releases/1.2.0-7/android-apk-qa-policy-min2.json`에 검증된 공개 최신7 값 및 minimum=2가 포함됩니다. 기존 min1 JSON과 iOS/legacy 정책은 보존했습니다. 실제 서버 정책 변경 또는 6 APK 공개 업로드는 아직 수행하지 않았습니다.
+
+## 11. Android 빌드8 전달값
+
+2026-12-06 사용자 요청으로 표시용 빌드 번호 분리 구현을 포함한 1.2.0(8)/실제 versionCode8/표시 번호8/호환2 APK를 로컬 생성했습니다. [출시 기록](releases/1.2.0.md#android-빌드-8-2026-12-06).
+
+- 파일: `build/android/releases/1.2.0-8/ShiftMate-1.2.0-8-android.apk`, 65,577,782 bytes, SHA-256 `0507793ce44045a5b54e679cd97d5e8eb7e9596f2e6c1260c26dcb538a3bd554`, 기존7과 동일 signer.
+- `build/android/releases/1.2.0-8/android-apk-policy-candidate.json`에 실제 신규 APK 값, 최소2·최신호환2 및 `latest_release_build_number: 8`을 기록했습니다. 표시 번호는 FE 빌드 define과 일치합니다.
+- 공개 다운로드 예정 URL: `https://www.shiftmate.co.kr/download/ShiftMate-1.2.0-8-android.apk`. 이번 작업에서는 업로드/전체 외부 GET/서버 정책 반영을 하지 않았습니다. 기존 공개7 정책 및 파일을 유지하고, 신규 파일의 공개 검증과 출시 승인 후에만 후보값을 적용합니다.
+
+- **후속 배포 기록 대조**: 서버 develop `c896042` 및 `52c7452`는 승인된 APK 공개, 전체 GET·SHA/크기/서명 일치와 최신8/표시8/최소·최신호환2의 Stage·운영 HTTP 검증(20:45 KST)을 기록합니다. 위 JSON은 현재 적용된 파일·정책과 동일하며, 실기기 업데이트 인수는 별도입니다. [서버 버전 정책](../../shift_calendar_server/_docs/APP_VERSION_POLICY.md).

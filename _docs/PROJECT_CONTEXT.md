@@ -1,5 +1,17 @@
 # 프로젝트 컨텍스트
 
+## Android 1.2.0(8) Direct Release 산출물 및 공개 정책 (2026-12-06)
+
+- 표시용 빌드 번호 분리 구현 포함 실제 APK `build/android/releases/1.2.0-8/ShiftMate-1.2.0-8-android.apk` 생성. 표시1.2.0(8)/내부 versionCode8/API 호환2, SHA-256 `0507793ce44045a5b54e679cd97d5e8eb7e9596f2e6c1260c26dcb538a3bd554`, 기존 공개7과 동일 signer·manifest·APK 무결성 확인.
+- **내부 번호8 발급·공개 완료**. 다음 신규 APK에는 8보다 큰 번호를 사용한다. 같은 디렉터리 `apk-metadata.json`(산출물 증빙)과 `android-apk-policy-candidate.json`(당시 서버 후보값)은 실제 APK에 의존한다. [출시 기록](releases/1.2.0.md#android-빌드-8-2026-12-06).
+- 인접 서버 develop `4a1de67`(표시 번호 계약), `c896042`(최신8 정책), `52c7452`(배포 기록)에서 확인: 20:45 KST Stage/운영 최신8·표시8·최소/최신호환2, 공개 전체 GET 및 SHA/서명/크기 일치. iOS/Play v1 최소2 유지. 현재 작업에서는 이 기록만 대조하며 신규 운영/기기 변경 없음. [서버 배포 기록](../../shift_calendar_server/_docs/APP_VERSION_POLICY.md).
+
+## Android 내부 versionCode와 표시용 빌드 번호 관리 (2026-12-06)
+
+- 최신 버전 출시 시 표시 버전(`versionName`), 버전별 표시용 빌드 번호, Android 내부 `versionCode`, API 호환 번호의 역할을 구분한다. 표시용 빌드는 다른 표시 버전으로 변경할 때 1부터 시작할 수 있지만 실제 `versionCode`는 이전 출시 번호보다 반드시 증가해야 한다.
+- 공개 Android 1.2.0(7)/실제 versionCode7 및 최신 공개 1.2.0(8)/실제 versionCode8 이후 1.3.0(1)/실제 versionCode9는 차기 예시다. 발급 전 전체 배포 이력을 확인하며 기존 schema 2 `latest_build_number`와 APK URL의 번호는 내부 versionCode로 계속 관리한다. iOS 및 최소 API 호환 번호는 독립이다.
+- [Android versionCode 관리 가이드](APP_VERSION_POLICY.md#android-versioncode-관리) 및 [ADR-0130](DECISIONS.md#adr-0130-android-versioncode와-표시용-빌드-번호를-분리한다)를 신규 빌드/출시 및 서버 정책 변경 전에 확인한다. FE·BE 코드는 구현되었다. 새 Android direct 빌드에는 `--build-number=<내부 versionCode>`와 `--dart-define=ANDROID_RELEASE_BUILD_NUMBER=<표시 번호>`를 별도로 지정한다. 서버 선택 필드 `latest_release_build_number`는 동일한 표시 번호를 제공하고 생략/null 시 기존 번호로 표시한다.
+
 ## Android 1.2.0(6) 호환1 / (7) 호환2 강제 업데이트 QA (2026-12-06)
 
 - 사용자 확정 iOS 공개 버전 1.2.0(2), 내장 API 호환2. 로컬 동일 배포 IPA Info.plist/version2·기록 SHA 일치 및 운영 iOS min2 HTTP200 확인. iOS 새 빌드/배포는 하지 않는다.

@@ -1,5 +1,44 @@
 # 작업 로그
 
+## 2026-12-06 Android 표시용 빌드 번호 및 빌드8 작업 형상관리
+
+- [DONE] (FE/형상관리) 표시용 빌드 번호 분리 코드·테스트·문서·실제 빌드8 출시 기록을 develop 커밋 대상으로 정리하고 검증했다.
+  - 목적 — FE/BE 하위 호환 계약과 신규 APK 출시 기록을 일치시킨다.
+  - 변경/파일 — Android direct 설치 정보/정책 DTO/설정·업데이트 UI, 관련 테스트 및 README·PROJECT_CONTEXT·ADR-0130·APP_VERSION_POLICY·FE/BE 인계·출시 기록. 서버 develop `4a1de67`/`c896042`/`52c7452`의 커밋·소스·공개 검증 이력을 대조해 이미 적용된 최신8/표시8/최소·최신호환2 내용을 정리했다.
+  - 검증 — 변경 Dart/테스트 분석0, 전체 Flutter 재실행 787 pass/기존1 skip. 문서 링크·앵커 및 git diff --check, 빌드7/8 원본 SHA와 신규 후보 JSON/서버 소스 정책 값 일치, 대표 비밀값/바이너리 제외 확인. 서버 develop 작업 트리 clean.
+  - 영향범위 — FE develop 변경 14파일. 기존 서버 커밋/운영 및 iOS·실기기·공개 APK를 변경하지 않는다. APK/IPA·로컬 메타데이터·환경 비밀값은 Git 제외.
+  - 롤백 — 해당 기능 커밋만 검토해 revert하며 이미 공개된 APK/정책은 별도 승인 없이 변경하지 않는다.
+  - 다음 — 단일 로컬 기능 커밋 `feat(android): 표시용 빌드 번호 분리 및 빌드8 출시 기록`으로 보존. 원격 push/추가 운영 배포는 이번 요청에 포함하지 않는다.
+
+## 2026-12-06 Android 1.2.0(8) Direct Release APK 생성
+
+- [DONE] (FE/출시 산출물) 사용자 요청으로 표시용 빌드 번호와 내부 versionCode 분리 구현을 포함한 1.2.0(8) APK를 생성했다.
+  - 목적 — 기존 공개 1.2.0(7)에서 동일 서명으로 상위 빌드 업데이트가 가능한 신규 APK를 준비한다.
+  - 변경/파일 — `build/android/releases/1.2.0-8/ShiftMate-1.2.0-8-android.apk` (65,577,782 bytes, SHA-256 `0507793ce44045a5b54e679cd97d5e8eb7e9596f2e6c1260c26dcb538a3bd554`), `apk-metadata.json`(파일 증빙), `android-apk-policy-candidate.json`(서버 후보값). [출시 기록](releases/1.2.0.md#android-빌드-8-2026-12-06) 및 버전 가이드에 내부 번호8 발급 기록.
+  - 검증 — Gradle Direct Release 72.7초 빌드 성공, manifest 패키지/버전8·비-debuggable, 기존7 동일 인증서·APK v2/ZIP CRC/해시, 기존 Naver 리소스 동일 및 신규 정책 필드 AOT 포함 확인. 앞선 전체 Flutter 테스트787 pass·1 skip 유지한 소스 사용. 실제 기기 설치·런타임 검증은 수행하지 않았다.
+  - 영향범위 — 실제 versionCode8, 표시 번호8/일반 Release 호환2의 로컬 APK 및 메타데이터. 기존 공개7 SHA 유지. 공용 pubspec/iOS, 서버 설정/운영 정책, 기기 미변경.
+  - 롤백/다음 — 로컬 신규 산출물만 별도 보관/회수, 기존7은 유지. 이후 신규 APK에는 8보다 큰 실제 내부 번호 사용. 외부 전체 GET/동일 서명 확인 및 서버 배포는 별도 승인 작업.
+
+## 2026-12-06 Android 표시용 빌드 번호 분리 구현
+
+- [DONE] (FE/BE 연계) ADR-0130 기준의 표시용 빌드 번호 분리 구현 및 기존 APK 업데이트 계약 회귀 확인.
+  - 목적 — 실제 versionCode 증가를 유지하면서 버전별 표시 번호를 1부터 시작할 수 있도록 한다.
+  - 변경/파일 — `lib/features/app_update/data/android_apk_installer.dart`에서 `ANDROID_RELEASE_BUILD_NUMBER`를 실제 내부 번호와 분리. `app_update_policy.dart` 선택 필드 `latest_release_build_number` 파싱/캐시 및 양 UI의 표시 getter 적용. 서버 develop의 기존 정책 설정 타입·서비스 검증·OpenAPI·테스트를 하위 호환 확장. [버전 가이드](APP_VERSION_POLICY.md#android-versioncode-관리), ADR-0130 및 관련 인계 문서 갱신.
+  - 검증 — Flutter 변경 영역 분석 0건, 관련 36/36 및 define=1 명시 테스트 1/1, 전체 787 pass/기존1 skip. 서버 TypeScript strict build 및 버전 정책 20/20 통과(실제 HTTP·기존 v1/7 APK DTO·NONE·OpenAPI 포함). 서버 전체 169 pass/19 skip/3 fail은 기존 public develop HEAD의 누락된 비공개 Apple 배포·migration·가이드 항목(변경 없는 테스트/파일)으로 확인했으며 관련 없는 코드는 수정하지 않았다.
+  - 영향범위 — Android direct 화면 표시와 새 선택 필드만 변경. 기존 실제 versionCode 비교, 파일명/URL, SHA-256·서명, API 호환 번호, iOS 네이티브/pubspec 및 공개 APK/운영 정책 그대로 유지.
+  - 롤백 — 같은 파일의 신규 표시용 필드와 UI 적용 변경만 되돌리거나 새 define/서버 표시 필드를 생략해 기존 실제 내부 번호 표시로 복귀. 기존 배포 APK를 덮어쓰거나 다운그레이드하지 않는다.
+  - 다음 — 새 APK 출시 승인 시 실제 최고 내부 번호 확인 후 명시적 define·내부 번호로 빌드, 파일·서명 검증 및 구버전에서 실제 설치/데이터 유지 인수, 서버 코드/실제 정책 배포. 이번 요청에서는 빌드 번호 발급/실기기 설치/운영 배포를 수행하지 않았다.
+
+## 2026-12-06 Android 내부 versionCode와 표시용 빌드 번호 관리 가이드
+
+- [DONE] (FE/문서) 사용자 요청에 따라 Android 내부 versionCode는 누적하고 버전별 표시용 빌드 번호는 초기화할 수 있는 출시 관리 기준을 문서화했다.
+  - 목적 — 1.2.0(7) 설치자가 1.3.0(1) 표시 버전으로 정상 업데이트할 수 있도록 내부 번호와 표시 번호를 분리한다.
+  - 변경 — [APP_VERSION_POLICY](APP_VERSION_POLICY.md#android-versioncode-관리)에 번호 발급/별도 표시 메타데이터/기존 v2 필드·URL 호환/출시 및 롤백 체크리스트를 기록하고 ADR-0130 추가. PROJECT_CONTEXT, README, Android APK FE 계획/서버 요청서에서 정본을 참조한다.
+  - 영향범위 — 문서만 변경. 실제 앱 코드·APK·서버 정책·iOS 배포는 수정하지 않았다.
+  - 검증 — 현행 Gradle versionCode 매핑·Flutter 설정 행/DTO/설치 검증 및 서버 정책 소스·운영 배포 기록을 대조. 신규 문서 링크/앵커 및 표의 5개 버전 예시(출시 순서·표시 번호 초기화·내부 번호 증가), CLI/URL 일치와 git diff --check 확인. 코드 미변경으로 앱 빌드/런타임 테스트는 실행하지 않았다.
+  - 롤백 — 이번 문서 변경분만 되돌린다. 기존 출시 기록과 실제 APK/정책은 유지한다.
+  - 다음 — 별도 FE/BE 구현에서 표시용 빌드 메타데이터와 선택 필드를 추가하고 기존 공개 빌드7→신규 내부8 업데이트를 검증한다. 실제 신규 번호 발급 전 전체 배포 이력을 확인한다.
+
 ## 2026-12-06 Android APK 업데이트 작업 범위 정리 및 형상관리
 
 - [DONE] (FE/형상관리) 직접 배포 인앱 업데이트·실기기 QA 구성·빌드 호환 정책을 한 기능 단위로 정리하고 develop 커밋 대상과 검증을 완료했다.

@@ -88,14 +88,14 @@ class ApkUpdatePanel extends ConsumerWidget {
       children: [
         if (installed_info != null)
           Text(
-            '현재 v${installed_info.version} (${installed_info.build_number})',
+            '현재 v${installed_info.version} (${installed_info.display_build_number})',
             textAlign: TextAlign.center,
             style: AppTheme.body_medium,
           ),
         if (newer && active_target != null) ...[
           const SizedBox(height: AppTheme.spacing_sm),
           Text(
-            '최신 v${active_target.version} (${active_target.build_number}) · ${_size(active_target.size_bytes)}',
+            '최신 v${active_target.version} (${active_target.display_build_number}) · ${_size(active_target.size_bytes)}',
             textAlign: TextAlign.center,
             style: AppTheme.body_large,
           ),

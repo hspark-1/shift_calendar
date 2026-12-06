@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,7 @@ import 'package:shift_mate/features/app_update/data/app_update_repository.dart';
 import 'package:shift_mate/features/app_update/domain/apk_update_channel.dart';
 import 'package:shift_mate/features/app_update/domain/apk_update_error.dart';
 import 'package:shift_mate/features/app_update/domain/app_update_policy.dart';
+import 'package:shift_mate/features/app_update/presentation/apk_update_panel.dart';
 import 'package:shift_mate/features/app_update/presentation/app_update_gate.dart';
 
 const signer =
@@ -29,17 +31,20 @@ const apk_hash =
 Map<String, dynamic> apkJson({
   int minimum = 2,
   int build = 5,
+  String version = '1.2.0',
+  int? release_build,
   int size = 4,
 }) => {
   'schema_version': 2,
   'platform': 'ANDROID',
   'minimum_compatibility_version': minimum,
   'latest_compatibility_version': minimum,
-  'latest_version': '1.2.0',
+  'latest_version': version,
   'latest_build_number': build,
+  if (release_build != null) 'latest_release_build_number': release_build,
   'update_method': 'APK',
   'update_url':
-      'https://www.shiftmate.co.kr/download/ShiftMate-1.2.0-$build-android.apk',
+      'https://www.shiftmate.co.kr/download/ShiftMate-$version-$build-android.apk',
   'apk_size_bytes': size,
   'apk_sha256': apk_hash,
   'apk_package_name': shiftmate_android_package,
@@ -215,6 +220,89 @@ void main() {
     );
   });
 
+  test('표시용 빌드 번호 초기화와 실제 versionCode 증가는 독립이다', () {
+    final policy = parse(apkJson(version: '1.3.0', build: 8, release_build: 1));
+    final target = policy.apk!;
+    expect(target.display_build_number, 1);
+    expect(target.build_number, 8);
+    expect(target.hasNewerBuild(7), isTrue);
+    expect(target.hasNewerBuild(8), isFalse);
+    expect(target.hasNewerBuild(9), isFalse);
+    expect(target.url.path, '/download/ShiftMate-1.3.0-8-android.apk');
+    expect(policy.requiresUpdate(2), isFalse);
+    expect(parse(policy.toJson()).apk, target);
+    expect(parse(apkJson(build: 7)).apk!.display_build_number, 7);
+    expect(
+      parse({
+        ...apkJson(build: 7),
+        'latest_release_build_number': null,
+      }).apk!.display_build_number,
+      7,
+    );
+    for (final candidate in [
+      apkJson(version: '1.3.0', build: 9, release_build: 2),
+      apkJson(version: '1.3.1', build: 10, release_build: 1),
+    ]) {
+      expect(parse(candidate).apk!.hasNewerBuild(8), isTrue);
+    }
+    expect(
+      () => parse({
+        ...apkJson(version: '1.3.0', build: 8, release_build: 1),
+        'update_url':
+            'https://www.shiftmate.co.kr/download/ShiftMate-1.3.0-1-android.apk',
+      }),
+      throwsFormatException,
+    );
+  });
+
+  test('설치된 APK의 표시 번호는 빌드 메타데이터로 독립 관리한다', () async {
+    const channel = MethodChannel('test/apk_update_release_build');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'getInstalledAppInfo');
+      return {
+        'package_name': shiftmate_android_package,
+        'version': '1.3.0',
+        'build_number': 8,
+        'signing_certificate_sha256': signer,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final installed = await const AndroidApkInstaller(
+      channel: channel,
+      release_build_number: 1,
+    ).getInstalledAppInfo();
+    expect(installed.version, '1.3.0');
+    expect(installed.display_build_number, 1);
+    expect(installed.build_number, 8);
+    installed.validateTarget(
+      parse(apkJson(version: '1.3.0', build: 9, release_build: 2)).apk!,
+    );
+    expect(
+      () => installed.validateTarget(
+        parse(apkJson(version: '1.3.1', build: 8, release_build: 1)).apk!,
+      ),
+      throwsA(isA<ApkUpdateException>()),
+    );
+    for (final invalid in [0, -1, 2147483648]) {
+      final fallback = await AndroidApkInstaller(
+        channel: channel,
+        release_build_number: invalid,
+      ).getInstalledAppInfo();
+      expect(fallback.display_build_number, 8);
+    }
+    // 별도 define으로 실행할 때 실제 기본 생성자에 전달되는 값도 검증한다.
+    const expected = int.fromEnvironment(
+      'EXPECTED_ANDROID_RELEASE_BUILD_NUMBER',
+      defaultValue: 8,
+    );
+    final configured = await const AndroidApkInstaller(
+      channel: channel,
+    ).getInstalledAppInfo();
+    expect(configured.display_build_number, expected);
+  });
+
   test('APK DTO 불완전/타입/해시/패키지/URL/정수 경계 실패', () {
     final changes = <Map<String, dynamic>>[
       {'schema_version': 2.0},
@@ -222,6 +310,11 @@ void main() {
       {'latest_build_number': 0},
       {'latest_build_number': 2147483648},
       {'latest_build_number': '5'},
+      {'latest_release_build_number': 0},
+      {'latest_release_build_number': -1},
+      {'latest_release_build_number': 2147483648},
+      {'latest_release_build_number': 1.0},
+      {'latest_release_build_number': '1'},
       {'latest_version': '01.2.0'},
       {'latest_version': '1.2.0\n'},
       {'minimum_compatibility_version': 3},
@@ -290,6 +383,14 @@ void main() {
       () => parse({...noneJson(), 'apk_sha256': apk_hash}),
       throwsFormatException,
     );
+    expect(
+      () => parse({...noneJson(), 'latest_release_build_number': 1}),
+      throwsFormatException,
+    );
+    expect(
+      parse({...noneJson(), 'latest_release_build_number': null}).apk,
+      isNull,
+    );
   });
 
   test('직접 채널 query 및 캐시 격리, v1 초기 fallback과 v2 이후 하향 방지', () async {
@@ -309,7 +410,7 @@ void main() {
       'update_channel': 'APK',
     });
     expect(adapter.requests.last.headers.containsKey('Authorization'), isFalse);
-    adapter.policy = apkJson(minimum: 3);
+    adapter.policy = apkJson(minimum: 3, build: 8, release_build: 1);
     await direct.savePolicy(await direct.fetchPolicy());
     expect((await legacy.readCachedPolicy())!.schema_version, 1);
     final restarted = AppUpdateRepository(
@@ -318,6 +419,8 @@ void main() {
       direct_apk: true,
     );
     expect((await restarted.readCachedPolicy())!.requiresUpdate(2), isTrue);
+    expect((await restarted.readCachedPolicy())!.apk!.display_build_number, 1);
+    expect((await restarted.readCachedPolicy())!.apk!.build_number, 8);
     adapter.policy = legacyJson();
     await expectLater(restarted.fetchPolicy(), throwsFormatException);
     final controller = AppUpdateController(repository: restarted);
@@ -330,6 +433,42 @@ void main() {
     expect(controller.state.update_required, isFalse);
     expect((await restarted.readCachedPolicy())!.apk, isNull);
     expect(adapter.requests.first.queryParameters, {'platform': 'ANDROID'});
+  });
+
+  testWidgets('선택 업데이트는 표시 번호가 작아져도 실제 versionCode가 크면 활성화된다', (tester) async {
+    final installer = FakeInstaller(Directory.systemTemp)..build = 7;
+    final adapter = PolicyAdapter(
+      apkJson(version: '1.3.0', build: 8, release_build: 1),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          androidApkInstallerProvider.overrideWithValue(installer),
+          appUpdateControllerProvider.overrideWith(
+            (ref) => AppUpdateController(
+              compatibility_version: 2,
+              repository: AppUpdateRepository(
+                dio: Dio()..httpClientAdapter = adapter,
+                platform: 'ANDROID',
+                direct_apk: true,
+              ),
+            ),
+          ),
+        ],
+        child: const CupertinoApp(home: ApkUpdatePage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('현재 v1.2.0 (7)'), findsOneWidget);
+    expect(find.textContaining('최신 v1.3.0 (1)'), findsOneWidget);
+    expect(
+      tester
+          .widget<CupertinoButton>(find.widgetWithText(CupertinoButton, '업데이트'))
+          .onPressed,
+      isNotNull,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   group('다운로드 및 설치 작업', () {

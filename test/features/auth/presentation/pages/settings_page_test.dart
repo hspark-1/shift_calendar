@@ -132,7 +132,7 @@ Future<void> _scrollToDeleteAccount(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('직접 배포 Android 설정의 버전 정보는 업데이트 확인 화면을 연다', (tester) async {
+  testWidgets('직접 배포 Android 설정에 표시용 번호를 표시하고 업데이트 확인 화면을 연다', (tester) async {
     final container = ProviderContainer(
       overrides: [
         authRepositoryProvider.overrideWithValue(_SettingsAuthRepository()),
@@ -140,8 +140,9 @@ void main() {
         installedApkInfoProvider.overrideWith(
           (ref) async => const InstalledApkInfo(
             package_name: 'com.hspark.shiftmate',
-            version: '1.2.0',
-            build_number: 4,
+            version: '1.3.0',
+            build_number: 8,
+            release_build_number: 1,
             signing_certificate_sha256: 'test-signer',
           ),
         ),
@@ -164,12 +165,12 @@ void main() {
       300,
       scrollable: find.byType(Scrollable),
     );
-    expect(find.text('v1.2.0 (4)'), findsOneWidget);
+    expect(find.text('v1.3.0 (1)'), findsOneWidget);
     await tester.tap(find.text('버전 정보'));
     await tester.pumpAndSettle();
     expect(find.byType(ApkUpdatePage), findsOneWidget);
     expect(find.text('업데이트 확인'), findsOneWidget);
-    expect(find.text('현재 v1.2.0 (4)'), findsOneWidget);
+    expect(find.text('현재 v1.3.0 (1)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
