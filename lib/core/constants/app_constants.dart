@@ -1,6 +1,7 @@
 // ignore_for_file: constant_identifier_names, non_constant_identifier_names
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show appFlavor;
 
 /// 앱 전역 상수
 class AppConstants {
@@ -13,17 +14,46 @@ class AppConstants {
   static const String app_version = '1.2.0';
 
   /// 서버 API 호환 규격. 스토어 버전·빌드 번호와 독립적으로 관리한다.
-  /// Debug에서만 테스트 번호를 허용하며 Profile/Release는 항상 2이다.
+  /// 일반 Release/Profile은 2이며, 직접 배포 Android Release의
+  /// 구버전 QA APK에만 명시적으로 호환 번호 1을 허용한다.
+  static const int _current_api_compatibility_version = 2;
   static const int _debug_api_compatibility_version = int.fromEnvironment(
     'DEBUG_API_COMPATIBILITY_VERSION',
-    defaultValue: 2,
+    defaultValue: _current_api_compatibility_version,
   );
-  static const int api_compatibility_version =
-      kDebugMode &&
-          _debug_api_compatibility_version >= 0 &&
-          _debug_api_compatibility_version <= 2147483647
-      ? _debug_api_compatibility_version
-      : 2;
+  static const bool _android_direct_qa_compatibility_v1 = bool.fromEnvironment(
+    'ANDROID_DIRECT_QA_BUILD6_COMPATIBILITY_V1',
+  );
+
+  static final int api_compatibility_version = resolveApiCompatibilityVersion(
+    debug_mode: kDebugMode,
+    release_mode: kReleaseMode,
+    android_direct:
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        appFlavor == 'direct',
+    debug_override: _debug_api_compatibility_version,
+    qa_compatibility_v1: _android_direct_qa_compatibility_v1,
+  );
+
+  static int resolveApiCompatibilityVersion({
+    required bool debug_mode,
+    required bool release_mode,
+    required bool android_direct,
+    required int debug_override,
+    required bool qa_compatibility_v1,
+  }) {
+    if (debug_mode) {
+      return debug_override >= 0 && debug_override <= 2147483647
+          ? debug_override
+          : _current_api_compatibility_version;
+    }
+    // 정상 출시 및 다른 플랫폼에서 임의 호환 번호 상승/강하가 발생하지 않는다.
+    if (release_mode && android_direct && qa_compatibility_v1) {
+      return 1;
+    }
+    return _current_api_compatibility_version;
+  }
 
   /// 카카오 Stage Native App Key (--dart-define으로 전달)
   static const String _kakao_stage_native_app_key = String.fromEnvironment(

@@ -1,5 +1,43 @@
 # 프로젝트 컨텍스트
 
+## Android 1.2.0(6) 호환1 / (7) 호환2 강제 업데이트 QA (2026-12-06)
+
+- 사용자 확정 iOS 공개 버전 1.2.0(2), 내장 API 호환2. 로컬 동일 배포 IPA Info.plist/version2·기록 SHA 일치 및 운영 iOS min2 HTTP200 확인. iOS 새 빌드/배포는 하지 않는다.
+- Android 구버전 시험 APK `build/android/releases/1.2.0-6/ShiftMate-1.2.0-6-android.apk`는 Direct Release 빌드6/호환1, SHA-256 `d9e7c53d1345fc6c10c69ba778a74f4e7a7661f0d9dbc2f8d089bc69d21a01bf`, 동일 QA signer 및 실제 API34 런타임 `app_update_compatibility_version: 1` 확인. 최초의 호환2 빌드6 파일은 `build/android/releases/1.2.0-6-compat2/`에 원본 보존(현재 QA 대상 아님).
+- 기존 공개 빌드7은 동일 signer, Release/호환2, SHA-256 `0b20c41b918aca465d170631069278563647a278201224fb7f1d0d84d48e0f34`. 공개 전체 GET과 원본 일치하므로 재빌드/덮어쓰기하지 않는다.
+- 재현은 [ADR-0129](DECISIONS.md#adr-0129-android-직접-배포-구버전-qa의-호환1을-명시적으로-빌드한다)의 `ANDROID_DIRECT_QA_BUILD6_COMPATIBILITY_V1=true` 플래그를 **빌드6 명령에만** 사용. AppConstants의 플랫폼/모드 분기에서 Android Direct Release만 1, 기본2/Debug 기존 override. AppUpdateController는 확정 호환 번호를 상태에 일관되게 전달하고 최초 조회 진단에서 기록한다.
+- [서버 QA 전달](ANDROID_APK_UPDATE_SERVER_REQUEST.md#10-빌드6-호환1과-빌드7-호환2-강제-업데이트-qa): `build/android/releases/1.2.0-7/android-apk-qa-policy-min2.json`은 실제 공개7 메타데이터/최소2의 별도 정책 후보. 기존 최소1 QA JSON은 보존. 조회 시 운영 APK 채널 NONE/min0이므로 강제 테스트에는 direct 채널 최소2 적용이 필요하다. 서버 정책은 이 FE 작업에서 변경하지 않는다.
+
+## 기존 Android Release 빌드6 호환2 보존 (이전 비교 테스트, 2026-12-06)
+
+- 이전 사용자 요청의 Direct Release 1.2.0+6/호환2 QA APK는 현재 호환1로 교체하기 전에 원본 보존했다. `build/android/releases/1.2.0-6-compat2/ShiftMate-1.2.0-6-android.apk` (65,577,782 bytes, SHA-256 `3bdad3806badaaee18a67ab78c24c86d9d7e7f985a8e8e427c30568d97b092ce`), `apk-metadata.json`은 파일 증빙이다. [출시 기록](releases/1.2.0.md#이전-android-빌드-6-호환2-보존-2026-12-06-선택-업데이트-비교용).
+- Release6→7 선택 업데이트 비교용이며 양 빌드의 호환 번호2는 동일하다. 운영 direct NONE/최소0 확인; 실제 최신7 정책이 제공되면 설정에서 확인하며 강제 QA는 기존 Debug6/호환0을 이용한다. 공개 업로드/실기기 설치나 운영 정책 변경 없음.
+
+## Android APK 업데이트 실기기 QA 빌드7 (2026-12-06)
+
+- 사용자 요청으로 실제 Direct Release 1.2.0+7/호환2를 생성했다. 설치된 Galaxy A31의 Debug6 SHA와 로컬 원본 일치 및 신규7 동일 서명/패키지/versionCode7/CRC를 확인했다.
+- APK `build/android/releases/1.2.0-7/ShiftMate-1.2.0-7-android.apk` (65,577,782 bytes, SHA-256 `0b20c41b918aca465d170631069278563647a278201224fb7f1d0d84d48e0f34`). 같은 디렉터리 `android-apk-qa-policy.json`은 실제 파일 메타데이터 및 서버 최소1·최신호환2를 전달하는 JSON(Express 설정에 적용할 값). [빌드7 출시 기록](releases/1.2.0.md#android-빌드-7-2026-12-06-사용자-요청-실기기-qa-대상), [서버 전달값](ANDROID_APK_UPDATE_SERVER_REQUEST.md#9-실제-빌드7-qa-전달값-2026-12-06).
+- 현재 기기의 Debug6/호환0 실행 및 강제 업데이트 화면 표시를 확인했다. 로컬 실응답은 schema2/APK/min1/대상3. 서버의 지정 URL은 HEAD404였으며 공개 후 메타데이터를 반영해야 한다. 기기/운영 정책/파일에 추가 변경 없음.
+
+## Android 로컬 v0 업데이트 테스트 실행 구성 (2026-12-06)
+
+- Android는 `ShiftMate (Android direct debug local update test v0)`로 완전히 종료 후 다시 실행한다. `--flavor direct --dart-define=USE_LOCAL_API=true --dart-define=DEBUG_API_COMPATIBILITY_VERSION=0`을 전달하고, 환경변수 `ORG_GRADLE_PROJECT_SHIFTMATE_DEBUG_BUILD_NUMBER=6`으로 Debug versionCode를 지정한다. `flutter run`은 `--build-number`를 지원하지 않는다. iOS 기존 실행은 이름에 iOS만 붙여 유지한다. 일반 Android local/debug도 direct flavor를, Store 테스트는 store flavor를 명시한다.
+- 실기기에서 확인한 원인: flavor 누락 실행은 현재 direct/store debug APK를 모두 생성하더라도 과거 no-flavor `app-debug.apk`(1.0.0+6)를 설치했다. 기존 APK와 Galaxy A31 설치 APK의 SHA-256 `374c2a19202aaccf50a7407f6890e5df87eb8b554dd40cac5d5ab338d54f4284` 일치 및 설치 권한 미포함 확인. 이전 산출물은 build/android/qa/legacy-no-flavor/에 보존하고 일반 출력 경로에서 이동했다.
+- Galaxy A31 설치 versionCode6와 동일 서명의 새 Debug 빌드6으로 덮어쓰기 가능하도록 실행 설정에 번호를 명시했다. API 호환0과 Android build-number6은 독립적이다. 이후 실제 자체 업데이트 대상은 6보다 높은 versionCode의 검증된 APK여야 하며 기존 빌드4/시험5는 다운그레이드 대상이 아니다.
+- 현재 LAN Mac en0 `172.30.1.100`, Galaxy Wi-Fi `172.30.1.51` 확인. 기존 172.30.1.93 조회는 timeout, .100 공개 정책 GET200. `ApiConstants.base_url_local`을 현재 .100으로 갱신하고 필요 시 Debug용 `--dart-define=LOCAL_API_BASE_URL=http://<Mac-IP>:3000/api/v1` override 가능하게 했다.
+- 서버 구현 커밋 `08ace92`를 확인했고 로컬 (ANDROID, 일반) schema1/min2/Play URL, (ANDROID, update_channel=APK) schema2/NONE/min0 직접 조회했다. 현재 direct 정상 앱은 강제 차단되지 않는다. 실제 강제 업데이트 테스트는 [서버 요청서](ANDROID_APK_UPDATE_SERVER_REQUEST.md)의 v2 APK 정책(최소1 이상, 실제 6 초과 빌드의 공개 URL·메타데이터) 적용 이후 진행한다. 운영 배포 상태는 추정하지 않는다.
+
+## Android 인앱 APK 업데이트 (2026-12-06, FE 구현·인수)
+
+- 목표: 빌드4(호환2 유지 제안)를 먼저 수동 설치하고 이후 Android 직접 배포 빌드에서는 정책 조회 → 앱 내 APK 다운로드/검증 → Android 사용자 승인 설치 → 재실행 후 정책 확인을 제공한다. iOS/Play 기존 동작 및 API 호환 번호 비교 기준은 유지한다. 빌드 번호만 증가한 경우에는 필수 차단 대신 직접 배포용 설정의 수동 업데이트 확인을 제안한다.
+- **현재 확인된 사실**: 기존 FE는 schema 1과 Android Play URL만 허용한다. 서버 로컬 소스 정본은 `src/config/appVersionPolicy.ts`(IOS/ANDROID 최소2)이며 APP_UPDATE_* env는 더 이상 사용하지 않는다. 12-06 조회 기록의 운영 최소값도 양 플랫폼 2다. Nginx의 기존 버전별 HTTPS 다운로드 경로를 재사용한다.
+- **채택한 FE 설계**: `platform=ANDROID&update_channel=APK` 요청에만 schema 2(APK 또는 NONE)를 반환하는 호환 확장, v1 요청의 기존 DTO/URL/최소값 유지. APK 전체 해시/크기·패키지명·실제 서명/빌드 검증, Android 사용자 승인 및 직접 배포/Store 변형 분리. 초기 신규 채널 NONE/최소0, 새 APK 검증·수동 전환 후 활성화, 긴급 해제도 정상 v2 응답을 유지한다. DB/인증 변경 없음.
+- 신규 문서 역할·의존성·사용 예:
+  - [ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md](ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md): 기존 app_update feature·Android 빌드/설정 UI 및 서버 계약에 의존하는 FE 구현 명세. 빌드4 작업 범위/상태 흐름·권한/검증·회귀/실기기 인수·롤백 체크리스트로 사용한다.
+  - [ANDROID_APK_UPDATE_SERVER_REQUEST.md](ANDROID_APK_UPDATE_SERVER_REQUEST.md): Express의 기존 version-policy route/config 및 Nginx 배포 경로에 의존하는 서버 요청 정본. 서버 담당자에게 API DTO/검증·릴리스 운영·테스트 및 회신 양식을 전달할 때 사용한다.
+- [ADR-0128](DECISIONS.md#adr-0128-android-직접-배포-apk-업데이트-채널을-분리한다) 채택. Android Gradle distribution flavor `direct`와 `store`만 추가했으며 applicationId·iOS 공용 pubspec·API 호환 번호 2는 유지한다. Android CLI는 `--flavor direct|store`를 명시하고 iOS CLI는 그대로 사용한다. Native installer/권한/apksig는 direct 소스 세트에만 있다. 서버 코드/운영 정책·파일·DB, 사용자 실기기는 이 FE 작업에서 변경하지 않는다.
+- 새 파일의 역할·의존성·사용 예(실제 경로 및 빌드/QA): [FE 구현 계획의 구현 결과 절](ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md#10-실제-fe-구현과-빌드-명령). 서버 v2 미배포 시 legacy fallback은 계속 허용하지만 direct의 APK 다운로드는 제공되지 않는다.
+
 ## Android 카카오 OAuth 복귀 Activity 수정 (2026-12-03)
 
 - 실제 Android 장애는 `ClassNotFoundException: com.kakao.sdk.flutter.AuthCodeHandlerActivity`이다. 잠금 의존성의 Kakao Flutter SDK 1.10.0은 `com.kakao.sdk.flutter.AuthCodeCustomTabsActivity`와 singleTask를 제공한다. `android/app/src/main/AndroidManifest.xml`의 OAuth intent-filter를 이 클래스에 연결하고 키/호스트 및 기존 iOS·서버 토큰 교환은 유지한다. [공식 v1→v2 변경 표](https://developers.kakao.com/docs/en/flutter/migration-v2)와 설치 SDK를 함께 확인한다.

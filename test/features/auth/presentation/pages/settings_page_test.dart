@@ -12,6 +12,11 @@ import 'package:shift_mate/features/auth/domain/entities/profile_image_upload.da
 import 'package:shift_mate/features/auth/presentation/pages/login_page.dart';
 import 'package:shift_mate/features/auth/presentation/pages/settings_page.dart';
 import 'package:shift_mate/features/auth/presentation/providers/auth_provider.dart';
+import 'package:shift_mate/features/app_update/application/apk_update_controller.dart';
+import 'package:shift_mate/features/app_update/application/app_update_controller.dart';
+import 'package:shift_mate/features/app_update/data/android_apk_installer.dart';
+import 'package:shift_mate/features/app_update/domain/apk_update_channel.dart';
+import 'package:shift_mate/features/app_update/presentation/apk_update_panel.dart';
 
 class _SettingsAuthRepository implements AuthRepository {
   Object? delete_account_error;
@@ -127,6 +132,47 @@ Future<void> _scrollToDeleteAccount(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('직접 배포 Android 설정의 버전 정보는 업데이트 확인 화면을 연다', (tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(_SettingsAuthRepository()),
+        directApkChannelProvider.overrideWithValue(true),
+        installedApkInfoProvider.overrideWith(
+          (ref) async => const InstalledApkInfo(
+            package_name: 'com.hspark.shiftmate',
+            version: '1.2.0',
+            build_number: 4,
+            signing_certificate_sha256: 'test-signer',
+          ),
+        ),
+        appUpdateControllerProvider.overrideWith(
+          (ref) => AppUpdateController(repository: null),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(authProvider.notifier).checkAuthStatus();
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const CupertinoApp(home: SettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('버전 정보'),
+      300,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('v1.2.0 (4)'), findsOneWidget);
+    await tester.tap(find.text('버전 정보'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ApkUpdatePage), findsOneWidget);
+    expect(find.text('업데이트 확인'), findsOneWidget);
+    expect(find.text('현재 v1.2.0 (4)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('설정 프로필 편집 저장은 설정으로 돌아와 새 이름을 표시한다', (tester) async {
     final repository = _SettingsAuthRepository();
     await _pumpSettings(tester, repository);

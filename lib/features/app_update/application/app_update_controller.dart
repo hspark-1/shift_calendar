@@ -7,6 +7,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../data/app_update_repository.dart';
 import '../domain/app_update_policy.dart';
+import '../domain/apk_update_channel.dart';
 
 final appUpdateControllerProvider =
     StateNotifierProvider<AppUpdateController, AppUpdateState>((ref) {
@@ -21,6 +22,7 @@ final appUpdateControllerProvider =
             : AppUpdateRepository(
                 dio: ref.watch(dioProvider),
                 platform: platform,
+                direct_apk: ref.watch(directApkChannelProvider),
               ),
       );
     });
@@ -37,7 +39,7 @@ class AppUpdateState {
     this.checking = false,
     this.policy,
     this.check_failed = false,
-    this.compatibility_version = AppConstants.api_compatibility_version,
+    required this.compatibility_version,
   });
 
   bool get update_required =>
@@ -49,10 +51,15 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
   final int compatibility_version;
   Future<void>? _in_flight;
 
-  AppUpdateController({
-    required this.repository,
-    this.compatibility_version = AppConstants.api_compatibility_version,
-  }) : super(AppUpdateState(compatibility_version: compatibility_version));
+  AppUpdateController({required this.repository, int? compatibility_version})
+    : compatibility_version =
+          compatibility_version ?? AppConstants.api_compatibility_version,
+      super(
+        AppUpdateState(
+          compatibility_version:
+              compatibility_version ?? AppConstants.api_compatibility_version,
+        ),
+      );
 
   /// 앱 시작·복귀·수동 재확인의 동시 요청은 하나로 합친다.
   Future<void> check() {
@@ -86,6 +93,8 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
       compatibility_version: compatibility_version,
     );
     if (!was_initialized) {
+      // 실제 배포 APK의 호환 번호를 기기에서 진단할 수 있도록 최초 1회 기록한다.
+      debugPrint('app_update_compatibility_version: $compatibility_version');
       try {
         policy = await source.readCachedPolicy();
       } on Object catch (error) {

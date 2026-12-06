@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "ShiftMate (debug)",
+      "name": "ShiftMate (iOS debug)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
@@ -16,7 +16,7 @@
       ]
     },
     {
-      "name": "ShiftMate (debug local update test v0)",
+      "name": "ShiftMate (iOS debug local update test v0)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "name": "ShiftMate (debug local)",
+      "name": "ShiftMate (iOS debug local)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "name": "ShiftMate (release)",
+      "name": "ShiftMate (iOS release)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
@@ -59,6 +59,73 @@
       "toolArgs": [
         "--dart-define-from-file=.env"
       ]
+    },
+    {
+      "name": "ShiftMate (Android direct debug)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define-from-file=.env",
+        "--flavor",
+        "direct"
+      ],
+      "env": {
+        "ORG_GRADLE_PROJECT_SHIFTMATE_DEBUG_BUILD_NUMBER": "6"
+      }
+    },
+    {
+      "name": "ShiftMate (Android direct debug local)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define-from-file=.env",
+        "--flavor",
+        "direct",
+        "--dart-define=USE_LOCAL_API=true"
+      ],
+      "env": {
+        "ORG_GRADLE_PROJECT_SHIFTMATE_DEBUG_BUILD_NUMBER": "6"
+      }
+    },
+    {
+      "name": "ShiftMate (Android direct debug local update test v0)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define-from-file=.env",
+        "--flavor",
+        "direct",
+        "--dart-define=USE_LOCAL_API=true",
+        "--dart-define=DEBUG_API_COMPATIBILITY_VERSION=0"
+      ],
+      "env": {
+        "ORG_GRADLE_PROJECT_SHIFTMATE_DEBUG_BUILD_NUMBER": "6"
+      }
+    },
+    {
+      "name": "ShiftMate (Android store debug)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "flutterMode": "debug",
+      "toolArgs": [
+        "--dart-define-from-file=.env",
+        "--flavor",
+        "store"
+      ],
+      "env": {
+        "ORG_GRADLE_PROJECT_SHIFTMATE_DEBUG_BUILD_NUMBER": "6"
+      }
     }
   ]
 }

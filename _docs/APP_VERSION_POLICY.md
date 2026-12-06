@@ -1,5 +1,25 @@
 # 앱 API 호환 버전과 강제 업데이트
 
+## 2026-12-06 Release 빌드6 호환1 / 빌드7 호환2 QA
+
+- 사용자 확인 iOS App Store 공개 빌드 1.2.0(2)/호환2(로컬 배포 IPA 동일 버전 및 SHA 확인).
+- 실제 Android 빌드6은 호환1로 새로 빌드했고, 기존 공개 빌드7은 호환2/원본 유지. 6의 이전 호환2 APK는 별도 `1.2.0-6-compat2` 디렉터리로 보존한다.
+- 빌드6 전용 재현: `flutter build apk --release --flavor direct --no-pub --dart-define-from-file=.env --dart-define=ANDROID_DIRECT_QA_BUILD6_COMPATIBILITY_V1=true --build-name=1.2.0 --build-number=6`. 이 플래그는 .env/일반 출시에서 사용하지 않는다.
+- `AppConstants.resolveApiCompatibilityVersion()`으로 Android direct Release 여부를 기준으로 QA 플래그가 있으면 1, 기본 Release/Profile2, Debug override 유지. 실제 빌드6 런타임에서 호환1 확인. [ADR-0129](DECISIONS.md#adr-0129-android-직접-배포-구버전-qa의-호환1을-명시적으로-빌드한다).
+- 강제 업데이트를 테스트하려면 서버 Android direct APK 채널에 이미 공개된 빌드7과 **최소 호환 번호2**를 반환한다. iOS·legacy 요청 정책은 변동하지 않는다. 조회 당시 운영 direct는 NONE/최소0. [서버 전달값](ANDROID_APK_UPDATE_SERVER_REQUEST.md#10-빌드6-호환1과-빌드7-호환2-강제-업데이트-qa).
+
+## 2026-12-06 Android 로컬 v0 실행 옵션 보완
+
+- Android 실기기는 `ShiftMate (Android direct debug local update test v0)`를 선택해 기존 디버그 세션을 완전 종료 후 실행한다. iOS는 `ShiftMate (iOS debug local update test v0)`를 사용한다. 기존 no-flavor Android 실행은 1.0.0+6의 stale `app-debug.apk`를 설치하여 Play URL을 열었다(기기/로컬 SHA-256 동일). 신규 구성은 direct flavor를 지정하고 기존 실기기 번호6에 맞춘 Debug versionCode6을 사용한다. VS Code 실행 env `ORG_GRADLE_PROJECT_SHIFTMATE_DEBUG_BUILD_NUMBER=6`을 통해 Gradle debug 변형의 versionCode만 덮어쓴다(`flutter run`은 --build-number 미지원). **호환 번호0은 build-number6과 별개다.**
+- 로컬 API 현재 주소는 `http://172.30.1.100:3000/api/v1`(Mac en0와 GET200 직접 확인). 필요 시 Debug 로컬 구성에 `--dart-define=LOCAL_API_BASE_URL=http://<Mac-IP>:3000/api/v1`를 지정한다.
+- 로컬 서버 `08ace92`의 v2 구현 확인. 조회 결과 일반 Android는 schema1/min2/Play URL, direct 요청은 schema2/NONE/min0. 따라서 현재 올바른 direct 실행은 차단되지 않는다. 강제 업데이트 로컬 검증에는 실제 공개 다운로드가 가능한 현재 기기보다 높은 APK build-number(6보다 높음)·검증 정보와 v2 APK의 양수 최소값이 필요하다. NONE의 최소값만 높이는 잘못된 설정은 사용하지 않는다. 서버 담당자에게 [신규 계약](ANDROID_APK_UPDATE_SERVER_REQUEST.md)을 전달한다.
+- Android CLI 재현: `ORG_GRADLE_PROJECT_SHIFTMATE_DEBUG_BUILD_NUMBER=6 flutter run --debug --flavor direct --dart-define-from-file=.env --dart-define=USE_LOCAL_API=true --dart-define=DEBUG_API_COMPATIBILITY_VERSION=0 -d <Android ID>`. 실제 사용자 기기의 설치/운영 정책 변경은 별도 승인 작업이다.
+
+## 2026-12-06 Android 자체 APK 업데이트 (FE 구현, 서버 요청)
+
+- 기존 schema 1 및 스토어 경로를 보존하면서 Android 직접 배포용 schema 2 협상을 FE에 구현했다. 빌드4 수동 설치 → 빌드5 인앱 설치 인수 순서와 FE 작업은 [ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md](ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md), 신규 서버 계약·개발 요청은 [ANDROID_APK_UPDATE_SERVER_REQUEST.md](ANDROID_APK_UPDATE_SERVER_REQUEST.md)를 따른다. 서버의 신규 v2 계약과 운영 정책 활성화는 여전히 별도 작업이다.
+- **현재값/설정 정본 보완**: 앱 호환 번호 2, 기존 Android 빌드3 이후 로컬 빌드4 QA용(1.2.0+4) 생성, 2026-12-06 기존 운영 조회 기록은 IOS/ANDROID 최소2다. 서버 실제 소스 `src/config/appVersionPolicy.ts`가 정책 정본이며 환경변수 override는 지원하지 않는다. 아래 초기 env 설정/최소1 등은 과거 구현 이력이다. 최신 설정은 서버 정본과 새 요청서를 우선 확인한다.
+
 - 서버 담당자 전달·회신은 [APP_VERSION_SERVER_HANDOFF.md](APP_VERSION_SERVER_HANDOFF.md)를 사용한다. 이 문서/가이드는 버전 정책 구현·API 계약·전달 패치에 의존하며, 운영 배포 완료를 의미하지 않는다.
 
 ## 목적과 버전 구분
@@ -23,7 +43,7 @@
 
 ### 로컬 실기기 구버전 테스트
 
-- `DEBUG_API_COMPATIBILITY_VERSION`은 Debug 빌드에서만 앱 내부 호환 번호를 덮어쓴다. 기본값은 2이며 0~2147483647 범위 밖의 값은 2로 복구한다. Profile/Release는 이 옵션과 관계없이 2를 사용한다. `.env`에 테스트 번호를 저장하지 않는다.
+- `DEBUG_API_COMPATIBILITY_VERSION`은 Debug 빌드에서만 앱 내부 호환 번호를 덮어쓴다. 기본값은 2이며 0~2147483647 범위 밖의 값은 2로 복구한다. Profile/Release는 이 Debug 옵션과 관계없이 기본2를 사용한다(상단의 명시적 Android Direct Release QA 호환1 플래그가 유일한 예외). `.env`에 테스트 번호를 저장하지 않는다.
 - VS Code/Cursor 실행 구성 `ShiftMate (debug local update test v0)`는 `USE_LOCAL_API=true`와 테스트 번호 0을 전달한다. API는 `http://172.30.1.14:3000/api/v1`, OAuth/Firebase는 기존 Debug Stage 설정을 사용한다. iPhone과 서버의 LAN 접근이 필요하다.
 - 로컬 서버 `APP_UPDATE_IOS_MIN_COMPATIBILITY_VERSION=1` 설정 후 프로세스를 실행한다. 공개 정책 응답에서 최소값 1을 확인하고 앱 번호 0의 차단·업데이트 버튼·앱 복귀·다시 확인을 검증한다. 서버값 0에서는 비활성화되므로 음수 앱 번호로 강제 테스트하지 않는다.
 - CLI: `flutter run --debug --dart-define-from-file=.env --dart-define=USE_LOCAL_API=true --dart-define=DEBUG_API_COMPATIBILITY_VERSION=0 -d <iPhone ID>`.

@@ -63,3 +63,6 @@ NAVER_OAUTH_URL_EXPLANATION.md
 
 # Local Gradle caches (including vendored plugins)
 **/.gradle/
+
+# Kotlin Gradle compiler cache
+/android/.kotlin/

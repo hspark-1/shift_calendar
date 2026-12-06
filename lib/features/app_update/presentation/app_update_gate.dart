@@ -8,6 +8,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../application/app_update_controller.dart';
+import '../application/apk_update_controller.dart';
+import '../domain/apk_update_channel.dart';
+import 'apk_update_panel.dart';
 
 typedef UpdateUrlLauncher = Future<bool> Function(Uri url);
 
@@ -48,7 +51,13 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_check());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_check());
+      if (mounted && ref.read(directApkChannelProvider)) {
+        ref.invalidate(installedApkInfoProvider);
+        unawaited(ref.read(apkUpdateControllerProvider.notifier).onResume());
+      }
+    }
   }
 
   @override
@@ -131,31 +140,36 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate>
                                 style: AppTheme.body_large,
                               ),
                               const SizedBox(height: AppTheme.spacing_xl),
-                              CupertinoButton.filled(
-                                onPressed:
-                                    _opening_store ||
-                                        state.policy!.update_url == null
-                                    ? null
-                                    : () =>
-                                          _openStore(state.policy!.update_url!),
-                                child: _opening_store
-                                    ? const CupertinoActivityIndicator()
-                                    : const Text('업데이트'),
-                              ),
-                              CupertinoButton(
-                                onPressed: state.checking ? null : _check,
-                                child: state.checking
-                                    ? const CupertinoActivityIndicator()
-                                    : const Text('다시 확인'),
-                              ),
-                              if (state.check_failed || _store_failed)
-                                Text(
-                                  _store_failed
-                                      ? '스토어를 열지 못했어요. 잠시 후 다시 시도해 주세요.'
-                                      : '업데이트 정보를 확인하지 못했어요. 네트워크 연결 후 다시 확인해 주세요.',
-                                  textAlign: TextAlign.center,
-                                  style: AppTheme.body_medium,
+                              if (ref.watch(directApkChannelProvider))
+                                const ApkUpdatePanel(required_update: true)
+                              else ...[
+                                CupertinoButton.filled(
+                                  onPressed:
+                                      _opening_store ||
+                                          state.policy!.update_url == null
+                                      ? null
+                                      : () => _openStore(
+                                          state.policy!.update_url!,
+                                        ),
+                                  child: _opening_store
+                                      ? const CupertinoActivityIndicator()
+                                      : const Text('업데이트'),
                                 ),
+                                CupertinoButton(
+                                  onPressed: state.checking ? null : _check,
+                                  child: state.checking
+                                      ? const CupertinoActivityIndicator()
+                                      : const Text('다시 확인'),
+                                ),
+                                if (state.check_failed || _store_failed)
+                                  Text(
+                                    _store_failed
+                                        ? '스토어를 열지 못했어요. 잠시 후 다시 시도해 주세요.'
+                                        : '업데이트 정보를 확인하지 못했어요. 네트워크 연결 후 다시 확인해 주세요.',
+                                    textAlign: TextAlign.center,
+                                    style: AppTheme.body_medium,
+                                  ),
+                              ],
                             ],
                           ),
                         ),

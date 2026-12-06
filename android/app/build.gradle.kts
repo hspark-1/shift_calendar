@@ -60,6 +60,16 @@ android {
         resValue("string", "naver_client_secret", naverClientSecret)
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("store") {
+            dimension = "distribution"
+        }
+        create("direct") {
+            dimension = "distribution"
+        }
+    }
+
     buildTypes {
         debug {
             // Debug는 Stage Kakao 앱의 callback URL Scheme을 사용한다.
@@ -74,10 +84,31 @@ android {
     }
 }
 
+// flutter run에는 --build-number 옵션이 없다. 명시한 Debug 실행에만
+// 실제 기기와 동일한 versionCode를 적용하여 다운그레이드를 방지한다.
+val debug_build_number = providers.gradleProperty("SHIFTMATE_DEBUG_BUILD_NUMBER")
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        debug_build_number.orNull?.let { raw_value ->
+            val version_code = requireNotNull(raw_value.toIntOrNull()) {
+                "SHIFTMATE_DEBUG_BUILD_NUMBER must be a positive integer."
+            }
+            require(version_code > 0) {
+                "SHIFTMATE_DEBUG_BUILD_NUMBER must be a positive integer."
+            }
+            variant.outputs.forEach { output ->
+                output.versionCode.set(version_code)
+            }
+        }
+    }
+}
+
 flutter {
     source = "../.."
 }
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // AGP와 같은 버전의 Android APK 서명 검증기. 직접 배포 변형에만 포함.
+    add("directImplementation", "com.android.tools.build:apksig:8.11.1")
 }

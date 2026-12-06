@@ -1,5 +1,103 @@
 # 작업 로그
 
+## 2026-12-06 Android APK 업데이트 작업 범위 정리 및 형상관리
+
+- [DONE] (FE/형상관리) 직접 배포 인앱 업데이트·실기기 QA 구성·빌드 호환 정책을 한 기능 단위로 정리하고 develop 커밋 대상과 검증을 완료했다.
+  - 목적 — Android 업데이트 구현부터 실제 빌드6 호환1/빌드7 호환2 인수까지의 소스와 재현 문서를 동일한 변경 이력으로 남긴다.
+  - 변경/영향 — Android direct/store variant·native installer, Flutter APK 정책 및 다운로드/검증/UI, 설정 진입, VS Code direct local/debug QA 구성, AppConstants의 구버전 QA 호환 선택, 테스트 및 ADR-0128/0129/서버 요청/릴리스 기록 포함. Android APK/IPA, 환경 비밀값 및 키스토어는 Git 추적 대상에서 제외한다. 서버 저장소/운영 데이터/정책/실기기/iOS 배포물 변경 없음.
+  - 검증 — 변경 Dart/QA 영역 정적 분석0, 전체 Flutter 테스트 재실행 784 pass·기존1 skip, git diff --check, 신규 문서 상대 링크/JSON, 빌드6·7 원본 SHA/메타데이터 일치와 변경 범위의 대표적 비밀 키/토큰 패턴 및 바이너리 포함 여부 확인. origin/develop fetch 후 원격과 분기 없음(기존 로컬 앞선 5커밋).
+  - 롤백 — 기능 커밋만 검토 후 git revert 하며 기존 공개7 APK·데이터·iOS/서버 운영은 건드리지 않는다.
+  - 다음 — 검증된 변경을 develop에서 `feat(android): 직접 배포 APK 인앱 업데이트 및 호환 QA 지원`으로 커밋하고 origin/develop에 일반 push, 원격 HEAD와 로컬 HEAD 대조.
+
+## 2026-12-06 Android 빌드6 호환1 및 빌드7 호환2 테스트 APK
+
+- [DONE] (FE/QA) Android Direct Release 빌드6 내장 호환1 실제 APK 생성, 기존 공개 빌드7 호환2 및 iOS 1.2.0(2) 보존.
+  - 목적 — 호환1 구버전의 강제 업데이트를 실제 Release APK로 검증할 수 있게 한다.
+  - 변경 — AppConstants에서 명시적 빌드6 QA 플래그가 있는 Android Direct Release만 호환1, 정상 Release/Profile·iOS·Store는 기존2, Debug override 유지. AppUpdateController가 확정 번호를 상태에 전달하고 최초 정책 조회 진단에 호환 번호를 출력한다. [ADR-0129](DECISIONS.md#adr-0129-android-직접-배포-구버전-qa의-호환1을-명시적으로-빌드한다).
+  - 파일 — 새 `build/android/releases/1.2.0-6/ShiftMate-1.2.0-6-android.apk` SHA-256 `d9e7c53d1345fc6c10c69ba778a74f4e7a7661f0d9dbc2f8d089bc69d21a01bf`와 metadata, 기존 호환2 빌드6은 `1.2.0-6-compat2/` 원본 보존. 기존 공개7 APK SHA-256 `0b20c41b918aca465d170631069278563647a278201224fb7f1d0d84d48e0f34` 원본 유지, 최신7의 최소2 QA 정책 JSON 추가(`android-apk-qa-policy-min2.json`). 출시 기록/서버 요청서/PROJECT_CONTEXT/APP_VERSION_POLICY/README 갱신.
+  - 검증 — 전체 Flutter 테스트784 pass·기존1 skip, Debug0+QA 플래그 상수 테스트5건, 변경 Dart 분석0. 실제 Direct Release6 빌드 성공(111.5초), apksigner 기존7 동일 인증서·CRC/패키지·versionCode6/권한 확인. API34 읽기 전용 에뮬레이터 설치 및 실제 호환1 logcat/HTTP200 확인; 기존 공개7 덮어쓰기 성공·versionCode7 및 최초 설치 시각 유지. 기존7 공개 전체 GET/로컬 SHA 일치와 기존 Release2 코드 기록 대조, 사용자 확정 공개 iOS1.2.0(2) 및 로컬 Info.plist/IPA SHA 일치·기존 Release2 확인.
+  - 영향범위 — 명시 QA 플래그 사용 APK 및 출시 기록/테스트. 공용 pubspec/iOS 공개 IPA·기존 공개7/운영 서버·실제 기기 변경 없음. 운영 direct는 이번 조회 NONE/min0, iOS min2. 새 6을 공개한 뒤 실제 6→7 강제 업데이트 테스트는 별도.
+  - 롤백 — QA 플래그 제거(정상 기본2), 신규 분기/진단·테스트/문서만 복원 및 보존한 기존 호환2 APK를 필요시 검토. 공개된 동일 파일명 내용은 덮어쓰지 않는다. 서버 최소2 적용이 필요한 경우 담당자가 공개7 검증 후 [QA 정책](ANDROID_APK_UPDATE_SERVER_REQUEST.md#10-빌드6-호환1과-빌드7-호환2-강제-업데이트-qa)을 사용한다.
+
+## 2026-12-06 Android 빌드6 직접 배포 테스트 APK 생성
+
+- [DONE] (FE/QA) 사용자 요청에 따라 빌드7 업데이트 비교용 실제 1.2.0+6 Direct Release APK 생성 및 동일 서명 검증.
+  - 목적 — 빌드7보다 낮은 동일 서명의 Release6 APK를 별도로 테스트할 수 있게 한다.
+  - 변경/파일 — `build/android/releases/1.2.0-6/ShiftMate-1.2.0-6-android.apk` 65,577,782 bytes, SHA-256 `3bdad3806badaaee18a67ab78c24c86d9d7e7f985a8e8e427c30568d97b092ce`, `apk-metadata.json` 메타데이터 및 [출시 기록](releases/1.2.0.md#이전-android-빌드-6-호환2-보존-2026-12-06-선택-업데이트-비교용), PROJECT_CONTEXT 갱신.
+  - 검증 — Gradle direct Release 빌드6 성공(51.7초), package com.hspark.shiftmate/versionName1.2.0/versionCode6, 비-debuggable/direct 권한/provider/bridge, apksigner 인증서 빌드7과 동일, ZIP CRC, 빌드7 원본 SHA 불변. Release API 호환 번호2 코드 유지. 운영 direct 정책 NONE/min0 HTTP200 조회.
+  - 영향 및 롤백 — Release6/메타데이터 로컬 생성 및 문서만 변경. iOS/공용 버전/앱 코드/운영 파일/서버/실기기 변경 없음. 필요 시 파일 보관 위치만 관리. 기존 빌드7 설치자 다운그레이드 금지.
+  - 다음 — 최신7 APK 정책 활성 후 Release6 설정에서 선택 업데이트 테스트. 강제 업데이트 테스트는 기존 Debug6/local v0 사용.
+
+## 2026-12-06 Android 빌드7 공개 링크 및 iOS 독립 배포 확인
+
+- [DONE] (FE/운영 확인) 사용자의 친구 대상 Android APK 공유 전 공개 상태와 iOS 배포 영향 확인.
+  - 검증 — 지정 URL HEAD200, MIME APK/파일명·65,577,782 bytes, 전체 외부 GET SHA-256 `0b20c41b918aca465d170631069278563647a278201224fb7f1d0d84d48e0f34`가 로컬 빌드7과 일치. Apple 공개 조회 대한민국 App Store 버전1.2.0/bundleId com.hspark.shiftmate 확인. 운영 API IOS schema1/min2, 기존 Android schema1/min2, direct APK schema2/NONE/min0을 각각 HTTP200으로 확인.
+  - 판단 — Android 빌드7/호환2의 제한적 직접 배포에는 iOS 새 릴리스나 최소값 인상이 필요하지 않다. Android 운영 자체 업데이트 정책은 아직 NONE이므로 향후 검증된 APK 정책 활성화는 별도. QA Debug 서명은 정식 장기 공개 배포용 아님.
+  - 영향/롤백 — 읽기 전용 검증·기록만, 공개 파일 업로드/서버 변경/친구에게 메시지 전송/기기 설치 없음.
+
+## 2026-12-06 Android APK 업데이트 실기기 QA 빌드 7 생성
+
+- [DONE] (FE/QA) 실제 Direct Release 1.2.0+7/호환2 APK 생성 및 실기기 Debug6/호환0 실행 확인.
+  - 목적 — 사용자가 승인한 테스트용 실제 상위 빌드7을 준비해 Android 시스템 설치까지 검증할 수 있게 한다.
+  - 변경/산출물 — `build/android/releases/1.2.0-7/ShiftMate-1.2.0-7-android.apk` 65,577,782 bytes, SHA-256 `0b20c41b918aca465d170631069278563647a278201224fb7f1d0d84d48e0f34`, 동일 인증서 SHA-256 `7a037ff5fa6ba80c20f4af898af745d5fd7c4b6870f19ab2a0a936032b23dfa4`. 같은 경로 android-apk-qa-policy.json에 서버 최소1/최신호환2/빌드7/URL/실제 크기·해시·인증서·패키지 저장. [빌드7 기록](releases/1.2.0.md#android-빌드-7-2026-12-06-사용자-요청-실기기-qa-대상), [서버 전달값](ANDROID_APK_UPDATE_SERVER_REQUEST.md#9-실제-빌드7-qa-전달값-2026-12-06).
+  - 검증 — 기존 Naver 빌드 설정과 .env, Direct Release Gradle 65.3초 성공. 실제 versionName1.2.0/versionCode7/applicationId 및 native ABI·Release 비-debuggable·설치 권한/provider/bridge·apksigner/CRC 확인. 기기 설치 APK와 로컬 Direct Debug6 SHA 일치 및 신규7 동일 서명. 서버 로컬 실응답 min1/대상3 및 URL7 HEAD404 확인. Galaxy A31 현재 v1.2.0(6), 업데이트 필요·설치 가능한 새 버전 없음·다시 확인 UI 직접 확인. 기기를 다시 설치하지 않고 기존 Debug6 실행을 유지한다.
+  - 영향범위 — 빌드7/서버 전달 JSON/문서만 생성·갱신. 앱 소스/공용 pubspec/iOS/서버 설정·파일·DB/실기기 데이터 변경 없음.
+  - 롤백 — 새 빌드7 및 JSON 보관 위치만 관리, 기존 빌드4/6/QA5 보존. 운영 롤백 불필요.
+  - 다음 — 승인된 공개 URL에 실제 빌드7 업로드 및 전체 GET/SHA 검증 후 QA 서버 정책 갱신(최소1 유지). 폰의 다시 확인 버튼에서 7 다운로드·검증·OS 승인 설치 검증.
+
+## 2026-12-06 Android direct local v0 실제 실행 재확인
+
+- [DONE] (FE/QA 확인) 사용자 재실행 후 강제 업데이트가 표시되지 않는 이유를 확인했다.
+  - 근거 — Galaxy A31 실제 설치는 1.2.0+6, direct APK provider/설치 권한 존재 확인. 앱의 정책 GET200 기록(18:37 및 18:39). 실행 config의 Debug 호환 번호0과 APK 채널 설정을 확인했다.
+  - 서버 — 로컬 실제 요청의 기존 Android schema1 최소2/Play URL과 direct schema2 NONE/최소0의 별도 응답 확인. 앱 호환 번호0 < 서버 최소0은 false로, 차단되지 않는 것이 정상이다. 호환 번호와 Android versionCode는 별개다.
+  - 영향/롤백 — 조회 및 작업 기록만. 기기 설치·앱 코드·서버 정책 변경 없음. 실제 강제 업데이트를 검증하려면 로컬 v2 APK 정책을 양수 최소값 및 검증된 versionCode7 이상 APK 정보로 활성화해야 한다.
+
+## 2026-12-06 Android flutter run 인자 호환 수정
+
+- [DONE] (FE/QA) flutter run의 --build-number 미지원으로 인한 종료64 수정.
+  - 목적 — Android local v0 실행에서 기기 기존 versionCode6 및 direct flavor를 보존하면서 Flutter run이 유효한 인자를 받게 한다.
+  - 변경 — 모든 Android [.vscode/launch.json](../.vscode/launch.json)의 --build-number=6을 제거하고 env `ORG_GRADLE_PROJECT_SHIFTMATE_DEBUG_BUILD_NUMBER=6`으로 대체. [Gradle](../android/app/build.gradle.kts)의 androidComponents debug variant output.versionCode만 양의 정수 property로 재정의한다. 플래그가 없으면 기존 Flutter versionCode 사용. README 및 실행/서버 문서 정정.
+  - 검증 — 실제 SDK 도움말에서 flutter run --build-number 항목0/build apk 항목1 확인. 수정한 launch 인자를 그대로 flutter run에 전달하여 옵션 파싱 통과 및 존재하지 않는 QA 장치 선택에서 중단(사용자 기기 설치 없음). Gradle env만으로 direct Debug APK 빌드 성공(26.3초); package com.hspark.shiftmate, versionName1.2.0/versionCode6, direct 설치 권한·동일 서명·CRC 확인. 기존 QA 빌드6과 SHA-256까지 동일. 관련 상수/실행 구성 테스트4건 통과·정적 분석 진단0 및 git diff --check 통과.
+  - 영향범위 — Android Debug 실행 구성 및 Gradle debug 변형만. iOS/Release/Profile·API 호환 번호·서버 정책·실기기 설치 상태는 변경하지 않았다.
+  - 롤백 — 신규 Gradle property/variant 설정과 launch env 및 문서·테스트 변경만 복원(미지원 run 인자를 다시 추가하지 않는다).
+  - 다음 — 사용자 기존 디버깅 세션 종료 후 같은 `ShiftMate (Android direct debug local update test v0)`로 재실행. 실제 강제 업데이트는 서버 v2 APK 활성 정책과 더 큰 Android build-number(별도)가 필요하다.
+
+## 2026-12-06 Android 로컬 업데이트 v0 실행 구성 및 Play Store 연결 확인
+
+- [DONE] (FE/QA) 사용자가 보고한 Play Store 항목 없음의 원인을 확인하고 Android 전용 로컬 v0 실행 설정을 수정했다.
+  - 목적 — flavor 누락 시 이전 APK가 설치되는 문제를 제거하고 직접 배포 정책을 정확히 조회한다.
+  - 근거 — 사용자 Galaxy A31에 설치된 versionName 1.0.0/versionCode6·REQUEST_INSTALL_PACKAGES 미포함. 기기 base.apk SHA-256 `374c2a19202aaccf50a7407f6890e5df87eb8b554dd40cac5d5ab338d54f4284`가 로컬 기존 generic app-debug.apk와 정확히 일치했다. 같은 실행에서 새 direct/store APK는 1.2.0+2로 생성돼 있었다. no-flavor 실행이 과거 generic APK를 설치한 것이 근본 원인이다.
+  - 서버·LAN — Mac en0 172.30.1.100, 기기 172.30.1.51, 기존 .93 조회 timeout. Mac/localhost 실제 조회에서 일반 Android schema1/min2/Play URL, APK 채널 schema2/NONE/min0을 확인했다. 서버 로컬 커밋 08ace92의 구현과 일치하며 아직 강제 업데이트 테스트용 APK가 활성화되지 않았다.
+  - 변경 — [.vscode/launch.json](../.vscode/launch.json)의 기존 iOS 실행 이름을 명확화, Android direct debug/local/local v0 및 store debug 구성에 명시적 flavor와 현재 실기기 versionCode6 지정. [ApiConstants](../lib/core/constants/api_constants.dart)의 Debug 로컬 기본 주소 .100 및 선택 LOCAL_API_BASE_URL override, [상수 테스트](../test/core/constants/app_constants_test.dart) 회귀 추가. stale app-debug.apk/sha1은 build/android/qa/legacy-no-flavor/에 이동 보존.
+  - 테스트 — 변경 Dart 분석 진단0, 기존 업데이트/상수 테스트28건 및 로컬 주소/호환번호0 override 테스트4건 통과. 명시적 direct Debug 빌드6 성공(22.3초), APK 패키지 1.2.0+6·설치 권한/전용 provider/native bridge·CRC/동일 서명 확인, generic APK 미존재. 보존본 `build/android/qa/local-direct-v0/ShiftMate-1.2.0-6-debug-local-v0.apk`, SHA-256 `96594f3bcaf24b5d72cab20a87f40c8b8fc60e22ed16f066d1859b887eb3efd0`.
+  - 영향범위 — Debug 로컬 실행/빌드 구성, 테스트, 문서 및 무시된 빌드 파일만. 동일 기기·서명·versionCode6 차기 디버그 실행 후보이며 사용자 기기에는 설치하지 않았다. 앱 호환 기본2·iOS/Release·서버 코드/정책/DB는 변경하지 않았다.
+  - 롤백 — 이번 실행 이름/옵션, 로컬 API 주소 및 tests/docs를 원복 가능. 이전 generic 파일은 보존했지만 잘못 설치될 수 있어 일반 출력 위치에 복원하지 않는 것을 권장한다.
+  - 다음 — 새 `ShiftMate (Android direct debug local update test v0)`로 완전 재실행. 서버 direct v2의 정상 NONE은 차단하지 않음. 실제 강제 업데이트 QA는 [서버 요청서 추가 절](ANDROID_APK_UPDATE_SERVER_REQUEST.md#8-로컬-실기기-테스트-보완-2026-12-06)에 따라 현재6보다 큰 검증 APK와 양수 최소값을 별도 로컬/Stage에서 적용한 후 확인한다.
+
+## 2026-12-06 Android 직접 배포 APK 업데이트 구현
+
+- [DONE] (FE/Android) 빌드4 인앱 APK 업데이트 구현, 로컬 QA 배포 후보 생성 및 격리 에뮬레이터 검증.
+  - 목적 — v1/iOS 보존, direct 채널 v2 및 사용자 승인 설치 연동.
+  - 변경 — `direct`/ `store` Gradle flavor, schema2 APK/NONE 및 v1 하위 호환 캐시, 현재 설치 versionCode와 서명 확인, 인증 없는 HTTPS 전용 Dio 스트리밍·크기/취소, apk_update controller/panel·설정 버전 확인, direct 전용 native apksig 8.11.1/SHA-256 검증·FileProvider·사용자 승인 설치를 구현했다. 앱 공용 호환 번호2/표시 버전1.2.0과 iOS pubspec은 변경하지 않았다.
+  - 파일 — [FE 구현/검증 명세](ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md#10-실제-fe-구현과-빌드-명령)·[서버 요청/실제 빌드4 메타데이터](ANDROID_APK_UPDATE_SERVER_REQUEST.md)·[ADR-0128](DECISIONS.md#adr-0128-android-직접-배포-apk-업데이트-채널을-분리한다)·[빌드4 산출물 검증](releases/1.2.0.md#android-빌드-4-2026-12-06-직접-배포-qa용), 신규 파일 역할/의존성/사용 예는 FE 명세 10절, README의 Android 실행 명령 및 .gitignore Kotlin 임시 캐시를 갱신했다.
+  - 테스트 — 변경 Dart/QA 하네스 정적 분석 진단 0건, 최종 전체 Flutter 테스트 781건 통과·기존 1건 건너뜀. 신규 상대 링크/JSON 예시 및 `git diff --check` 통과. Direct Release 빌드4/5 fixture 및 Direct/Store Debug 빌드 성공, APK CRC/서명/패키지/버전·기존 Naver native 설정 대조, Store Debug manifest/DEX에 설치 권한·provider/bridge/apksig 미포함 확인.
+  - 결과 — 실제 기존 빌드3→빌드4(Release, 동일 QA Debug 서명) 에뮬레이터 덮어쓰기 설치, 로그인 화면/정책 HTTP200 확인. 별도 Debug 빌드4 하네스+실제 APK fixture와 모의 정책/파일 HTTP adapter로 손상 1바이트 SHA-256 거절, 정상 APK 암호학적 서명/패키지·버전 검증, 설치 출처 설정 허용, Android 시스템 설치 승인 화면, 취소→빌드4 유지→재시도→사용자 승인으로 빌드5 설치, 최초 설치 시각 유지, Open으로 새 빌드5 로그인 화면/정책 HTTP200 확인. 스크린샷은 build/android/qa/apk-update/screenshots/. 실제 계정·기기 데이터 보존 인수나 공개 HTTPS/서버 v2 계약의 E2E를 의미하지 않는다.
+  - 산출물 — `build/android/releases/1.2.0-4/ShiftMate-1.2.0-4-android.apk` (65,577,786 bytes, SHA-256 `4dddf64be2031e85a4e5da6195f1d07e06228ad5c319c35ce7c69423dab928d6`). QA fixture/harness/Store 검증 APK는 build/android/qa/apk-update/에만 보존하며 운영 배포 금지.
+  - 영향범위 — Android Flutter/Native/빌드 구성 및 공통 업데이트 정책 파서의 호환 확장, 관련 테스트·문서. iOS 네이티브/서버 저장소·운영 policy/파일/DB/사용자 Galaxy A31 기기는 변경하지 않았다. QA 에뮬레이터만 사용하고 종료했다.
+  - 롤백 — FE 이번 direct flavor/설치/다운로드/정책/UI·테스트·문서만 원복하되 사용자 설치 빌드는 낮추지 않고 정상 동일 키의 더 큰 versionCode로 복구한다. 서버 v2 이후에는 정상 NONE/최소0 응답으로 차단 해제한 뒤 광고 중지. 운영 파일·정책 변경이 없으므로 현재 운영 롤백은 불필요.
+- [TODO] (BE/배포 인수) [서버 요청서](ANDROID_APK_UPDATE_SERVER_REQUEST.md) 신규 v2 Stage/API·파일 배포, 공식 HTTPS 경로 및 운영에서 사용할 신규 APK 인수, Android 실제 기기(특히 Galaxy A31 및 하위 API)·정식 서명/OAuth·FCM/기존 데이터 유지 인수, 필요 시 운영 최소값 변경. **시험 빌드5 fixture를 공개 최신 APK로 배포하지 않는다.**
+
+## 2026-12-06 Android APK 인앱 업데이트 개발 요청 문서
+
+- [DONE] (FE/BE 문서) 빌드4 인앱 APK 업데이트 구현 계획과 서버 확장 요청서를 작성했다.
+  - 목적 — 기존 버전 정책과 Android 시스템 설치를 연결하고 구버전/iOS 호환성 및 배포 순서를 명확히 한다.
+  - 변경 — 실제 FE app_update/설정/Gradle/Manifest/테스트 및 로컬 서버 route/controller/service/config/OpenAPI/테스트를 확인했다. 서버는 env가 아닌 소스 정본을 유지한다. 신규 직접 배포 채널에만 schema 2 APK/NONE 정책을 제공하고, 기존 schema 1/iOS/Play는 보존하는 제안 및 빌드4→5 수용 기준을 문서화했다. Android 공식 배포·설치 권한·서명·Play 정책을 확인했다.
+  - 파일 — [FE 구현 계획](ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md), [서버 작업 요청서](ANDROID_APK_UPDATE_SERVER_REQUEST.md), [ADR-0128(제안)](DECISIONS.md#adr-0128-android-직접-배포-apk-업데이트-채널을-분리한다), PROJECT_CONTEXT·APP_VERSION_POLICY·APP_VERSION_SERVER_HANDOFF의 정본 안내를 갱신했다.
+  - 영향범위 — Markdown 문서만 변경. 신규 파일의 역할/의존성/사용 예는 PROJECT_CONTEXT에 기록했다. 코드·APK·서버 설정/파일·DB·실기기는 변경하지 않았다.
+  - 테스트 — APK/NONE JSON 예시 2건 파싱·필드/URL/해시/길이/nullable 계약 대조, 신규 문서 내부 상대 링크·코드 블록/공백, 문서 상호 연결·`git diff --check` 통과. 실제 코드·실기기/운영 검증은 개발 후 수행한다.
+  - 롤백 — 이번 신규 Markdown 두 파일 및 기존 문서의 이번 추가 섹션만 되돌린다. 운영 롤백은 수행할 필요 없다.
+  - 다음 — 서버 신규 채널 계약 합의, 빌드4 구현·동일 QA 서명 수동 설치 및 격리 환경의 빌드5 업데이트 인수.
+
 ## 2026-12-06 미커밋 변경사항 분리 및 커밋
 
 - [DONE] (FE/형상관리) 기존 작업 트리의 변경을 목적별로 분리하고 관련 문서·테스트와 함께 커밋했다.

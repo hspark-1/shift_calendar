@@ -10,6 +10,9 @@ import '../../../../core/utils/privacy_policy.dart';
 import '../../../../core/widgets/profile_image.dart';
 import '../../domain/entities/user.dart';
 import '../../../calendar/presentation/pages/shift_template_settings_page.dart';
+import '../../../app_update/application/apk_update_controller.dart';
+import '../../../app_update/domain/apk_update_channel.dart';
+import '../../../app_update/presentation/apk_update_panel.dart';
 import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
 import '../../../shift_alarm/data/shift_alarm_platform.dart';
 import '../../../shift_alarm/presentation/upcoming_shift_alarms_sheet.dart';
@@ -312,8 +315,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 _buildSettingsRow(
                   icon: CupertinoIcons.info_circle,
                   title: '버전 정보',
-                  value: 'v${AppConstants.app_version}',
-                  showChevron: false,
+                  value: ref.watch(directApkChannelProvider)
+                      ? ref
+                            .watch(installedApkInfoProvider)
+                            .when(
+                              data: (info) =>
+                                  'v${info.version} (${info.build_number})',
+                              error: (_, _) => '확인',
+                              loading: () => '확인 중',
+                            )
+                      : 'v${AppConstants.app_version}',
+                  showChevron: ref.watch(directApkChannelProvider),
+                  onTap: ref.watch(directApkChannelProvider)
+                      ? () => Navigator.of(context).push(
+                          CupertinoPageRoute<void>(
+                            builder: (_) => const ApkUpdatePage(),
+                          ),
+                        )
+                      : null,
                 ),
               ],
             ),

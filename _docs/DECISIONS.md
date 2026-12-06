@@ -1,5 +1,24 @@
 # 아키텍처 결정사항
 
+## ADR-0129: Android 직접 배포 구버전 QA의 호환1을 명시적으로 빌드한다
+
+- **배경**: Android Release6/7 및 iOS 배포 1.2.0(2)는 기본 API 호환2였다. 사용자는 실제 Release6만 호환1로 만들어 7/2로 강제 업데이트를 시험하고 싶다.
+- **선택지**: 전체 공용 호환 번호를 수정하고 재빌드/원복 / Debug로만 테스트 / Android Direct Release 전용 명시 QA 플래그.
+- **결정**: `--dart-define=ANDROID_DIRECT_QA_BUILD6_COMPATIBILITY_V1=true`를 지정한 Android Direct Release QA 빌드6만 AppConstants에서 호환1을 선택한다. Android 여부와 direct flavor 및 Release 모드를 실제 판정한다. 일반 Release/Profile·iOS·Store는 기본2, Debug의 기존 유효한 override 동작 유지. 플래그는 .env나 일반 출시 구성에 추가하지 않는다.
+- **근거**: iOS와 이미 공개된 빌드7을 변경하지 않고 동일 서명 Release6의 실제 동작을 검증할 수 있다. 호환 번호를 낮추는 QA 용도이지 신 API 지원을 임의로 선언하는 옵션은 아니다.
+- **결과/영향**: AppConstants의 테스트 가능한 resolver 및 앱 업데이트 상태 구성에서 확정 번호를 전달, 최초 정책 조회 진단은 호환 번호를 기록한다. 이전 호환2 빌드6은 원본 보존, 공개7 URI/바이너리 불변. 6 호환1→7 호환2 강제 차단 기준은 서버 direct 최소2이며 iOS 최소2는 그대로 유지한다.
+- **추후 과제**: 새로운 호환 번호는 실제 API 변경 후 검증된 정식 릴리스와 확정 서버 정책으로 올린다. 이 QA 플래그는 목적 달성 후 필요 여부를 재평가한다.
+
+## ADR-0128: Android 직접 배포 APK 업데이트 채널을 분리한다
+
+- **상태**: FE 구현에 채택(2026-12-06). 서버 커밋 08ace92의 로컬 구현·NONE 정책 확인; 공개 배포·활성 정책 인수 전.
+- **배경(문제)** 기존 API 호환 정책은 schema 1 및 Google Play URL만 허용한다. 빌드3의 주소 검증을 깨뜨리지 않고 빌드4부터 자체 APK를 제공해야 하며, 빌드 번호와 API 호환 번호는 독립적이다.
+- **선택지(대안)** 기존 응답의 APK URL 일괄 변경 / 별도 endpoint 신설 / 기존 공개 endpoint에 Android APK 채널을 명시할 때만 schema 2 반환.
+- **결정(무엇을 선택)** 세 번째 방식을 FE 구현에 채택한다. 기존 IOS/ANDROID 요청과 Store 빌드를 유지하고 Android 직접 배포 변형만 `update_channel=APK`를 요청한다. APK/NONE 정책에서 빌드 비교와 API 호환 비교를 분리한다. 새 파일 검증·현재 앱 서명 대조·시스템 사용자 승인 설치를 요구한다. 초기 NONE/최소0 및 동일 서명 빌드4 수동 설치 후 신버전 인수를 계획한다.
+- **근거(왜)** 기존 검증기의 하위 호환성, APK 설치 권한의 Play 정책 분리, 안전한 출시/롤백과 같은 호환 번호 내 선택 업데이트를 지원하기 위함이다.
+- **결과/영향** Android 직접 배포에만 다운로드/설치 및 수동 업데이트 UI를 구현했다(**Behavior change**). Android Gradle distribution flavor를 분리하고 직접 배포 변형만 apksig 8.11.1로 실제 APK 서명 검증 및 FileProvider를 통한 시스템 설치 UI를 지원한다. 새 Android 빌드는 --flavor를 명시해야 한다. no-flavor 실행이 stale app-debug.apk를 선택한 실기기 확인으로 VS Code Android direct/store 실행 구성과 iOS 실행을 분리했다. flutter run의 --build-number 미지원에 따라 Debug 실행 환경변수만 Gradle variant output.versionCode로 적용하고 Profile/Release·iOS는 기존 방식 유지. 서버 정책은 소스 관리 방식을 유지하며 DB/인증과 iOS는 변경하지 않는다. schema 2 정상 NONE/최소0을 롤백 수단으로 유지해야 하고, 기존 빌드3의 수동 전환과 정식 출시용 서명 인수가 필요하다.
+- **추후 과제** [FE 명세](ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md) 및 [서버 요청서](ANDROID_APK_UPDATE_SERVER_REQUEST.md)의 서버 계약을 BE에 합의·구현하고 신규 Stage 정책 및 공식 HTTPS APK를 연결한 빌드4→5 실기기 검증, 정식 키 전환 인수를 수행한다. FE apksig 검증기는 API34 에뮬레이터에서 정상/손상 APK 및 OS 사용자 승인·취소·재설치 업데이트 동작을 확인했다.
+
 ## ADR-0127: Android에서는 기존 FCM을 유지하고 iOS 전용 위젯과 시스템 알람을 숨긴다
 
 - **배경(문제)** Android 설치용 APK가 필요하다. 기존 FCM 기기 등록·알림 수신 코드는 양 플랫폼을 지원하지만, 홈 위젯은 WidgetKit, 출근 알람은 iOS 26 AlarmKit 구현에 의존한다. Android에서 설정과 근무 타입 폼에 출근 알람 메뉴가 노출될 수 있었다.
