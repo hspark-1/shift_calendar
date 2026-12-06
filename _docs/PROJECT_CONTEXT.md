@@ -1,5 +1,11 @@
 # 프로젝트 컨텍스트
 
+## Android 카카오 OAuth 복귀 Activity 수정 (2026-12-03)
+
+- 실제 Android 장애는 `ClassNotFoundException: com.kakao.sdk.flutter.AuthCodeHandlerActivity`이다. 잠금 의존성의 Kakao Flutter SDK 1.10.0은 `com.kakao.sdk.flutter.AuthCodeCustomTabsActivity`와 singleTask를 제공한다. `android/app/src/main/AndroidManifest.xml`의 OAuth intent-filter를 이 클래스에 연결하고 키/호스트 및 기존 iOS·서버 토큰 교환은 유지한다. [공식 v1→v2 변경 표](https://developers.kakao.com/docs/en/flutter/migration-v2)와 설치 SDK를 함께 확인한다.
+- `test/features/auth/data/services/kakao_android_manifest_test.dart`는 Flutter test·Dart IO·pub package config에 의존하며 manifest의 oauth/scheme/category와 SDK 1.x의 실제 클래스 등록/소스를 대조한다. 저장소 루트에서 `flutter test --no-pub test/features/auth/data/services/kakao_android_manifest_test.dart`로 실행한다. SDK 메이저 변경 시 해당 버전의 callback 구현에 맞춰 다시 검토한다.
+- Android 수정 빌드는 `1.2.0+3` (CLI build-number 3)이며 iOS 공용 pubspec·API 호환 번호·기존 서명은 변경하지 않는다. 이전 빌드2는 복귀 오류가 있으므로 Android 추가 배포에는 빌드3을 사용한다. [빌드3 검증 기록](releases/1.2.0.md#android-빌드-3-2026-12-03).
+
 ## Android 최초 APK 지원 범위 (2026-12-03, ADR-0127)
 
 - **Behavior change**: Android에서는 출근 알람 권한·예약 목록과 근무 타입의 출근 알람 편집/테스트를 숨긴다. 기존 근무 패턴·캘린더·인앱 알림·FCM·Firebase Phone Auth 경로를 유지한다. iOS는 기존 WidgetKit 및 iOS 26+ AlarmKit 조건을 그대로 적용한다.

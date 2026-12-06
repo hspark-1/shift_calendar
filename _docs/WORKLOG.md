@@ -1,5 +1,23 @@
 # 작업 로그
 
+## 2026-12-03 Android 카카오 OAuth 복귀 크래시 수정
+
+- [DONE] (FE/Android) Android APK의 카카오 인증 결과를 받는 Activity가 APK에 없어 발생하는 ClassNotFoundException을 수정했다.
+  - 목적 — 카카오 인증 완료 직후 앱으로 복귀할 수 있도록 실제 Kakao Flutter SDK 1.10.0의 callback Activity를 연결한다.
+  - 변경·영향 — Android main manifest의 카카오 callback을 `com.kakao.sdk.flutter.AuthCodeCustomTabsActivity`로 교체하고 기존 Production/Stage 키, 인증 서버 계약, iOS·다른 기능은 유지했다. Android 빌드 번호 3만 CLI로 지정했다.
+  - 검증 — 구 APK manifest와 DEX 클래스 대조, 신 APK manifest/DEX/서명/ZIP CRC/URI resolve 검증 성공. 인증 관련 테스트 64건 통과·추가 파일 분석 진단 0건. 사용자 승인 후 Galaxy A31에 데이터 유지 설치 성공, versionCode 3 확인. 설치 시각 이후 실기기 logcat에 카카오 토큰 API POST와 RESPONSE 200, 운영 집계 200도 확인했다. 기존 Activity ClassNotFoundException은 새 설치 후 관측되지 않았다. 실제 로그인 화면·캘린더 표시까지 별도 관찰하지는 않았다.
+  - 파일 — [APK 빌드3 검증](releases/1.2.0.md#android-빌드-3-2026-12-03), `build/android/releases/1.2.0-3/ShiftMate-1.2.0-3-android.apk`, [Android Kakao manifest 회귀](../test/features/auth/data/services/kakao_android_manifest_test.dart).
+  - 롤백 — 관련 manifest·회귀 테스트·문서만 복원한다. 기존 APK는 보존하되 오류가 있는 빌드2는 새 사용자에게 재배포하지 않는다. 빌드3의 웹 공개는 별도 적용 대상이다.
+
+## 2026-12-03 Android 로그인 장애 조사
+
+- [DONE] (FE/인증) 설치 후 로그인 실패 제보 분석 — 후속 실제 카카오 ClassNotFoundException으로 원인 확정 및 빌드3 수정.
+  - 목적 — Android 인증 실패 구간 확인 및 해당 OAuth 설정과 서명 등록 인수.
+  - 확인 — 공개 APK HEAD 200 및 서버 원본과 로컬 SHA 일치, 기존 운영 health 200. APK 내 Kakao 운영 callback·네이버 native 설정값·Google server client ID 및 Apple Android callback 구성을 확인했다. 실제 APK 서명은 Debug 인증서이며 콘솔 등록 상태는 미확인. 운영 최근 45분 인증 상태 집계에서 조사 시작 시 앱 버전 요청은 200이었고 소셜 토큰 교환 요청은 관측되지 않았다(개별 사용자 식별 불가).
+  - 재현 — API 34 읽기 전용 에뮬레이터에서 카카오·네이버·Apple 인증 페이지 진입 성공, Google 일반 로그인 실패 재현. 계정 입력/실제 계정 로그인 및 콜백 검증 미수행. Google SDK는 no credentials 유형 로그가 있었으나 사용자 기기의 원인을 확정하지 않았다. 연결 실기기 없음, Release APK는 Dart debugger 부착 불가. 사용자에게 실패 제공자와 오류 문구 요청.
+  - 후속 — 실기기 크래시 로그와 SDK/DEX를 대조해 카카오 Activity 오류로 확인하고 빌드3으로 수정했다. Google·다른 제공자의 별도 E2E 및 공개용 정식 인증서 정책은 출시 인수 과제로 유지한다.
+  - 변경/롤백 — 코드·DB·운영 인증 및 설정 변경 없음. 조사 문서만 추가.
+
 ## 2026-12-03 Android APK 웹 다운로드 배포
 
 - [DONE] (운영) 사용자 직접 적용으로 기존 www.shiftmate.co.kr의 버전별 APK 다운로드 경로를 제공한다.
