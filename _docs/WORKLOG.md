@@ -1,5 +1,38 @@
 # 작업 로그
 
+## 2026-12-06 미커밋 변경사항 분리 및 커밋
+
+- [DONE] (FE/형상관리) 기존 작업 트리의 변경을 목적별로 분리하고 관련 문서·테스트와 함께 커밋했다.
+  - 목적 — 작업 이력을 명확히 하고 기능별 롤백 가능성을 확보한다.
+  - 변경/영향 — 기존 소스 동작을 추가 변경하지 않고 고객 지원 게시판(`1afff76`), iOS 출시(`a6587f7`), Android 지원 범위(`b80674d`), 카카오 OAuth 수정(`e8209d8`), Android 후속 조사 기록(본 커밋)으로 분리했다. 공통 설정·문서는 작업별 변경 구간으로 나눴다. APK·IPA·서버 설정·DB는 변경하지 않았다.
+  - 테스트 — `flutter test --no-pub --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key` 767건 통과·기존 1건 건너뜀, 신고·차단 플래그 활성화 게시판 15건 통과, 변경 Dart 13개 정적 분석 진단 0건, 커밋별 `git diff --cached --check` 통과. 전체 `flutter analyze --no-pub`는 변경하지 않은 파일 4개의 기존 `non_constant_identifier_names` info 26건을 기록했다. 이번 형상관리 작업의 범위 밖이므로 수정하지 않았다.
+  - 롤백 — 관련 작업의 후속 의존성을 확인한 뒤 필요한 작업 단위만 `git revert` 한다. 원격 푸시는 수행하지 않았다.
+
+## 2026-12-06 Android APK 인앱 업데이트 가능 범위 검토
+
+- [DONE] (FE/BE 검토) 서버가 최신 APK URL을 동적으로 제공하고 앱 안에서 다운로드 후 시스템 설치 화면으로 연결 가능 여부를 검토했다.
+  - 근거 — `AppUpdatePolicy`와 서버 `AppVersionPolicyService`는 현재 Android Play Store URL만 검증한다. `AppUpdateGate`는 외부 URL 열기만 지원하고 현재 manifest에는 설치 요청 권한/전용 설치 파일 전달 기능이 없다. 기존 Nginx의 버전별 APK 파일명 경로는 확장 없이 재사용할 수 있다.
+  - 가능 범위 — 서버 URL 제공 → 앱 HTTPS 다운로드/진행 표시/재시도 → 해시·패키지/버전/서명 확인 → Android 시스템 설치 화면 → 사용자 승인·설치 및 재실행/정책 확인. 일반 사용자 대상에서는 무인 설치/권한 강제 허용/자동 재실행을 보장하지 않는다. Android 8 이상 설치 출처 허용은 OS가 관리한다. 직접 배포와 Play 배포 빌드를 분리한다. [Android 공식 대체 배포](https://developer.android.com/distribute/marketing-tools/alternative-distribution), [설치 권한](https://developer.android.com/reference/android/content/pm/PackageManager#canRequestPackageInstalls()), [Play 정책](https://support.google.com/googleplay/android-developer/answer/12085295).
+  - 이행 계획(검토 의견, 미확정) — 먼저 Android에서 APK URL을 지원하는 새 빌드를 동일 호환 번호로 수동 배포, 새 APK 가용성/서명 및 기기 설치를 검증한 후 서버의 URL/최소 호환 번호 변경. 기존 APK는 새 URL을 검증에서 거부하므로 단독 서버 변경 금지. QA Debug 서명에서 정식 서명으로 전환할 때 기기 업데이트/재설치와 OAuth/Firebase 지문을 별도 인수한다.
+  - 변경/영향/롤백 — 검토 기록만 추가. 코드는 변경하지 않았고 APK·서버·DB·기기는 기존 상태를 유지한다.
+
+## 2026-12-06 Android 직접 배포 APK의 강제 업데이트 동선 검토
+
+- [DONE] (FE/검토) 사용자 질문에 따라 앱 호환 번호가 서버 최소값보다 낮을 때의 플랫폼별 업데이트 동선을 대조했다.
+  - 확인 — 운영 공개 정책 응답은 IOS/ANDROID 모두 최소 호환 번호 2. iOS URL은 App Store, Android URL은 Google Play의 `com.hspark.shiftmate` 상세 페이지다. AppUpdateGate는 검증된 URL을 externalApplication으로 열고 복귀 또는 다시 확인 시 정책을 재조회한다. 현재 Release 앱 내부 호환 번호는 2로 APK 빌드 번호와 별개다.
+  - 제한 — 앱의 AppUpdatePolicy 및 서버 AppVersionPolicyService에서 Android URL은 지정된 Play Store URL만 허용한다. 자사 HTTPS APK 다운로드 경로를 지원하려면 FE·BE 허용목록 변경 및 새 Android APK 사전 배포가 필요하다. 기존 빌드3은 새 다운로드 URL을 파싱하지 못하므로 서버 주소를 단독 변경해 강제 업데이트하면 안 된다.
+  - 변경·영향/롤백 — 조사 기록만 추가. 코드/서버 정책/DB/사용자 기기 변경 없음.
+
+## 2026-12-03 Android 푸시 미수신 실기기 조사
+
+- [DONE] (FE/푸시) Galaxy A31 Android 12에서 푸시 미수신 조사 및 사용자 수신 확인 (2026-12-06).
+  - 목적 — FCM 발급/서버 등록/기기 알림 설정을 분리해 수신 장애 원인을 확인한다.
+  - 확인 — 빌드 3의 Android API 31 실기기 `POST_NOTIFICATION: ignore`, NotificationManager 앱 설정 `allowNoti=false`로 앱 전체 알림이 꺼져 있음. `shiftmate_high` 채널은 importance=4 및 삭제/차단 아님. 기기 등록 `PUT /devices/current`는 200 응답. FlutterFire SDK의 Android 13 미만 requestPermission은 시스템 권한을 요청하지 않고 기존 설정만 조회한다. 이 상태에서는 정상 토큰 전송 및 표시를 기대할 수 없다.
+  - 후속 확인 — 사용자 확인 후 최신 AppOps는 기본 allow로 바뀌었으며 Samsung의 별도 dump 항목은 false를 유지하여 이를 단독 권한 판정으로 쓰지 않는다. FCM native log의 `FIS_AUTH_ERROR`와 Firebase Installations 인증 실패를 확인했다(23:44). 읽기 전용 Firebase 관리 API로 운영 Android package·app ID·project ID·sender ID·API key가 앱 설정과 모두 일치함을 확인했다. API key restriction/Service Usage 조회는 IAM 권한 부족으로 미확인이다.
+  - 후속 조치 — 23:45 실기기 로그에 카카오 로그인 및 기기 등록 200이 다시 나타났다. 최근 Android 빌드3 운영 기기 집계에 권한 true·token 존재·active 기기 2대, push delivery SENT 3건이 확인됐다(FCM 수락이지 실기기 표시 성공은 아님). 개별 기기/계정으로 연결해 판단하지 않았다. 앱 데이터 삭제 없이 재시작하여 새 로그인 및 새 알림 이벤트를 사용자에게 요청했다. 새 수신 로그는 미관측이다.
+  - 영향/롤백 — 코드·DB·서버 설정 변경 없음. 사용자가 기기 설정에서 알림을 끌 수 있다. 실제 토큰 및 알림 원문은 조회하지 않았다.
+  - 최종 — 2026-12-06 사용자가 Android 푸시 정상 수신을 확인했다. 별도 APK 빌드4 및 푸시 코드 변경 없이 종료했다.
+
 ## 2026-12-03 Android 카카오 OAuth 복귀 크래시 수정
 
 - [DONE] (FE/Android) Android APK의 카카오 인증 결과를 받는 Activity가 APK에 없어 발생하는 ClassNotFoundException을 수정했다.
