@@ -1,5 +1,11 @@
 # 프로젝트 컨텍스트
 
+## iOS 배포용 1.2.0 (2) (2026-12-01)
+
+- 현재 작업 트리의 문의 게시판 변경과 문의 작성 시 기본으로 켜지는 **공개** 스위치를 포함해 iOS App Store용 IPA를 만들었다. 앱과 위젯은 `1.2.0 (2)`, 설정의 표시 버전은 `v1.2.0`, API 호환 번호는 2다.
+- `build/ios/ipa/ShiftMate.ipa`는 업로드용 서명 패키지이고 `build/ios/archive/Runner.xcarchive`는 앱·위젯과 디버그 심볼을 포함한다. `1.2.0 (1)`과 `1.1.2 (1)`의 산출물은 각각 `build/ios/releases/1.2.0-1/`과 `build/ios/releases/1.1.2-1/`에 보존했다.
+- [1.2.0 출시 기록](releases/1.2.0.md)에는 기존 Flutter·Xcode와 운영 설정 및 Apple 서명을 사용한 빌드 명령, 네이버 SDK 심볼 보완, SHA-256과 롤백 절차가 있다. Xcode나 Transporter에 넘길 파일을 대조할 때 사용한다.
+
 ## 게시판 이용 규칙과 신고·차단 메뉴 (2026-12-01, ADR-0125)
 
 - 고객 지원 게시판의 **이용 규칙 보기** 링크로 서버가 제공한 HTTPS 페이지를 연다. 공개 게시판과 내 문의의 상단에 제공하며, 짧은 화면에서는 상단 문서 아이콘으로 연다.
@@ -40,7 +46,7 @@
 
 - 로컬 App Store IPA의 앱·위젯 버전은 `1.1.1 (2)`이며, 설정의 표시 버전은 `v1.1.1`이다. API 호환 번호는 2다. 설정 행 높이와 한 줄 위젯 변경을 포함한다.
 - [1.1.1 출시 기록](releases/1.1.1.md)은 Flutter·Xcode와 Apple 배포 서명을 사용한 빌드의 재현 명령, 검증 결과, 해시 및 롤백 자료를 정리한다. 로컬 IPA를 Transporter에 전달하기 전에 대상 버전과 해시를 대조할 때 사용한다.
-- 최신 IPA와 Archive는 각각 `build/ios/ipa/ShiftMate.ipa`, `build/ios/archive/Runner.xcarchive`다. 직전 1.1.1 (1)은 `build/ios/releases/1.1.1-1/`, 이전 1.1.0 (10)은 `build/ios/releases/1.1.0-10/`에 보존했다.
+- 1.1.1 (2)는 `build/ios/releases/1.1.1-2/`, 직전 1.1.1 (1)은 `build/ios/releases/1.1.1-1/`, 이전 1.1.0 (10)은 `build/ios/releases/1.1.0-10/`에 보존했다.
 
 ## 출근 알람 포함 배포용 1.1.0(10) (2026-11-24)
 

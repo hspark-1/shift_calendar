@@ -1,5 +1,16 @@
 # 작업 로그
 
+## 2026-12-01 iOS 1.2.0 (2) 배포 빌드
+
+- [DONE] (iOS) 현재 작업 트리로 App Store용 1.2.0 (2)를 빌드했다.
+  - 목적 — 문의 작성의 공개 기본값 변경을 포함한 현재 앱의 서명된 제출 파일을 생성한다.
+  - 변경·영향 — `pubspec.yaml`을 `1.2.0+2`로 올리고 운영 `.env`로 Archive와 IPA를 생성했다. 네이버 SDK 심볼을 Archive에 추가해 재내보냈다. 앱·위젯 표시 버전은 `1.2.0`, API 호환 번호는 2다.
+  - 검증 — 전체 Flutter 테스트 763건 통과·기존 1건 건너뜀, 변경 Dart 파일 7개의 정적 분석 진단 0건. 앱·위젯의 버전과 배포 서명, 운영 설정, ZIP CRC와 dSYM을 검증했다. 최종 IPA에 네이버 SDK 심볼이 포함됐다. 기존 기본 시작 이미지 경고 1건이 남아 있다.
+  - 파일 — IPA, Archive, SHA-256과 재현 명령은 [1.2.0 배포 기록](releases/1.2.0.md)에 있다. [버전 정책](APP_VERSION_POLICY.md)과 [제출 체크리스트](APP_STORE_RELEASE_CHECKLIST.md)에 빌드 번호를 반영했다.
+  - 로컬 검증 자료 — `/private/tmp/shiftmate-1.2.0-2/export_symbols.sh`는 Xcode와 CocoaPods의 dSYM을 사용한다. `verify_release.py`는 macOS의 `codesign`, `security`, `dwarfdump`로 산출물을 확인한다. 저장소 루트에서 `python3 /private/tmp/shiftmate-1.2.0-2/verify_release.py`로 재검증할 수 있다. 빌드·내보내기·테스트·검증 로그는 같은 임시 디렉터리에 있다.
+  - 롤백 — `pubspec.yaml`을 `1.2.0+1`로 되돌리고 `build/ios/releases/1.2.0-1/`의 검증된 IPA와 Archive를 사용한다. 버전과 제출 문서의 유효 빌드 번호를 함께 복구한다.
+  - 다음 — App Store Connect 업로드와 실기기 인수.
+
 ## 2026-12-01 문의 작성 공개 스위치 기본값
 
 - [DONE] (FE/UI) 새 문의의 공개 스위치를 기본으로 켜고 라벨을 ‘공개’로 고정했다.
@@ -8,6 +19,17 @@
   - 파일 — [문의 작성](../lib/features/support_board/presentation/support_compose_page.dart) · [게시판 테스트](../test/features/support_board/support_board_test.dart) · [ADR-0126](DECISIONS.md#adr-0126-문의-작성의-공개-스위치를-기본으로-켠다).
   - 검증 — 390px의 켜짐·꺼짐 화면, 고정 라벨, 기본 공개 제출과 끈 상태의 비공개 제출·재시도를 확인했다. 게시판 15건과 Flutter 전체 763건 통과·기존 1건 건너뜀. 변경 범위 정적 분석 진단 0건.
   - 롤백 — 이번 공개 기본값과 라벨, 관련 테스트·문서를 되돌린다.
+
+## 2026-12-01 iOS 1.2.0 (1) 배포 빌드
+
+- [DONE] (iOS) 현재 작업 트리를 App Store용 1.2.0 (1)로 빌드했다.
+  - 목적 — 사용자 요청 버전으로 서명된 IPA와 Archive를 생성한다.
+  - 변경·영향 — `pubspec.yaml`을 `1.2.0+1`, 설정의 표시 버전을 `v1.2.0`으로 맞췄다. 게시판 변경이 포함된 운영 Release 빌드이며 API 호환 번호는 2다. 일치하는 네이버 SDK 심볼을 Archive에 추가해 IPA를 다시 내보냈다.
+  - 검증 — Flutter 전체 763건 통과·기존 1건 건너뜀, 변경 Dart 파일 7개의 정적 분석 진단 0건. 앱·위젯 버전과 서명·프로비저닝·운영 설정·ZIP CRC·dSYM UUID를 검증했다. 최종 IPA에 NidCore 심볼이 포함되고 심볼 누락 경고가 사라졌다. 기본 시작 이미지 경고 1건이 남아 있다.
+  - 파일 — IPA, Archive, 재현 명령, 최종 SHA-256과 인수 범위를 기록했다. [1.2.0 배포 기록](releases/1.2.0.md)
+  - 로컬 검증 자료 — `/private/tmp/shiftmate-1.2.0-1-verify.py`는 Python과 macOS `codesign`, `security`, `dwarfdump`에 의존한다. 저장소 루트에서 `python3 /private/tmp/shiftmate-1.2.0-1-verify.py`로 산출물을 검증한다. 같은 이름 앞부분의 `build.log`, `tests.log`, `analyze.log`와 `export.wIMA1U/verification.log`는 해당 명령의 기록이다.
+  - 롤백 — 이번 버전값과 릴리스 문서 변경을 되돌리고 `build/ios/releases/1.1.2-1/`의 검증된 보존본을 사용한다.
+  - 다음 — App Store Connect 업로드와 실기기 인수.
 
 ## 2026-12-01 게시판 이용 규칙과 신고·차단 기능 노출
 
