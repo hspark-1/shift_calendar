@@ -14,6 +14,7 @@ import 'package:shift_mate/features/app_update/application/app_update_controller
 import 'package:shift_mate/features/calendar/data/models/shift_type_api_model.dart';
 import 'package:shift_mate/features/calendar/data/services/work_shift_service.dart';
 import 'package:shift_mate/features/calendar/presentation/widgets/shift_type_form_modal.dart';
+import 'package:shift_mate/features/home_widget/application/widget_sync_coordinator.dart';
 import 'package:shift_mate/features/shift_alarm/application/shift_alarm_coordinator.dart';
 import 'package:shift_mate/features/shift_alarm/data/shift_alarm_journal.dart';
 import 'package:shift_mate/features/shift_alarm/data/shift_alarm_platform.dart';
@@ -27,6 +28,13 @@ import 'package:shift_mate/features/auth/presentation/providers/auth_provider.da
 import 'package:shift_mate/main.dart' show AuthWrapper, ShiftMateApp;
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
+
+void _testIosWidgets(String description, WidgetTesterCallback callback) =>
+    testWidgets(
+      description,
+      callback,
+      variant: const TargetPlatformVariant({TargetPlatform.iOS}),
+    );
 
 const _three = ShiftAlarmSettings(enabled: true, repeat_count: 3);
 
@@ -875,7 +883,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('알람만 끄고 저장하면 상세와 근무 시간을 생략한다', (tester) async {
+  _testIosWidgets('알람만 끄고 저장하면 상세와 근무 시간을 생략한다', (tester) async {
     final shift = ShiftTypeApiModel(
       shiftTypeId: 'type',
       code: 'D',
@@ -919,7 +927,7 @@ void main() {
     });
   });
 
-  testWidgets('설정의 알람 토글은 실제 권한을 보이고 시스템 설정으로 이동한다', (tester) async {
+  _testIosWidgets('설정의 알람 토글은 실제 권한을 보이고 시스템 설정으로 이동한다', (tester) async {
     final h = _Harness()..platform.permission = ShiftAlarmAuthorization.denied;
     final text_scale = ValueNotifier(1.0);
     addTearDown(text_scale.dispose);
@@ -1056,7 +1064,7 @@ void main() {
     );
   });
 
-  testWidgets('설정에서 실제 기기 알람 목록을 열고 오류 후 재조회한다', (tester) async {
+  _testIosWidgets('설정에서 실제 기기 알람 목록을 열고 오류 후 재조회한다', (tester) async {
     final h = _Harness()
       ..work = [
         for (var day = 25; day <= 29; day++)
@@ -1133,7 +1141,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('시간 지정을 끄면 알람을 숨기고 저장에서 알람 설정을 생략한다', (tester) async {
+  _testIosWidgets('시간 지정을 끄면 알람을 숨기고 저장에서 알람 설정을 생략한다', (tester) async {
     final shift = ShiftTypeApiModel(
       shiftTypeId: 'type',
       code: 'D',
@@ -1184,7 +1192,7 @@ void main() {
     });
   });
 
-  testWidgets('선행 시간 휠, 반복 없음~4회, 1~10분 간격과 전날 미리보기', (tester) async {
+  _testIosWidgets('선행 시간 휠, 반복 없음~4회, 1~10분 간격과 전날 미리보기', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final shift = ShiftTypeApiModel(
@@ -1320,7 +1328,139 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('폼 미리보기와 지원되지 않은 토글', (tester) async {
+  testWidgets(
+    'Android에서 실제 알람·위젯 provider는 동기화와 채널을 호출하지 않는다',
+    (tester) async {
+      final dio = Dio();
+      var requests = 0;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            requests++;
+            handler.reject(DioException(requestOptions: options));
+          },
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [dioProvider.overrideWithValue(dio)],
+      );
+      addTearDown(container.dispose);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var native_calls = 0;
+      for (final name in [
+        'home_widget',
+        'shiftmate/shift_alarm',
+        'shiftmate/shift_alarm_events',
+      ]) {
+        final channel = MethodChannel(name);
+        messenger.setMockMethodCallHandler(channel, (_) async {
+          native_calls++;
+          return true;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      }
+
+      final alarms = container.read(shiftAlarmProvider.notifier);
+      final widgets = container.read(widgetSyncCoordinatorProvider);
+      expect(container.read(shiftAlarmProvider).supported, isFalse);
+      expect(widgets.enabled, isFalse);
+      await alarms.requestInitialAuthorization();
+      alarms.setSession('owner', 'Asia/Seoul');
+      await alarms.sync();
+      alarms.onDataChanged();
+      await alarms.endSession();
+      await widgets.setSession(owner_id: 'owner', timezone: 'Asia/Seoul');
+      await widgets.sync(force: true);
+      await widgets.setSession();
+
+      expect(requests, 0);
+      expect(native_calls, 0);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
+  testWidgets(
+    'Android에서는 기존 서버 알람 설정이 있어도 편집·테스트를 노출하거나 전송하지 않는다',
+    (tester) async {
+      final shift = ShiftTypeApiModel(
+        shiftTypeId: 'type',
+        code: 'D',
+        name: '데이',
+        startTime: '08:30:00',
+        endTime: '16:30:00',
+        crossesMidnight: false,
+        durationMinutes: 480,
+        alarm_settings: _three,
+      );
+      UpdateShiftTypeRequest? submitted;
+      var test_calls = 0;
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: AppTheme.lightTheme,
+          home: ShiftTypeFormModal(
+            shiftType: shift,
+            existingTypes: [shift],
+            // 플랫폼 차단은 서버/기기 상태가 잘못 지원 가능으로 표시되어도 적용한다.
+            alarm_state: const ShiftAlarmState(
+              supported: true,
+              server_ready: true,
+            ),
+            on_alarm_test: (_, _) async {
+              test_calls++;
+            },
+            onUpdate: (request) async {
+              submitted = request;
+              return '테스트 응답';
+            },
+          ),
+        ),
+      );
+      expect(find.text('출근 알람'), findsNothing);
+      expect(find.byKey(const Key('shift_alarm_enabled')), findsNothing);
+      expect(find.text('테스트 알람'), findsNothing);
+      await tester.tap(find.byKey(const Key('shift_type_complete_button')));
+      await tester.pumpAndSettle();
+      expect(submitted?.alarm_changes, isEmpty);
+      expect(submitted?.toJson(), {
+        'code': 'D',
+        'name': '데이',
+        'start_time': '08:30:00',
+        'end_time': '16:30:00',
+      });
+      expect(test_calls, 0);
+      expect(tester.takeException(), isNull);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
+  testWidgets(
+    'Android 설정에서는 근무 패턴만 유지하고 알람 메뉴를 숨긴다',
+    (tester) async {
+      final h = _Harness();
+      await h.app.read(authProvider.notifier).checkAuthStatus();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: h.app,
+          child: const CupertinoApp(home: SettingsPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('근무 패턴 설정'), findsOneWidget);
+      expect(find.text('출근 알람 권한'), findsNothing);
+      expect(find.text('예약된 알람'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('shift-alarm-permission-switch')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
+  _testIosWidgets('폼 미리보기와 지원되지 않은 토글', (tester) async {
     final shift = ShiftTypeApiModel(
       shiftTypeId: 'type',
       code: 'D',

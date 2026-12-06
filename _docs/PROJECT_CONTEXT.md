@@ -1,5 +1,13 @@
 # 프로젝트 컨텍스트
 
+## Android 최초 APK 지원 범위 (2026-12-03, ADR-0127)
+
+- **Behavior change**: Android에서는 출근 알람 권한·예약 목록과 근무 타입의 출근 알람 편집/테스트를 숨긴다. 기존 근무 패턴·캘린더·인앱 알림·FCM·Firebase Phone Auth 경로를 유지한다. iOS는 기존 WidgetKit 및 iOS 26+ AlarmKit 조건을 그대로 적용한다.
+- `lib/core/platform/platform_capabilities.dart`의 `PlatformCapabilities.home_screen_widgets`와 `PlatformCapabilities.system_alarms`가 출시 플랫폼을 결정한다. Flutter foundation의 `defaultTargetPlatform` 및 `kIsWeb`에 의존하고, 각각 WidgetSyncCoordinator와 IosShiftAlarmPlatform, 설정 UI 및 ShiftTypeFormModal에서 사용한다. 향후 Android 네이티브 구현을 추가할 때 지원 여부와 실제 OS/권한 검사는 분리한다.
+- Android는 `alarm_changes`를 빈 맵으로 저장해 기존 계정의 알람 설정을 단순 근무 편집으로 덮어쓰지 않는다. 기존 근무 시간·색상·코드·이름 CRUD 계약은 유지한다. 시스템 예약은 기기별이며 iOS 위젯·예약 데이터에 Android가 직접 접근하지 않는다.
+- Android: applicationId `com.hspark.shiftmate`, minSdk 24, main manifest의 INTERNET·POST_NOTIFICATIONS와 FCM channel `shiftmate_high`를 사용한다. Release는 Production API/Firebase 정의를 사용한다. 현 Gradle Release의 Debug 서명은 설치용 QA이며 공개 배포 서명과 구분한다. FCM 서버/클라이언트의 Android 지원 코드를 확인했으며 실제 로그인·토큰·전달은 별도 인수한다.
+- Android QA APK는 사용자 직접 적용한 www 운영 Nginx의 `https://www.shiftmate.co.kr/download/ShiftMate-X.Y.Z-N-android.apk` 버전별 제한 경로를 통해 제공한다. 실제 파일·원본 해시·공개 HEAD·기존 health를 [출시 기록](releases/1.2.0.md)에 대조했다. 정식 Android 서명 및 OAuth 실제 로그인은 아직 인수 전이다.
+
 ## iOS 배포용 1.2.0 (2) (2026-12-01)
 
 - 현재 작업 트리의 문의 게시판 변경과 문의 작성 시 기본으로 켜지는 **공개** 스위치를 포함해 iOS App Store용 IPA를 만들었다. 앱과 위젯은 `1.2.0 (2)`, 설정의 표시 버전은 `v1.2.0`, API 호환 번호는 2다.

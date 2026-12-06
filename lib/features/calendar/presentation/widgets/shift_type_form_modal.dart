@@ -3,6 +3,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../data/models/shift_type_api_model.dart';
 import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
@@ -106,7 +107,11 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
       ? _original_alarm.copyWith(enabled: false)
       : _alarm_settings;
 
+  bool get _show_alarm =>
+      PlatformCapabilities.system_alarms && widget.alarm_state != null;
+
   bool get _can_edit_alarm =>
+      _show_alarm &&
       widget.alarm_state?.can_edit == true &&
       (widget.shiftType == null || widget.shiftType?.alarm_settings != null);
   final _name_section_key = GlobalKey();
@@ -361,7 +366,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
       final changed_alarm = _saved_alarm_settings
           .changesFrom(_original_alarm)
           .isNotEmpty;
-      _alarm_error = !_has_time
+      _alarm_error = !_has_time || !_show_alarm
           ? null
           : changed_alarm && !_can_edit_alarm
           ? '서버 알람 설정을 확인한 뒤 다시 저장해 주세요.'
@@ -537,7 +542,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                               _buildColorRow(),
                               const SizedBox(height: 20),
                               _buildTimeCard(),
-                              if (_has_time && widget.alarm_state != null) ...[
+                              if (_has_time && _show_alarm) ...[
                                 const SizedBox(height: 20),
                                 ShiftAlarmFormSection(
                                   key: _alarm_section_key,

@@ -1,5 +1,24 @@
 # 작업 로그
 
+## 2026-12-03 Android APK 웹 다운로드 배포
+
+- [DONE] (운영) 사용자 직접 적용으로 기존 www.shiftmate.co.kr의 버전별 APK 다운로드 경로를 제공한다.
+  - 목적 — 설치 테스트 사용자가 HTTPS 다운로드 링크로 동일 APK를 받을 수 있도록 한다.
+  - 변경·영향 — 기존 www 전용 Nginx server 설정에 정확히 한 APK location만 추가한다. 지원·개인정보·API는 유지하고 파일 해시·다운로드 헤더를 확인한다.
+  - 테스트/롤백 — 배포 전 HTTPS 지원·개인정보, 운영/Stage health 및 다운로드 404 확인. APK SHA-256 대조, Nginx 설정 검사·reload·외부 HTTPS 다운로드 검증. 전용 location 및 파일만 제거/원복한다.
+  - 준비 완료 — 기존 SSH 접속을 확인했다. 운영 www vhost는 `/etc/nginx/sites-available/shiftmate-www`이며 지원·개인정보 exact location과 그 외 404를 반환한다. 운영 파일/설정은 root 소유로, 비대화형 sudo가 허용되지 않는다. [1.2.0 Android 배포 기록](releases/1.2.0.md)에 기록한 비공개 준비 폴더에 APK와 검토 후 적용할 제한된 배포 스크립트를 업로드하고 원본 SHA-256 일치·Python 구문 검증을 완료했다.
+  - 적용 확인 — 사용자 직접 적용한 www vhost에는 정규식으로 `ShiftMate-X.Y.Z-N-android.apk` 파일명만 허용하는 재사용 다운로드 경로가 있다. autoindex off, disable_symlinks on, GET/HEAD 제한, no-store 및 nosniff를 확인했다. 디렉터리 root:root 755, APK root:root 644, 서버 파일 SHA-256 원본과 일치. 외부 HEAD 200 및 APK MIME/attachment/65,327,462 bytes 확인, 지원·개인정보·운영/Stage health 200. APK 전체 외부 GET 재검사는 수행하지 않고 서버 원본 해시로 검증했다.
+
+## 2026-12-03 Android APK 지원 검토 및 빌드
+
+- [DONE] (FE/Android) 기존 FCM 푸시는 유지하고 홈 위젯·시스템 출근 알람만 비활성화한 Android `1.2.0+2` 설치·QA용 APK 생성.
+  - 목적 — 사용자 확인에 따라 Android에서 미지원 기능을 숨기되 기존 iOS 기능과 계정별 서버 알람 설정, 푸시 및 전화 인증을 보존한다.
+  - 변경·영향 — [플랫폼 지원 정책](../lib/core/platform/platform_capabilities.dart) (Flutter foundation, 홈/알람 출시 여부), 위젯 coordinator와 AlarmKit bridge의 기존 iOS 제한을 이 정책에 연결했다. 설정의 출근 알람 권한·예약 목록, 근무 타입 폼의 알람 UI 및 설정 payload를 Android에서 제외하고 Android main manifest에 INTERNET을 명시했다. FCM·Firebase 인증·API/DB 계약은 변경하지 않았다. 서버 코드의 ANDROID 기기 등록과 FCM android channel/notification payload를 확인했다.
+  - 테스트 — 전체 Flutter 테스트 765건 통과·기존 1건 건너뜀 (기본 기능 플래그 및 테스트 Stage Kakao define). 최종 Android provider no-op 테스트 추가 후 관련 89건 통과, 변경 Dart 6개 분석 진단 0건. APK 서명/manifest/ZIP/버전 검증 및 API 34 에뮬레이터 신규 설치·로그인 화면·운영 버전 정책 200·명시적 Firebase 초기화를 확인했다. 실제 로그인 및 FCM 수신은 인수 전이다.
+  - 파일 — [ADR-0127](DECISIONS.md#adr-0127-android에서는-기존-fcm을-유지하고-ios-전용-위젯과-시스템-알람을-숨긴다), [Android 빌드 및 검증 기록](releases/1.2.0.md#android-빌드-2-2026-12-03-설치qa용), `build/android/releases/1.2.0-2/ShiftMate-1.2.0-2-android.apk` (Release 모드, Debug 서명).
+  - 롤백 — 이번 정책/호출/UI·manifest·테스트·문서 변경만 되돌린다. 기존 iOS 파일과 사용자 작업 트리 변경은 보존했다.
+- [TODO] (Android 출시 인수) 정식 출시 서명 확정과 실제 인증서 기반 OAuth·Firebase Phone Auth 구성, 네이버 Android SDK 민감정보 로그 제거/검토, 가입 및 로그인·FCM 기기 등록/수신/탭 이동 실기기 인수. 별도 Android 홈 위젯·시스템 알람은 후속 구현이다.
+
 ## 2026-12-01 iOS 1.2.0 (2) 배포 빌드
 
 - [DONE] (iOS) 현재 작업 트리로 App Store용 1.2.0 (2)를 빌드했다.

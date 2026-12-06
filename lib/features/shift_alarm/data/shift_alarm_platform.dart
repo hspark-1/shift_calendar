@@ -1,8 +1,8 @@
 // ignore_for_file: constant_identifier_names, non_constant_identifier_names
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/theme/app_theme.dart';
 import '../domain/shift_alarm_schedule.dart';
 
@@ -154,7 +154,7 @@ class IosShiftAlarmPlatform implements ShiftAlarmPlatform {
   static const _events = EventChannel('shiftmate/shift_alarm_events');
 
   @override
-  bool get is_ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get is_ios => PlatformCapabilities.system_alarms;
 
   @override
   Stream<Object?> get changes => _events.receiveBroadcastStream();

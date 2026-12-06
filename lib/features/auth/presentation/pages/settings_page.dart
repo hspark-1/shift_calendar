@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/privacy_policy.dart';
 import '../../../../core/widgets/profile_image.dart';
@@ -265,7 +266,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   title: '근무 패턴 설정',
                   onTap: _openShiftPatternSettings,
                 ),
-                if (user != null && !auth_state.requires_profile_setup) ...[
+                if (PlatformCapabilities.system_alarms &&
+                    user != null &&
+                    !auth_state.requires_profile_setup) ...[
                   _buildAlarmPermissionRow(),
                   _buildSettingsRow(
                     icon: CupertinoIcons.list_bullet,

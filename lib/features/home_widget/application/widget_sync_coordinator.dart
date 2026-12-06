@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../calendar/data/models/event_api_model.dart';
 import '../../calendar/data/services/calendar_service.dart';
 import '../data/home_widget_store.dart';
@@ -26,7 +27,7 @@ final widgetSyncCoordinatorProvider = Provider<WidgetSyncCoordinator>((ref) {
   // 같은 인증 Dio만 공유해 provider 의존성이 순환하지 않게 한다.
   final service = CalendarService(ref.watch(dioProvider));
   final coordinator = WidgetSyncCoordinator(
-    enabled: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
+    enabled: PlatformCapabilities.home_screen_widgets,
     store: IosHomeWidgetStore(),
     loader: ({required start_date, required end_date}) async {
       final response = await service.getCalendarRange(
