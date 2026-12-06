@@ -1,5 +1,89 @@
 # 작업 로그
 
+## 2026-12-01 문의 작성 공개 스위치 기본값
+
+- [DONE] (FE/UI) 새 문의의 공개 스위치를 기본으로 켜고 라벨을 ‘공개’로 고정했다.
+  - 목적 — 스위치에 붙은 문구가 상태에 따라 바뀌면서 의미가 뒤집혀 보이는 문제를 해결한다.
+  - 변경·영향 — **Behavior change**로 새 문의 작성은 **공개**가 켜진 상태에서 시작한다. 라벨은 켜짐·꺼짐 모두 **공개**를 표시한다. 켜서 보내면 운영자 승인 대기, 끄고 보내면 비공개로 접수한다. 현재 1.2.0 (1) IPA는 이 변경 전에 생성했다.
+  - 파일 — [문의 작성](../lib/features/support_board/presentation/support_compose_page.dart) · [게시판 테스트](../test/features/support_board/support_board_test.dart) · [ADR-0126](DECISIONS.md#adr-0126-문의-작성의-공개-스위치를-기본으로-켠다).
+  - 검증 — 390px의 켜짐·꺼짐 화면, 고정 라벨, 기본 공개 제출과 끈 상태의 비공개 제출·재시도를 확인했다. 게시판 15건과 Flutter 전체 763건 통과·기존 1건 건너뜀. 변경 범위 정적 분석 진단 0건.
+  - 롤백 — 이번 공개 기본값과 라벨, 관련 테스트·문서를 되돌린다.
+
+## 2026-12-01 게시판 이용 규칙과 신고·차단 기능 노출
+
+- [DONE] (FE/UI) 신고·숨기기·차단 관리 진입을 임시로 숨기고 이용 규칙 링크를 추가했다.
+  - 목적 — 현재 제공할 게시판 동작을 정리하고 작성 전에도 이용 규칙을 바로 열 수 있게 한다.
+  - 변경·영향 — **Behavior change**로 기본 빌드의 공개 글 상세 옵션에서 신고·작성자 숨기기를, 답변에서 개발자 답변 신고를, 설정에서 차단 관리 행을 숨겼다. 공개 게시판과 내 문의 헤더에 **이용 규칙 보기**를 추가해 기능 조회가 제공한 HTTPS 주소를 외부 브라우저에서 연다. 읽기 전용에서도 서버가 제공한 링크를 표시한다.
+  - 파일 — [노출 플래그](../lib/core/constants/app_constants.dart) · [설정](../lib/features/auth/presentation/pages/settings_page.dart) · [게시판](../lib/features/support_board/presentation/support_board_page.dart) · [문의 상세](../lib/features/support_board/presentation/support_detail_page.dart) · [게시판 테스트](../test/features/support_board/support_board_test.dart).
+  - 검증 — 390px 화면에서 헤더 링크를 렌더링했다. 동의 전 링크 열기, 짧은 화면의 접근성 이름, 기본 숨김, 플래그를 켠 확인용 빌드의 신고와 차단·해제를 확인했다. 두 설정에서 게시판 15건씩 통과했고 Flutter 전체 763건 통과·기존 1건 건너뜀. 변경 범위 정적 분석 진단 0건.
+  - 롤백 — 이번 노출 플래그, 헤더 링크와 관련 테스트·문서를 되돌린다.
+
+- [TODO] (FE/UI) 게시판 신고와 차단 관련 메뉴를 후속 개발에서 재검토한다.
+  - 범위 — 개발자 답변 신고, 문의 상세 옵션의 글·작성자 신고 및 작성자 숨기기, 설정의 게시판 차단 관리와 기존 차단 해제 동선. [후속 개발 세부 사항](SUPPORT_BOARD_FRONTEND_IMPLEMENTATION_PLAN.md#신고와-차단-후속-개발)
+
+## 2026-12-01 문의 게시판 탭과 목록 색상 대비
+
+- [DONE] (FE/UI) 좌우 스와이프를 되돌리고 색상 대비로 고정 헤더와 문의 목록을 구분했다.
+  - 목적 — 탭 전환을 명시적인 선택으로 되돌리고 목록 영역을 쉽게 알아볼 수 있게 한다.
+  - 변경·영향 — **Behavior change**로 게시판의 가로 페이지 전환을 제거했다. 선택한 탭·유형에 따른 세로 목록을 표시한다. 흰색 고정 헤더와 연회색 스크롤 배경을 구분하고 문의는 흰색 목록 안에 묶었다. [Apple 그룹 목록 배경](https://developer.apple.com/documentation/uikit/uicolor/systemgroupedbackground) · [Material 3 배경 대비 예제](https://developer.android.com/codelabs/jetpack-compose-theming)
+  - 파일 — [게시판](../lib/features/support_board/presentation/support_board_page.dart) · [공용 UI](../lib/features/support_board/presentation/support_board_widgets.dart) · [게시판 테스트](../test/features/support_board/support_board_test.dart).
+  - 검증 — 양쪽 목록에서 가로 드래그와 탭 선택, 세로 스크롤·새로고침·유형 복원을 검증했다. 390px의 공개 게시판·스크롤 후·내 문의를 렌더링했다. 게시판 15건과 Flutter 전체 763건 통과·기존 1건 건너뜀. 변경 범위 정적 분석 진단 0건.
+  - 롤백 — 이번 탭 전환·목록 표면 변경과 관련 테스트·문서를 되돌린다.
+
+## 2026-12-01 문의 게시판 스와이프와 카드 스타일 복구
+
+- [DONE] (FE/UI) 문의 목록의 이전 스타일을 복구하고 좌우 스와이프로 탭을 전환할 수 있게 했다.
+  - 목적 — 고정 헤더 아래에서 공개 게시판과 내 문의를 손가락으로 넘겨볼 수 있게 한다.
+  - 변경·영향 — 개별 카드 테두리와 간격, 목록의 회색 배경, 헤더 아래 구분선을 되돌렸다. **Behavior change**로 목록에서 좌우 스와이프를 제공하고 선택한 탭과 공개 유형 필터를 동기화한다.
+  - 파일 — [게시판](../lib/features/support_board/presentation/support_board_page.dart) · [공용 화면과 문의 카드](../lib/features/support_board/presentation/support_board_widgets.dart) · [게시판 테스트](../test/features/support_board/support_board_test.dart).
+  - 검증 — 390px 공개 게시판과 스와이프 후 내 문의의 PNG가 카드 스타일 변경 전 파일과 각각 일치했다. 세로 스크롤·당겨 새로고침, 양방향 전환, 빈 목록, 유형 복원과 탭 선택을 검증했다. 게시판 15건과 Flutter 전체 763건 통과·기존 1건 건너뜀. 변경 범위 정적 분석 진단 0건.
+  - 롤백 — 이번 좌우 전환과 카드 스타일 복구, 관련 테스트·문서 변경을 되돌린다.
+
+## 2026-12-01 문의 카드와 목록 배경 구분
+
+- [DONE] (FE/UI) 게시판의 고정 헤더, 목록 배경, 개별 문의 카드의 경계를 구분했다.
+  - 목적 — 스크롤할 때도 각 문의의 시작과 끝을 쉽게 알아볼 수 있게 한다.
+  - 변경·영향 — 고정 헤더 아래에 구분선을 넣고 목록 배경에 `AppTheme.surface_container_low_color`를 적용했다. 공개 게시판과 내 문의의 각 카드는 공용 카드 테두리, 둥근 모서리, 8 논리px 간격을 사용한다.
+  - 파일 — [게시판](../lib/features/support_board/presentation/support_board_page.dart) · [공용 화면과 문의 카드](../lib/features/support_board/presentation/support_board_widgets.dart) · [사용 흐름](SUPPORT_BOARD_FRONTEND_IMPLEMENTATION_PLAN.md#화면과-사용-흐름).
+  - 검증 — 공개 게시판의 스크롤 전후와 내 문의를 390px 화면에 렌더링해 구분선 위치와 카드 경계를 확인했다. 게시판 15건과 Flutter 전체 763건 통과·기존 1건 건너뜀. 변경 범위 정적 분석 진단 0건.
+  - 롤백 — 이번 목록 구분선·배경·카드 스타일과 관련 문서를 되돌린다.
+
+## 2026-12-01 문의 게시판 헤더 고정
+
+- [DONE] (FE/UI) 게시판의 제목·탭·유형 필터를 고정하고 문의 목록만 스크롤되도록 했다.
+  - 목적 — 목록을 읽는 중에도 게시판 탭과 유형 필터를 바로 사용할 수 있게 한다.
+  - 변경·영향 — **Behavior change**로 게시판 헤더를 목록 스크롤 영역 위에 둔다. 탭이나 유형을 바꾸면 선택한 목록의 처음을 표시하고, 목록에서 당겨 새로고침한다. 높이가 짧은 화면에서는 제목과 권한이 있는 계정의 관리 버튼을 탐색 막대에 표시한다.
+  - 파일 — [게시판](../lib/features/support_board/presentation/support_board_page.dart) · [공용 화면](../lib/features/support_board/presentation/support_board_widgets.dart) · [게시판 테스트](../test/features/support_board/support_board_test.dart).
+  - 검증 — 390px 화면의 스크롤 전후를 렌더링했다. 24개 문의를 스크롤할 때 헤더와 작성 버튼의 위치, 탭·필터 전환, 새로고침, 700×320 화면의 큰 글자와 관리 버튼을 검증했다. 게시판 15건과 Flutter 전체 763건 통과·기존 1건 건너뜀. 변경 범위 정적 분석 진단 0건.
+  - 롤백 — 이번 헤더와 목록 스크롤 변경, 관련 테스트·문서를 되돌린다.
+
+## 2026-12-01 문의 공개 스위치 배치
+
+- [DONE] (FE/UI) 문의 본문 아래의 공개 스위치를 작은 한 줄로 배치했다.
+  - 목적 — 공개 범위가 작성 폼에서 차지하는 공간을 줄인다.
+  - 변경·영향 — 공개 범위 카드와 제목을 제거하고, 본문 바로 아래 오른쪽에 공개·비공개 라벨과 스위치 한 개를 배치했다. 스위치의 48 논리px 터치 높이와 시각 상태에 대응하는 접근성 라벨을 적용한다.
+  - 파일 — [문의 작성](../lib/features/support_board/presentation/support_compose_page.dart) · [게시판 테스트](../test/features/support_board/support_board_test.dart).
+  - 검증 — 공개와 비공개를 390px 화면으로 렌더링해 확인했다. 공개·비공개 전환과 제출 뒤 공개 검토 상태를 포함한 게시판 14건, Flutter 전체 762건 통과·기존 1건 건너뜀. 변경 범위 정적 분석 진단 0건.
+  - 롤백 — 이번 스위치 배치와 관련 테스트·문서를 되돌린다.
+
+## 2026-11-30 문의 공개 범위 스위치
+
+- [DONE] (FE/UI) 문의 작성에서 공개 범위를 공개·비공개 스위치로 표시했다.
+  - 목적 — 문의의 공개 여부를 한 번에 확인하고 전환할 수 있게 한다.
+  - 변경·영향 — 스위치를 끄면 ‘비공개’, 켜면 ‘공개’를 표시한다. 기본값은 비공개다. 공개를 켜면 승인 후 익명 게시를 안내한다. 내 문의 답변도 공개·비공개로 표시한다.
+  - 파일 — [문의 작성](../lib/features/support_board/presentation/support_compose_page.dart) · [문의 상세](../lib/features/support_board/presentation/support_detail_page.dart) · [게시판 테스트](../test/features/support_board/support_board_test.dart).
+  - 검증 — 스위치 양방향 전환, `BOARD`·`PRIVATE` 요청, 추가 설명의 비공개 표시, 모의 데이터 390px 렌더링과 정적 분석을 확인했다. 게시판 14건과 Flutter 전체 762건 통과, 기존 1건 건너뜀.
+  - 롤백 — 이번 스위치와 표시 문구, 관련 테스트·문서 변경을 되돌린다.
+
+## 2026-11-30 고객 지원 게시판 재설계
+
+- [DONE] (FE/UI) 문의 게시판과 작성·상세 화면의 정보 구조와 디자인을 다시 구성했다.
+  - 목적 — 공개 문의 탐색, 내 문의의 답변 확인, 새 문의 접수를 쉽게 찾을 수 있게 한다.
+  - 변경·영향 — **Behavior change**로 공개 유형을 선택 시트에 모으고 문의 작성은 하단에 배치했다. 내 문의에는 처리 상태 배지·공개 범위·최근 답변 시각을 표시한다. 작성은 공개 범위별 안내와 필드별 오류를 제공하며 상세는 문의 본문과 대화를 구분하고 글의 보조 작업을 상단 메뉴에 모았다. 진입은 설정 → 고객 지원이며 기존 인증 Dio와 서버 권한을 사용한다.
+  - 파일 — [게시판](../lib/features/support_board/presentation/support_board_page.dart) · [공용 UI](../lib/features/support_board/presentation/support_board_widgets.dart) · [작성](../lib/features/support_board/presentation/support_compose_page.dart) · [상세](../lib/features/support_board/presentation/support_detail_page.dart) · [회귀 테스트](../test/features/support_board/support_board_test.dart) · [사용 흐름](SUPPORT_BOARD_FRONTEND_IMPLEMENTATION_PLAN.md#화면과-사용-흐름) · [ADR-0124](DECISIONS.md#adr-0124-문의-목록과-작성-동작의-시각적-우선순위를-나눈다).
+  - 검증 — Flutter 전체 762건 통과·기존 1건 건너뜀. 게시판 14건과 별도 화면 렌더링, 320px 폭·글자 2배·가로 화면의 키보드 및 모션 감소 설정, 변경 범위 정적 분석과 포맷을 확인했다. Flutter 위젯 테스트와 모의 HTTP 데이터로 390px 화면을 변경 전후에 렌더링했다. PNG와 렌더링 스크립트는 임시 디렉터리 `/private/tmp/shiftmate-support-board-design`에 있으며 UI 변경 비교에 사용한다.
+  - 롤백 — 이번 게시판 화면·회귀 테스트·관련 문서 변경을 되돌린다.
+
 ## 2026-11-30 앱 게시판 관리 배포
 
 - [DONE] (iOS/FE) 고객 지원 게시판과 운영 기능을 포함한 1.1.2 (1)을 빌드해 App Store Connect로 전송했다.

@@ -3,6 +3,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/privacy_policy.dart';
 import '../application/support_board_providers.dart';
 import '../domain/support_board.dart';
@@ -126,10 +127,37 @@ class _SupportBoardHomeState extends ConsumerState<_SupportBoardHome> {
     _openDetails(post_id, submitted: true);
   }
 
+  Future<void> _pickCategory() async {
+    final selection = await selectSupportCategory(
+      context,
+      selected: _category,
+      include_all: true,
+    );
+    if (!mounted || selection == null || selection.category == _category) {
+      return;
+    }
+    setState(() => _category = selection.category);
+  }
+
+  Future<void> _refresh(SupportPostFilter filter) async {
+    ref.invalidate(supportAdminAccessProvider);
+    try {
+      final current = await ref.refresh(supportCapabilitiesProvider.future);
+      if (mounted &&
+          current.mode != SupportBoardMode.off &&
+          filter == (mine: _mine, category: _mine ? null : _category)) {
+        await ref.read(supportPostsProvider(filter).notifier).refresh();
+      }
+    } catch (_) {
+      // The capabilities provider exposes the failure in the scroll view.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final capability = ref.watch(supportCapabilitiesProvider);
-    final mode = capability.asData?.value.mode;
+    final current = capability.asData?.value;
+    final mode = current?.mode;
     final filter = (mine: _mine, category: _mine ? null : _category);
     final board_visible =
         mode == SupportBoardMode.open || mode == SupportBoardMode.readOnly;
@@ -140,140 +168,161 @@ class _SupportBoardHomeState extends ConsumerState<_SupportBoardHome> {
         ? ref.watch(supportPostsProvider(filter))
         : null;
 
-    Future<void> refresh() async {
-      ref.invalidate(supportAdminAccessProvider);
-      try {
-        final current = await ref.refresh(supportCapabilitiesProvider.future);
-        if (mounted &&
-            current.mode != SupportBoardMode.off &&
-            filter == (mine: _mine, category: _mine ? null : _category)) {
-          await ref.read(supportPostsProvider(filter).notifier).refresh();
-        }
-      } catch (_) {
-        // The capabilities provider exposes the failure in the scroll view.
-      }
-    }
+    Future<void> refresh() => _refresh(filter);
+
+    final compact = MediaQuery.sizeOf(context).height < 440;
+    final header_actions = [
+      if (current?.terms?.url case final url?)
+        Semantics(
+          link: true,
+          label: compact ? '이용 규칙 보기' : null,
+          child: CupertinoButton(
+            minimumSize: support_button_size,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            onPressed: () => openExternalPage(
+              context,
+              url: url,
+              page_name: '게시판 이용 규칙',
+              launcher: widget.launch_external,
+              use_root_navigator: false,
+            ),
+            child: compact
+                ? const ExcludeSemantics(
+                    child: Icon(CupertinoIcons.doc_text, size: 20),
+                  )
+                : Text(
+                    '이용 규칙 보기',
+                    style: AppTheme.body_medium.copyWith(
+                      color: AppTheme.primary_dark_color,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+          ),
+        ),
+      if (can_manage)
+        CupertinoButton(
+          minimumSize: support_button_size,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          onPressed: _openAdmin,
+          child: const Text('게시판 관리'),
+        ),
+    ];
 
     return SupportScaffold(
-      title: '고객 지원',
+      title: compact ? '문의 게시판' : '고객 지원',
+      trailing: compact && header_actions.isNotEmpty
+          ? Row(mainAxisSize: MainAxisSize.min, children: header_actions)
+          : null,
       on_back: widget.close,
       on_refresh: refresh,
-      slivers: [
-        if (mode == SupportBoardMode.open || can_manage)
-          SupportSection(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (mode == SupportBoardMode.open)
-                    CupertinoButton.filled(
-                      minimumSize: support_button_size,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      onPressed: _compose,
-                      child: const Text('문의 작성'),
+      scroll_key: ValueKey(filter),
+      footer: mode == SupportBoardMode.open
+          ? SupportPrimaryAction(
+              label: '문의 작성',
+              icon: CupertinoIcons.square_pencil,
+              on_pressed: _compose,
+            )
+          : null,
+      header: compact && !board_visible
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!compact)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: board_visible ? 16 : 0),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: const Text(
+                            '문의 게시판',
+                            style: AppTheme.heading_large,
+                          ),
+                        ),
+                        if (header_actions.isNotEmpty)
+                          Wrap(spacing: 12, children: header_actions),
+                      ],
                     ),
-                  if (can_manage)
-                    CupertinoButton(
-                      minimumSize: support_button_size,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      onPressed: _openAdmin,
-                      child: const Text('게시판 관리'),
+                  ),
+                if (board_visible) ...[
+                  if (mode == SupportBoardMode.readOnly)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: SupportNotice('현재 새 문의를 작성할 수 없습니다.'),
                     ),
-                ],
-              ),
-            ),
-          ),
-        if (mode == SupportBoardMode.readOnly)
-          const SupportSection(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: 16),
-              child: SupportNotice('현재 새 문의를 작성할 수 없습니다.'),
-            ),
-          ),
-        if (!board_visible)
-          SupportSection(
-            child: capability.when(
-              data: (_) => const SupportPanel(
-                child: SupportNotice('현재 앱 내 게시판을 이용할 수 없습니다.'),
-              ),
-              error: (error, _) => SupportPanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SupportNotice(supportErrorText(error), error: true),
-                    CupertinoButton(
-                      minimumSize: support_button_size,
-                      onPressed: refresh,
-                      padding: EdgeInsets.zero,
-                      child: const Text('다시 시도'),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _BoardTab(
+                            label: '공개 게시판',
+                            icon: CupertinoIcons.list_bullet,
+                            selected: !_mine,
+                            on_select: () => setState(() => _mine = false),
+                          ),
+                        ),
+                        Expanded(
+                          child: _BoardTab(
+                            label: '내 문의',
+                            icon: CupertinoIcons.person_crop_circle,
+                            selected: _mine,
+                            on_select: () => setState(() => _mine = true),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              loading: () => const SupportLoading(),
-            ),
-          ),
-        if (board_visible) ...[
-          SupportSection(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      SupportChoice(
-                        label: '공개 게시판',
-                        selected: !_mine,
-                        on_select: () => setState(() => _mine = false),
-                      ),
-                      SupportChoice(
-                        label: '내 문의',
-                        selected: _mine,
-                        on_select: () => setState(() => _mine = true),
-                      ),
-                    ],
                   ),
                   if (!_mine) ...[
                     const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        for (final category in [
-                          null,
-                          ...SupportCategory.values,
-                        ])
-                          SupportChoice(
-                            label: category?.label ?? '전체',
-                            selected: _category == category,
-                            on_select: () =>
-                                setState(() => _category = category),
+                        const Flexible(
+                          child: Text('문의 유형', style: AppTheme.body_medium),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: SupportSelector(
+                            value: _category?.label ?? '전체 유형',
+                            on_pressed: _pickCategory,
                           ),
+                        ),
                       ],
                     ),
                   ],
                 ],
-              ),
+              ],
             ),
-          ),
+      slivers: [
+        if (!board_visible)
+          SupportSection(
+            child: capability.when(
+              data: (_) => const _BoardEmpty(
+                icon: CupertinoIcons.exclamationmark_circle,
+                title: '현재 앱 내 게시판을 이용할 수 없습니다.',
+              ),
+              error: (error, _) => _BoardError(error: error, retry: refresh),
+              loading: () => const SupportLoading(),
+            ),
+          )
+        else
           posts!.when(
             data: (feed) => feed.page.items.isEmpty
                 ? SupportSection(
-                    child: SupportPanel(
-                      child: SupportNotice(
-                        _mine ? '아직 남긴 문의가 없습니다.' : '공개된 문의가 없습니다.',
-                      ),
+                    child: _BoardEmpty(
+                      icon: filter.mine
+                          ? CupertinoIcons.tray
+                          : CupertinoIcons.chat_bubble_2,
+                      title: filter.mine
+                          ? '아직 남긴 문의가 없습니다.'
+                          : filter.category == null
+                          ? '공개된 문의가 없습니다.'
+                          : '이 유형에 공개된 문의가 없습니다.',
                     ),
                   )
                 : SliverList.builder(
@@ -293,30 +342,136 @@ class _SupportBoardHomeState extends ConsumerState<_SupportBoardHome> {
                       return SupportPostTile(
                         key: ValueKey(post.id),
                         post: post,
+                        mine: filter.mine,
+                        first: index == 0,
+                        last: index == feed.page.items.length - 1,
                         open: () => _openDetails(post.id),
                       );
                     },
                   ),
             error: (error, _) => SupportSection(
-              child: SupportPanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SupportNotice(supportErrorText(error), error: true),
-                    CupertinoButton(
-                      minimumSize: support_button_size,
-                      padding: EdgeInsets.zero,
-                      onPressed: refresh,
-                      child: const Text('다시 시도'),
-                    ),
-                  ],
-                ),
-              ),
+              child: _BoardError(error: error, retry: refresh),
             ),
             loading: () => const SupportSection(child: SupportLoading()),
           ),
-        ],
       ],
     );
   }
+}
+
+class _BoardTab extends StatelessWidget {
+  const _BoardTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.on_select,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback on_select;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected
+        ? AppTheme.primary_dark_color
+        : AppTheme.on_surface_variant_color;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            width: 2,
+            color: selected
+                ? AppTheme.primary_color
+                : AppTheme.surface_container_high_color,
+          ),
+        ),
+      ),
+      child: Semantics(
+        selected: selected,
+        child: CupertinoButton(
+          minimumSize: support_button_size,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          onPressed: on_select,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ExcludeSemantics(child: Icon(icon, size: 18, color: color)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.body_large.copyWith(
+                    color: color,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BoardEmpty extends StatelessWidget {
+  const _BoardEmpty({required this.icon, required this.title});
+
+  final IconData icon;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => SupportPanel(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: Column(
+        children: [
+          ExcludeSemantics(
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: support_accent_surface,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Icon(icon, size: 24, color: AppTheme.primary_dark_color),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: AppTheme.body_large.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _BoardError extends StatelessWidget {
+  const _BoardError({required this.error, required this.retry});
+
+  final Object error;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) => SupportPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SupportNotice(supportErrorText(error), error: true),
+        CupertinoButton(
+          minimumSize: support_button_size,
+          padding: EdgeInsets.zero,
+          onPressed: retry,
+          child: const Text('다시 시도'),
+        ),
+      ],
+    ),
+  );
 }

@@ -3,6 +3,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/privacy_policy.dart';
@@ -151,6 +152,41 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
     }
   }
 
+  Future<void> _showPostActions(SupportDetail detail) async {
+    final action = await showCupertinoModalPopup<_PostAction>(
+      context: context,
+      useRootNavigator: false,
+      builder: (sheet_context) => CupertinoActionSheet(
+        actions: [
+          for (final action in [
+            if (detail.is_mine) _PostAction.withdraw,
+            if (AppConstants.support_board_moderation_enabled) ...[
+              if (detail.can_report) _PostAction.reportPost,
+              if (detail.can_report_author) _PostAction.reportAuthor,
+              if (detail.can_block_author) _PostAction.blockAuthor,
+            ],
+          ])
+            CupertinoActionSheetAction(
+              isDestructiveAction: action == _PostAction.withdraw,
+              onPressed: () => Navigator.of(sheet_context).pop(action),
+              child: Text(action.label),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(sheet_context).pop(),
+          child: const Text('취소'),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    await switch (action) {
+      _PostAction.withdraw => _confirmRemoval(block: false),
+      _PostAction.reportPost => _report(SupportReportTarget.post),
+      _PostAction.reportAuthor => _report(SupportReportTarget.author),
+      _PostAction.blockAuthor => _confirmRemoval(block: true),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final capability = ref.watch(supportCapabilitiesProvider);
@@ -174,8 +210,39 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
       });
     }
 
+    final detail = thread?.asData?.value.header;
+    final can_reply =
+        detail != null &&
+        detail.is_mine &&
+        detail.can_reply &&
+        mode == SupportBoardMode.open;
+
     return SupportScaffold(
       title: '문의 상세',
+      trailing:
+          detail != null &&
+              (detail.is_mine ||
+                  (AppConstants.support_board_moderation_enabled &&
+                      (detail.can_report ||
+                          detail.can_report_author ||
+                          detail.can_block_author)))
+          ? CupertinoButton(
+              minimumSize: support_button_size,
+              padding: EdgeInsets.zero,
+              onPressed: _busy ? null : () => _showPostActions(detail),
+              child: Semantics(
+                label: '문의 옵션',
+                child: const Icon(CupertinoIcons.ellipsis),
+              ),
+            )
+          : null,
+      footer: can_reply
+          ? SupportPrimaryAction(
+              label: '개발자에게 추가 설명',
+              icon: CupertinoIcons.reply,
+              on_pressed: _busy ? null : _composeReply,
+            )
+          : null,
       on_refresh: thread == null
           ? null
           : () => ref.read(provider.notifier).refresh(),
@@ -208,7 +275,7 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
             ],
             data: (feed) => _buildThread(
               feed,
-              write_enabled: mode == SupportBoardMode.open,
+              can_reply: can_reply,
               load_more: ref.read(provider.notifier).loadMore,
             ),
           ),
@@ -218,7 +285,7 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
 
   List<Widget> _buildThread(
     SupportFeed<SupportReply, SupportDetail> feed, {
-    required bool write_enabled,
+    required bool can_reply,
     required VoidCallback load_more,
   }) {
     final detail = feed.header;
@@ -231,7 +298,27 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
             if (_feedback != null || widget.submitted)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: SupportNotice(_feedback ?? '문의가 접수됐어요.'),
+                child: Semantics(
+                  liveRegion: true,
+                  child: SupportPanel(
+                    color: support_accent_surface,
+                    child: Row(
+                      children: [
+                        const ExcludeSemantics(
+                          child: Icon(
+                            CupertinoIcons.check_mark_circled,
+                            color: AppTheme.primary_dark_color,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: SupportNotice(_feedback ?? '문의가 접수됐어요.'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             if (_error case final error?)
               Padding(
@@ -239,28 +326,18 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
                 child: SupportNotice(supportErrorText(error), error: true),
               ),
             _PostContent(detail: detail),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (detail.is_mine)
-                  _action('문의 삭제', () => _confirmRemoval(block: false)),
-                if (detail.can_report)
-                  _action('게시글 신고', () => _report(SupportReportTarget.post)),
-                if (detail.can_report_author)
-                  _action('작성자 신고', () => _report(SupportReportTarget.author)),
-                if (detail.can_block_author)
-                  _action('이 작성자 글 숨기기', () => _confirmRemoval(block: true)),
-              ],
-            ),
-            const Padding(
-              padding: EdgeInsets.only(top: 16, bottom: 8),
-              child: Text('답변', style: AppTheme.heading_small),
+            Padding(
+              padding: const EdgeInsets.only(top: 24, bottom: 12),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  detail.is_mine ? '대화 내역' : '공개 답변',
+                  style: AppTheme.heading_small,
+                ),
+              ),
             ),
             if (feed.page.items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: SupportNotice('표시할 답변이 없습니다.'),
-              ),
+              const SupportPanel(child: SupportNotice('표시할 답변이 없습니다.')),
           ],
         ),
       ),
@@ -272,7 +349,11 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
             key: ValueKey(reply.id),
             reply: reply,
             mine: detail.is_mine,
-            report: detail.can_report && reply.developer && reply.public
+            report:
+                AppConstants.support_board_moderation_enabled &&
+                    detail.can_report &&
+                    reply.developer &&
+                    reply.public
                 ? _action(
                     '개발자 답변 신고',
                     () =>
@@ -292,20 +373,14 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
               error: feed.more_error,
               on_load: load_more,
             ),
-            if (detail.is_mine)
+            if (detail.is_mine && !can_reply)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: switch ((detail.can_reply && write_enabled, closed)) {
-                  (true, _) => CupertinoButton.filled(
-                    minimumSize: support_button_size,
-                    onPressed: _busy ? null : _composeReply,
-                    child: const Text('개발자에게 추가 설명'),
-                  ),
-                  (_, true) => const SupportNotice(
-                    '종료된 문의입니다. 다른 내용은 새 문의로 보내 주세요.',
-                  ),
-                  _ => const SupportNotice('현재 추가 설명을 보낼 수 없습니다.'),
-                },
+                child: SupportNotice(
+                  closed
+                      ? '종료된 문의입니다. 다른 내용은 새 문의로 보내 주세요.'
+                      : '현재 추가 설명을 보낼 수 없습니다.',
+                ),
               ),
           ],
         ),
@@ -322,6 +397,17 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
       style: AppTheme.body_medium.copyWith(color: AppTheme.primary_dark_color),
     ),
   );
+}
+
+enum _PostAction {
+  withdraw('문의 삭제'),
+  reportPost('게시글 신고'),
+  reportAuthor('작성자 신고'),
+  blockAuthor('이 작성자 글 숨기기');
+
+  const _PostAction(this.label);
+
+  final String label;
 }
 
 class _DetailsUnavailable extends StatelessWidget {
@@ -372,8 +458,6 @@ class _PostContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final post = detail.post;
     final date = detail.is_mine ? post.created_at : post.published_at;
-    final workflow = supportWorkflowLabel(post.workflow_status);
-    final publication = supportPublicationLabel(post.publication_status);
     return SupportPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -382,22 +466,40 @@ class _PostContent extends StatelessWidget {
             supportCategoryLabel(post.category),
             style: AppTheme.body_medium.copyWith(
               color: AppTheme.primary_dark_color,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 8),
-          Text(post.title, style: AppTheme.heading_medium),
+          Semantics(
+            header: true,
+            child: Text(
+              post.title,
+              style: AppTheme.heading_medium.copyWith(fontSize: 22),
+            ),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 4,
             children: [
-              const SupportNotice('익명'),
+              SupportNotice(detail.is_mine ? '내 문의' : '익명'),
               if (date != null) SupportNotice(supportDate(date)),
-              if (workflow != null) SupportNotice(workflow),
-              if (publication != null) SupportNotice(publication),
             ],
           ),
-          const SizedBox(height: 16),
+          if (detail.is_mine &&
+              (post.workflow_status != null ||
+                  post.publication_status != null)) ...[
+            const SizedBox(height: 12),
+            SupportPostStatus(post: post),
+          ],
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: SizedBox(
+              width: double.infinity,
+              height: 1,
+              child: ColoredBox(color: AppTheme.surface_container_high_color),
+            ),
+          ),
           Text(detail.body, style: AppTheme.body_large),
           if (post.publication_status == 'PENDING') ...[
             const SizedBox(height: 16),
@@ -425,24 +527,42 @@ class _ReplyTile extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: SupportPanel(
+      color: reply.developer ? support_accent_surface : AppTheme.surface_color,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  reply.developer
+                      ? CupertinoIcons.chat_bubble_fill
+                      : CupertinoIcons.person_crop_circle,
+                  color: AppTheme.primary_dark_color,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  reply.developer ? '개발자 답변' : '내 추가 설명',
+                  style: AppTheme.body_medium.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
           Wrap(
             spacing: 8,
             runSpacing: 4,
             children: [
-              Text(
-                reply.developer ? '개발자' : '내 추가 설명',
-                style: AppTheme.body_medium.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (mine) SupportNotice(reply.public ? '공개 답변' : '나와 개발자만'),
+              if (mine) SupportNotice(reply.public ? '공개' : '비공개'),
               SupportNotice(supportDate(reply.created_at)),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(reply.body, style: AppTheme.body_large),
           if (report != null) report!,
         ],

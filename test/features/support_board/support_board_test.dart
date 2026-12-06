@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shift_mate/core/constants/app_constants.dart';
 import 'package:shift_mate/core/network/api_client.dart';
 import 'package:shift_mate/core/utils/privacy_policy.dart';
 import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
@@ -412,6 +413,31 @@ Future<void> _back(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _chooseCategory(
+  WidgetTester tester,
+  String selected,
+  String option,
+) async {
+  final selector = find.widgetWithText(SupportSelector, selected);
+  await tester.ensureVisible(selector);
+  await tester.tap(selector);
+  await tester.pumpAndSettle();
+  await _tap(tester, option);
+}
+
+Future<void> _openPostActions(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('문의 옵션'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _toggleAudience(WidgetTester tester) async {
+  final audience_switch = find.byType(CupertinoSwitch);
+  await tester.ensureVisible(audience_switch);
+  await tester.pump();
+  await tester.tap(audience_switch);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('등록 계정은 고객 지원에서 공개 승인과 비공개 공식 답변을 처리한다', (tester) async {
     final server = _Server()
@@ -498,6 +524,112 @@ void main() {
     expect(find.text('읽기 전용'), findsOneWidget);
   });
 
+  testWidgets('고정 헤더 아래에서 목록을 세로로 스크롤하고 탭을 눌러 전환한다', (tester) async {
+    final server = _Server()..admin = true;
+    server.defer = (request) {
+      if (request.path != '$_base/posts' ||
+          request.queryParameters['scope'] != 'board' ||
+          request.queryParameters.containsKey('category')) {
+        return null;
+      }
+      return Future.value(
+        _Server.success(request, {
+          'items': [
+            for (var index = 0; index < 24; index++)
+              {
+                ..._Server.post(false),
+                'post_id': 'fixture-$index',
+                'title': '공개 문의 $index',
+              },
+          ],
+          'next_cursor': null,
+        }),
+      );
+    };
+    await _launch(tester, server);
+    tester.view.physicalSize = const Size(390, 780);
+    await tester.pumpAndSettle();
+
+    final viewport = find.byType(CustomScrollView);
+    final scrollable = find.descendant(
+      of: viewport,
+      matching: find.byType(Scrollable),
+    );
+    final fixed_labels = ['문의 게시판', '게시판 관리', '공개 게시판', '전체 유형', '문의 작성'];
+    final fixed_positions = [
+      for (final label in fixed_labels) tester.getTopLeft(find.text(label)),
+    ];
+    await tester.drag(viewport, const Offset(0, -450));
+    await tester.pumpAndSettle();
+    expect(
+      tester.state<ScrollableState>(scrollable).position.pixels,
+      greaterThan(0),
+    );
+    for (var index = 0; index < fixed_labels.length; index++) {
+      expect(
+        tester.getTopLeft(find.text(fixed_labels[index])),
+        fixed_positions[index],
+      );
+    }
+
+    await tester.drag(viewport, const Offset(-320, 0));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SupportSelector, '전체 유형'), findsOneWidget);
+    expect(find.text('아직 남긴 문의가 없습니다.'), findsNothing);
+    await _tap(tester, '내 문의');
+    expect(find.text('아직 남긴 문의가 없습니다.').hitTestable(), findsOneWidget);
+    expect(find.byType(SupportSelector), findsNothing);
+    await tester.drag(viewport, const Offset(320, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('아직 남긴 문의가 없습니다.').hitTestable(), findsOneWidget);
+    expect(find.byType(SupportSelector), findsNothing);
+    await _tap(tester, '공개 게시판');
+    expect(find.text('공개 문의 0').hitTestable(), findsOneWidget);
+    await _chooseCategory(tester, '전체 유형', '기타');
+    expect(find.text('공개 기타 문의').hitTestable(), findsOneWidget);
+    await _tap(tester, '내 문의');
+    expect(find.text('아직 남긴 문의가 없습니다.').hitTestable(), findsOneWidget);
+    await _tap(tester, '공개 게시판');
+    expect(find.widgetWithText(SupportSelector, '기타'), findsOneWidget);
+    expect(find.text('공개 기타 문의').hitTestable(), findsOneWidget);
+
+    final requests_before = server.requests.length;
+    final filter_position = tester.getTopLeft(
+      find.widgetWithText(SupportSelector, '기타'),
+    );
+    await tester.timedDrag(
+      viewport,
+      const Offset(0, 320),
+      const Duration(milliseconds: 320),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      server.requests
+          .skip(requests_before)
+          .any(
+            (request) =>
+                request.path == '$_base/posts' &&
+                request.queryParameters['category'] == 'OTHER',
+          ),
+      isTrue,
+    );
+    expect(
+      tester.getTopLeft(find.widgetWithText(SupportSelector, '기타')),
+      filter_position,
+    );
+
+    tester.view.physicalSize = const Size(700, 320);
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.textScaleFactorTestValue = 2;
+    addTearDown(dispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(find.text('문의 게시판').hitTestable(), findsOneWidget);
+    expect(find.text('게시판 관리').hitTestable(), findsOneWidget);
+    expect(find.bySemanticsLabel('이용 규칙 보기').hitTestable(), findsOneWidget);
+    expect(tester.getSize(viewport).height, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('관리 목록은 범위별 커서를 쓰고 긴 대화 앞에 문의 처리 영역을 표시한다', (tester) async {
     final server = _Server()
       ..admin = true
@@ -582,6 +714,7 @@ void main() {
     );
     expect(find.text('현재 앱 내 게시판을 이용할 수 없습니다.'), findsOneWidget);
     expect(find.text('문의 작성'), findsNothing);
+    expect(find.text('이용 규칙 보기'), findsNothing);
     expect(opened, isEmpty);
     expect(find.text('웹 고객 지원'), findsNothing);
     await _back(tester);
@@ -606,21 +739,28 @@ void main() {
         return true;
       },
     );
+    final terms_url = Uri.parse('https://example.com/terms');
+    await _tap(tester, '이용 규칙 보기');
+    expect(opened, [terms_url]);
+    expect(server.terms_accepted, isFalse);
+    expect(
+      server.requests.where((request) => request.method == 'POST'),
+      isEmpty,
+    );
     await _tap(tester, '문의 작성');
     final fields = find.byType(CupertinoTextField);
     await tester.enterText(fields.at(0), '오류 제목');
     await tester.enterText(fields.at(1), '재현 순서를 여기 적습니다.');
-    await _tap(tester, '검토 후 공개');
     await _tap(tester, '문의 보내기');
     await _tap(tester, '이용 규칙 보기');
-    expect(opened, [Uri.parse('https://example.com/terms')]);
+    expect(opened, [terms_url, terms_url]);
     await _tap(tester, '동의하고 보내기');
     expect(find.text('응답이 지연됐습니다. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
     expect(find.text('재현 순서를 여기 적습니다.'), findsOneWidget);
     await _tap(tester, '문의 보내기');
     expect(find.text('문의가 접수됐어요.'), findsOneWidget);
     expect(find.text('개발자 답변 내용'), findsOneWidget);
-    expect(find.text('나와 개발자만'), findsOneWidget);
+    expect(find.text('비공개'), findsOneWidget);
     final writes = server.requests
         .where(
           (request) =>
@@ -643,6 +783,8 @@ void main() {
       {'version': 'v1'},
     );
     await _tap(tester, '개발자에게 추가 설명');
+    expect(find.byType(CupertinoSwitch), findsNothing);
+    expect(find.text('추가 설명은 비공개로 전송됩니다.'), findsOneWidget);
     await tester.enterText(find.byType(CupertinoTextField), '추가 재현 절차');
     await _tap(tester, '추가 설명 보내기');
     expect(find.text('추가 설명을 보냈어요.'), findsOneWidget);
@@ -654,13 +796,14 @@ void main() {
     );
     expect(reply.data, {'body': '추가 재현 절차'});
     expect(reply.headers['Idempotency-Key'], isNot(key));
+    await _openPostActions(tester);
     await _tap(tester, '문의 삭제');
     await _tap(tester, '삭제');
     expect(find.text('아직 남긴 문의가 없습니다.'), findsOneWidget);
     expect(server.withdrawn, isTrue);
   });
 
-  testWidgets('읽기 모드의 공개 글과 답변을 페이지하고 탈퇴한 작성자의 콘텐츠를 신고한다', (tester) async {
+  testWidgets('읽기 모드에서 공개 글·답변을 페이지하고 신고 노출 설정을 적용한다', (tester) async {
     final server = _Server()
       ..mode = 'READ_ONLY'
       ..author_active = false
@@ -668,8 +811,8 @@ void main() {
       ..more_replies = true;
     await _launch(tester, server);
     expect(find.text('문의 작성'), findsNothing);
-    await tester.tap(find.widgetWithText(SupportChoice, '오류 접수'));
-    await tester.pumpAndSettle();
+    expect(find.text('이용 규칙 보기'), findsOneWidget);
+    await _chooseCategory(tester, '전체 유형', '오류 접수');
     await _tap(tester, '더 보기');
     expect(find.text('공유된 오류 문의'), findsOneWidget);
     expect(find.text('두 번째 문의'), findsOneWidget);
@@ -684,11 +827,22 @@ void main() {
       'cursor': 'posts-cursor',
     });
     await _tap(tester, '공유된 오류 문의');
-    expect(find.text('작성자 신고'), findsNothing);
-    expect(find.text('이 작성자 글 숨기기'), findsNothing);
-    expect(find.text('나와 개발자만'), findsNothing);
+    if (AppConstants.support_board_moderation_enabled) {
+      await _openPostActions(tester);
+      expect(find.text('게시글 신고'), findsOneWidget);
+      expect(find.text('작성자 신고'), findsNothing);
+      expect(find.text('이 작성자 글 숨기기'), findsNothing);
+      await _tap(tester, '취소');
+    } else {
+      expect(find.bySemanticsLabel('문의 옵션'), findsNothing);
+    }
+    expect(find.text('비공개'), findsNothing);
     await _tap(tester, '더 보기');
     expect(find.text('다음 페이지 답변'), findsOneWidget);
+    if (!AppConstants.support_board_moderation_enabled) {
+      expect(find.text('개발자 답변 신고'), findsNothing);
+      return;
+    }
     await _tap(tester, '개발자 답변 신고');
     await _tap(tester, '개인정보 노출');
     expect(find.text('신고가 접수됐어요.'), findsOneWidget);
@@ -704,10 +858,24 @@ void main() {
     );
   });
 
-  testWidgets('작성자 차단으로 목록에서 사라지고 차단 관리에서 해제된다', (tester) async {
+  testWidgets('작성자 숨기기와 차단 관리는 앱 노출 설정을 따른다', (tester) async {
     final server = _Server();
     await _launch(tester, server);
     await _tap(tester, '공유된 오류 문의');
+    if (!AppConstants.support_board_moderation_enabled) {
+      expect(find.bySemanticsLabel('문의 옵션'), findsNothing);
+      expect(find.text('개발자 답변 신고'), findsNothing);
+      await _back(tester);
+      await _back(tester);
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(find.text('게시판 차단 관리'), findsNothing);
+      expect(
+        server.requests.where((request) => request.method == 'POST'),
+        isEmpty,
+      );
+      return;
+    }
+    await _openPostActions(tester);
     await _tap(tester, '이 작성자 글 숨기기');
     await _tap(tester, '숨기기');
     expect(find.text('공개된 문의가 없습니다.'), findsOneWidget);
@@ -738,6 +906,7 @@ void main() {
     final fields = find.byType(CupertinoTextField);
     await tester.enterText(fields.at(0), '제목');
     await tester.enterText(fields.at(1), '본문');
+    await _toggleAudience(tester);
     await _tap(tester, '문의 보내기');
     expect(find.text('3초 후 다시 시도해 주세요.'), findsOneWidget);
     final send = find.widgetWithText(CupertinoButton, '문의 보내기');
@@ -747,7 +916,10 @@ void main() {
     final writes = server.requests
         .where((request) => request.method == 'POST')
         .toList();
-    expect(writes.last.data, containsPair('audience', 'PRIVATE'));
+    expect(writes.map((request) => (request.data as Map)['audience']), [
+      'PRIVATE',
+      'PRIVATE',
+    ]);
     expect(
       writes.last.headers['Idempotency-Key'],
       writes.first.headers['Idempotency-Key'],
@@ -781,18 +953,53 @@ void main() {
 
   testWidgets('좁은 화면의 큰 글자 폼에서 첫 오류 필드에 포커스를 둔다', (tester) async {
     await _launch(tester, _Server());
-    await _tap(tester, '문의 작성');
     tester.view.physicalSize = const Size(320, 740);
     final dispatcher = tester.binding.platformDispatcher;
     dispatcher.textScaleFactorTestValue = 2;
     addTearDown(dispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
+    await _tap(tester, '내 문의');
+    expect(find.text('아직 남긴 문의가 없습니다.'), findsOneWidget);
+    expect(find.byType(SupportSelector), findsNothing);
+    await _tap(tester, '문의 작성');
     await _tap(tester, '문의 보내기');
     final first_field = tester.widget<CupertinoTextField>(
       find.byType(CupertinoTextField).first,
     );
     expect(first_field.focusNode!.hasFocus, isTrue);
     expect(find.text('내용을 입력해 주세요.'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('가로 화면에서 키보드를 열면 제출 버튼이 폼을 따라 스크롤된다', (tester) async {
+    await _launch(tester, _Server());
+    await _tap(tester, '문의 작성');
+    tester.view.physicalSize = const Size(780, 375);
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher
+      ..textScaleFactorTestValue = 2
+      ..accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+        disableAnimations: true,
+      );
+    addTearDown(dispatcher.clearTextScaleFactorTestValue);
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    final submit = find.text('문의 보내기');
+    final in_scroll_view = find.ancestor(
+      of: submit,
+      matching: find.byType(CustomScrollView),
+    );
+    expect(submit.hitTestable(), findsOneWidget);
+    expect(in_scroll_view, findsNothing);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+    await tester.pumpAndSettle();
+    expect(in_scroll_view, findsOneWidget);
+    await tester.ensureVisible(submit);
+    await tester.pumpAndSettle();
+    expect(submit.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -810,8 +1017,7 @@ void main() {
     expect(find.textContaining('오류나 기능에 대한'), findsNothing);
     expect(find.text('웹 고객 지원'), findsNothing);
     expect(find.text('차단 관리'), findsNothing);
-    await tester.tap(find.widgetWithText(SupportChoice, '기타'));
-    await tester.pumpAndSettle();
+    await _chooseCategory(tester, '전체 유형', '기타');
     expect(find.text('공개 기타 문의'), findsOneWidget);
     expect(server.requests.last.queryParameters, {
       'scope': 'board',
@@ -826,16 +1032,21 @@ void main() {
     );
     await _tap(tester, '웹 고객 지원');
     expect(opened, [customer_support_url]);
-    expect(find.textContaining('문제가 생긴 화면과 재현 순서'), findsNothing);
-    await _tap(tester, '검토 후 공개');
-    expect(find.textContaining('다른 사용자에게 이름과 프로필'), findsNothing);
-    expect(find.textContaining('운영자 승인 후 다른 로그인 사용자'), findsNothing);
-    await _tap(tester, '기타');
+    final audience_switch = find.byType(CupertinoSwitch);
+    expect(tester.widget<CupertinoSwitch>(audience_switch).value, isTrue);
+    expect(find.text('공개'), findsOneWidget);
+    await _toggleAudience(tester);
+    expect(tester.widget<CupertinoSwitch>(audience_switch).value, isFalse);
+    expect(find.text('공개'), findsOneWidget);
+    expect(find.text('비공개'), findsNothing);
+    await _toggleAudience(tester);
+    await _chooseCategory(tester, '오류 접수', '기타');
     final fields = find.byType(CupertinoTextField);
     await tester.enterText(fields.at(0), '기타 문의 제목');
     await tester.enterText(fields.at(1), '기타 문의 본문');
     await _tap(tester, '문의 보내기');
     expect(find.text('문의가 접수됐어요.'), findsOneWidget);
+    expect(find.text('공개 검토 중'), findsOneWidget);
     expect(find.text('기타'), findsOneWidget);
     final request = server.requests.singleWhere(
       (request) => request.method == 'POST',
@@ -847,10 +1058,10 @@ void main() {
   testWidgets('기타 유형을 거절하는 구 서버에서 안내하고 입력한 문의를 보존한다', (tester) async {
     final server = _Server()..supports_other = false;
     await _launch(tester, server);
-    await _tap(tester, '기타');
+    await _chooseCategory(tester, '전체 유형', '기타');
     expect(find.text('기타 문의는 아직 이용할 수 없습니다.'), findsOneWidget);
     await _tap(tester, '문의 작성');
-    await _tap(tester, '기타');
+    await _chooseCategory(tester, '오류 접수', '기타');
     final fields = find.byType(CupertinoTextField);
     await tester.enterText(fields.at(0), '보존할 문의 제목');
     await tester.enterText(fields.at(1), '보존할 문의 본문');
@@ -858,7 +1069,7 @@ void main() {
     expect(find.text('기타 문의는 아직 이용할 수 없습니다.'), findsOneWidget);
     expect(find.text('보존할 문의 제목'), findsOneWidget);
     expect(find.text('보존할 문의 본문'), findsOneWidget);
-    await _tap(tester, '기능 문의');
+    await _chooseCategory(tester, '기타', '기능 문의');
     await _tap(tester, '문의 보내기');
     expect(find.text('문의가 접수됐어요.'), findsOneWidget);
     expect(server.created_category, 'USAGE_QUESTION');

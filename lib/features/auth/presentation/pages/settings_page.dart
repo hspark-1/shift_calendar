@@ -292,11 +292,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     launcher: widget.launch_customer_support,
                   ),
                 ),
-                _buildSettingsRow(
-                  icon: CupertinoIcons.nosign,
-                  title: '게시판 차단 관리',
-                  onTap: () => _openSupportBoard(open_blocks: true),
-                ),
+                if (AppConstants.support_board_moderation_enabled)
+                  _buildSettingsRow(
+                    icon: CupertinoIcons.nosign,
+                    title: '게시판 차단 관리',
+                    onTap: () => _openSupportBoard(open_blocks: true),
+                  ),
                 _buildSettingsRow(
                   icon: CupertinoIcons.doc_text,
                   title: '개인정보처리방침',

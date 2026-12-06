@@ -34,7 +34,7 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
   final _body_focus = FocusNode();
 
   SupportCategory _category = SupportCategory.bug;
-  bool _publish = false;
+  bool _publish = true;
   bool _saving = false;
   bool _asking_terms = false;
   bool _confirming = false;
@@ -124,7 +124,7 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
       category: _category,
       title: _title.text.trim(),
       body: _body.text.trim(),
-      publish: _publish,
+      publish: !_is_reply && _publish,
     );
     if (draft != _last_draft) {
       _last_draft = draft;
@@ -222,6 +222,7 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
 
   Widget _field({
     required String label,
+    required String hint,
     required TextEditingController controller,
     required FocusNode focus,
     required int limit,
@@ -236,7 +237,10 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
           children: [
             Expanded(
               child: ExcludeSemantics(
-                child: Text(label, style: AppTheme.body_large),
+                child: Text(
+                  label,
+                  style: AppTheme.heading_small.copyWith(fontSize: 16),
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -246,23 +250,43 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
         const SizedBox(height: 8),
         Semantics(
           label: label,
-          child: CupertinoTextField(
-            controller: controller,
-            focusNode: focus,
-            enabled: !_saving,
-            minLines: lines,
-            maxLines: lines == 1 ? 1 : null,
-            keyboardType: lines == 1
-                ? TextInputType.text
-                : TextInputType.multiline,
-            textInputAction: lines == 1
-                ? TextInputAction.next
-                : TextInputAction.newline,
-            onSubmitted: lines == 1 ? (_) => _body_focus.requestFocus() : null,
-            padding: const EdgeInsets.all(12),
-            decoration: AppTheme.cardDecoration(radius: AppTheme.input_radius),
-            style: AppTheme.body_large,
-            onChanged: (_) => setState(() {}),
+          child: ListenableBuilder(
+            listenable: focus,
+            builder: (context, _) => CupertinoTextField(
+              controller: controller,
+              focusNode: focus,
+              enabled: !_saving,
+              placeholder: hint,
+              placeholderStyle: AppTheme.body_large.copyWith(
+                color: AppTheme.outline_color,
+              ),
+              minLines: lines,
+              maxLines: lines == 1 ? 1 : null,
+              keyboardType: lines == 1
+                  ? TextInputType.text
+                  : TextInputType.multiline,
+              textInputAction: lines == 1
+                  ? TextInputAction.next
+                  : TextInputAction.newline,
+              onSubmitted: lines == 1
+                  ? (_) => _body_focus.requestFocus()
+                  : null,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.surface_color,
+                borderRadius: AppTheme.input_border_radius,
+                border: Border.all(
+                  color: switch ((error != null, focus.hasFocus)) {
+                    (true, _) => AppTheme.error_text_color,
+                    (_, true) => AppTheme.primary_color,
+                    _ => AppTheme.outline_variant_color,
+                  },
+                  width: focus.hasFocus ? 2 : 1,
+                ),
+              ),
+              style: AppTheme.body_large,
+              onChanged: (_) => setState(() {}),
+            ),
           ),
         ),
         if (error != null) ...[
@@ -273,10 +297,49 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
     );
   }
 
+  Future<void> _pickCategory() async {
+    final selection = await selectSupportCategory(context, selected: _category);
+    final category = selection?.category;
+    if (!mounted || _saving || category == null) return;
+    setState(() => _category = category);
+  }
+
   @override
   Widget build(BuildContext context) {
     final capability = ref.watch(supportCapabilitiesProvider);
     final can_send = capability.asData?.value.mode == SupportBoardMode.open;
+    final keyboard_open = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final field_label = AppTheme.heading_small.copyWith(fontSize: 16);
+
+    final submit = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_error case final message?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: SupportNotice(message, error: true),
+          ),
+        if (capability.hasError)
+          CupertinoButton(
+            minimumSize: support_button_size,
+            onPressed: () => ref.invalidate(supportCapabilitiesProvider),
+            child: const Text('다시 시도'),
+          ),
+        if (!can_send && capability.hasValue)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: SupportNotice('현재 문의와 추가 설명을 보낼 수 없습니다.'),
+          ),
+        SupportPrimaryAction(
+          label: _is_reply ? '추가 설명 보내기' : '문의 보내기',
+          on_pressed: !can_send || _saving || _retry_timer?.isActive == true
+              ? null
+              : _submit,
+          busy: _saving && !_asking_terms,
+        ),
+      ],
+    );
 
     return PopScope<String>(
       canPop: !_saving && !_has_input,
@@ -286,6 +349,7 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
       child: SupportScaffold(
         title: _is_reply ? '추가 설명' : '문의 작성',
         on_back: _close,
+        footer: keyboard_open ? null : submit,
         slivers: [
           SupportSection(
             child: Column(
@@ -295,106 +359,98 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                   alignment: AlignmentDirectional.centerEnd,
                   child: CupertinoButton(
                     minimumSize: support_button_size,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.only(left: 8),
                     onPressed: _saving
                         ? null
                         : () => openCustomerSupport(
                             context,
                             launcher: widget.launch_external,
                           ),
-                    child: const Text('웹 고객 지원'),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(child: Text('웹 고객 지원')),
+                        SizedBox(width: 6),
+                        ExcludeSemantics(
+                          child: Icon(CupertinoIcons.arrow_up_right, size: 14),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (_is_reply)
-                  const SupportNotice('추가 설명은 나와 개발자만 볼 수 있습니다.')
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 16),
+                    child: SupportPanel(
+                      color: support_accent_surface,
+                      child: SupportNotice('추가 설명은 비공개로 전송됩니다.'),
+                    ),
+                  )
                 else ...[
-                  const Text('문의 유형', style: AppTheme.body_large),
+                  const SizedBox(height: 4),
+                  ExcludeSemantics(child: Text('문의 유형', style: field_label)),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final category in SupportCategory.values)
-                        SupportChoice(
-                          label: category.label,
-                          selected: _category == category,
-                          on_select: _saving
-                              ? null
-                              : () => setState(() => _category = category),
-                        ),
-                    ],
+                  Semantics(
+                    label: '문의 유형',
+                    child: SupportSelector(
+                      value: _category.label,
+                      expand: true,
+                      on_pressed: _saving ? null : _pickCategory,
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 20),
                   _field(
                     label: '제목',
+                    hint: '문의 내용을 한 줄로 요약해 주세요.',
                     controller: _title,
                     focus: _title_focus,
                     limit: 100,
                     lines: 1,
                   ),
+                  const SizedBox(height: 20),
                 ],
-                const SizedBox(height: 16),
                 _field(
                   label: _is_reply ? '추가 설명 내용' : '문의 내용',
+                  hint: _is_reply
+                      ? '추가로 전달할 내용을 적어 주세요.'
+                      : '어떤 도움이 필요한지 알려 주세요.',
                   controller: _body,
                   focus: _body_focus,
                   limit: _is_reply ? 2000 : 4000,
-                  lines: 5,
+                  lines: 4,
                 ),
                 if (!_is_reply) ...[
-                  const SizedBox(height: 16),
-                  const Text('공개 범위', style: AppTheme.body_large),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      SupportChoice(
-                        label: '나와 개발자만',
-                        selected: !_publish,
-                        on_select: _saving
-                            ? null
-                            : () => setState(() => _publish = false),
-                      ),
-                      SupportChoice(
-                        label: '검토 후 공개',
-                        selected: _publish,
-                        on_select: _saving
-                            ? null
-                            : () => setState(() => _publish = true),
-                      ),
-                    ],
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Flexible(
+                          child: ExcludeSemantics(
+                            child: Text('공개', style: AppTheme.body_medium),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Semantics(
+                          label: '문의 공개',
+                          hint: _publish ? '승인 후 익명으로 공개됩니다.' : null,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: CupertinoSwitch(
+                              value: _publish,
+                              activeTrackColor: AppTheme.primary_color,
+                              onChanged: _saving
+                                  ? null
+                                  : (value) => setState(() => _publish = value),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
-                const SizedBox(height: 16),
-                if (_error case final message?)
-                  SupportNotice(message, error: true),
-                if (capability.hasError)
-                  CupertinoButton(
-                    minimumSize: support_button_size,
-                    onPressed: () =>
-                        ref.invalidate(supportCapabilitiesProvider),
-                    child: const Text('다시 시도'),
-                  ),
-                if (!can_send && capability.hasValue)
-                  const SupportNotice('현재 문의와 추가 설명을 보낼 수 없습니다.'),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: CupertinoButton.filled(
-                    minimumSize: support_button_size,
-                    onPressed:
-                        !can_send || _saving || _retry_timer?.isActive == true
-                        ? null
-                        : _submit,
-                    child: _saving && !_asking_terms
-                        ? const CupertinoActivityIndicator()
-                        : Text(_is_reply ? '추가 설명 보내기' : '문의 보내기'),
-                  ),
-                ),
+                if (keyboard_open) ...[const SizedBox(height: 20), submit],
               ],
             ),
           ),

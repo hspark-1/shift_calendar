@@ -1,5 +1,7 @@
 // ignore_for_file: constant_identifier_names, non_constant_identifier_names
 
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:intl/intl.dart';
 
@@ -8,11 +10,16 @@ import '../../../core/theme/app_theme.dart';
 import '../domain/support_board.dart';
 
 const support_button_size = Size(48, 48);
+const support_accent_surface = Color(0xFFEAF3FB);
+const support_success_surface = Color(0xFFE7F4EC);
+const support_success_text = Color(0xFF17623C);
 const support_secondary_text = TextStyle(
+  fontFamily: AppTheme.default_font_family,
   color: AppTheme.on_surface_variant_color,
   fontSize: 14,
   height: 1.5,
 );
+const _support_max_width = 640.0;
 
 class SupportScaffold extends StatelessWidget {
   const SupportScaffold({
@@ -21,18 +28,31 @@ class SupportScaffold extends StatelessWidget {
     required this.slivers,
     this.on_back,
     this.on_refresh,
+    this.trailing,
+    this.header,
+    this.footer,
+    this.scroll_key,
   });
 
   final String title;
   final List<Widget> slivers;
   final VoidCallback? on_back;
   final Future<void> Function()? on_refresh;
+  final Widget? trailing;
+  final Widget? header;
+  final Widget? footer;
+  final Key? scroll_key;
 
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
-    backgroundColor: AppTheme.background_color,
+    backgroundColor: header == null
+        ? AppTheme.background_color
+        : AppTheme.surface_color,
     navigationBar: CupertinoNavigationBar(
+      backgroundColor: AppTheme.surface_color,
+      automaticBackgroundVisibility: header == null,
       transitionBetweenRoutes: false,
+      trailing: trailing,
       leading: on_back == null
           ? null
           : CupertinoNavigationBarBackButton(onPressed: on_back),
@@ -40,25 +60,71 @@ class SupportScaffold extends StatelessWidget {
         title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppTheme.heading_small,
+        style: AppTheme.heading_small.copyWith(fontSize: 18),
       ),
     ),
     child: SafeArea(
-      child: CustomScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        physics: on_refresh == null
-            ? null
-            : const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
+      bottom: footer == null,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final gutter = math.max(
+            20.0,
+            (constraints.maxWidth - _support_max_width) / 2,
+          );
+          return Column(
+            children: [
+              if (header case final content?)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 12),
+                  child: SizedBox(width: double.infinity, child: content),
+                ),
+              Expanded(
+                child: ColoredBox(
+                  color: header == null
+                      ? AppTheme.background_color
+                      : AppTheme.surface_container_color,
+                  child: CustomScrollView(
+                    key: scroll_key,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    physics: on_refresh == null
+                        ? null
+                        : const BouncingScrollPhysics(
+                            parent: AlwaysScrollableScrollPhysics(),
+                          ),
+                    slivers: [
+                      if (on_refresh != null)
+                        CupertinoSliverRefreshControl(onRefresh: on_refresh),
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          gutter,
+                          header == null ? 20 : 12,
+                          gutter,
+                          24,
+                        ),
+                        sliver: SliverMainAxisGroup(slivers: slivers),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-        slivers: [
-          if (on_refresh != null)
-            CupertinoSliverRefreshControl(onRefresh: on_refresh),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            sliver: SliverMainAxisGroup(slivers: slivers),
-          ),
-        ],
+              if (footer case final action?)
+                DecoratedBox(
+                  decoration: const BoxDecoration(
+                    color: AppTheme.surface_color,
+                    border: Border(
+                      top: BorderSide(color: AppTheme.surface_container_color),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    minimum: EdgeInsets.fromLTRB(gutter, 12, gutter, 12),
+                    child: action,
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     ),
   );
@@ -74,15 +140,24 @@ class SupportSection extends StatelessWidget {
 }
 
 class SupportPanel extends StatelessWidget {
-  const SupportPanel({super.key, required this.child});
+  const SupportPanel({
+    super.key,
+    required this.child,
+    this.color = AppTheme.surface_color,
+  });
 
   final Widget child;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(16),
-    decoration: AppTheme.cardDecoration(),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: AppTheme.card_border_radius,
+      border: Border.all(color: AppTheme.surface_container_high_color),
+    ),
     child: child,
   );
 }
@@ -109,9 +184,14 @@ class SupportLoading extends StatelessWidget {
   const SupportLoading({super.key});
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(20),
-    child: Center(child: CupertinoActivityIndicator()),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(20),
+    child: Center(
+      child: Semantics(
+        label: '불러오는 중',
+        child: const CupertinoActivityIndicator(),
+      ),
+    ),
   );
 }
 
@@ -175,6 +255,174 @@ class SupportMore extends StatelessWidget {
           onPressed: on_load,
           child: Text(error == null ? '더 보기' : '다음 페이지 다시 시도'),
         ),
+      ],
+    );
+  }
+}
+
+class SupportPrimaryAction extends StatelessWidget {
+  const SupportPrimaryAction({
+    super.key,
+    required this.label,
+    required this.on_pressed,
+    this.icon,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? on_pressed;
+  final IconData? icon;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: CupertinoButton.filled(
+      minimumSize: support_button_size,
+      borderRadius: AppTheme.input_border_radius,
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+      onPressed: on_pressed,
+      child: busy
+          ? Semantics(
+              liveRegion: true,
+              label: '보내는 중',
+              child: const CupertinoActivityIndicator(),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon case final action_icon?) ...[
+                  ExcludeSemantics(child: Icon(action_icon, size: 18)),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.default_font_family,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    ),
+  );
+}
+
+class SupportSelector extends StatelessWidget {
+  const SupportSelector({
+    super.key,
+    required this.value,
+    required this.on_pressed,
+    this.expand = false,
+  });
+
+  final String value;
+  final VoidCallback? on_pressed;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: AppTheme.cardDecoration(radius: AppTheme.input_radius),
+    child: CupertinoButton(
+      minimumSize: support_button_size,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      onPressed: on_pressed,
+      child: Row(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Text(
+              value,
+              style: AppTheme.body_medium.copyWith(
+                color: on_pressed == null
+                    ? AppTheme.on_surface_variant_color
+                    : AppTheme.primary_dark_color,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const ExcludeSemantics(
+            child: Icon(CupertinoIcons.chevron_down, size: 14),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<({SupportCategory? category})?> selectSupportCategory(
+  BuildContext context, {
+  required SupportCategory? selected,
+  bool include_all = false,
+}) => showCupertinoModalPopup<({SupportCategory? category})>(
+  context: context,
+  useRootNavigator: false,
+  builder: (sheet_context) => CupertinoActionSheet(
+    title: const Text('문의 유형'),
+    actions: [
+      for (final category in [if (include_all) null, ...SupportCategory.values])
+        CupertinoActionSheetAction(
+          isDefaultAction: selected == category,
+          onPressed: () =>
+              Navigator.of(sheet_context).pop((category: category)),
+          child: Semantics(
+            selected: selected == category,
+            child: Text(category?.label ?? '전체 유형'),
+          ),
+        ),
+    ],
+    cancelButton: CupertinoActionSheetAction(
+      onPressed: () => Navigator.of(sheet_context).pop(),
+      child: const Text('취소'),
+    ),
+  ),
+);
+
+class SupportPostStatus extends StatelessWidget {
+  const SupportPostStatus({super.key, required this.post});
+
+  final SupportPost post;
+
+  @override
+  Widget build(BuildContext context) {
+    final workflow = supportWorkflowLabel(post.workflow_status);
+    final publication = supportPublicationLabel(post.publication_status);
+    final (background, foreground) = switch (post.workflow_status) {
+      'ANSWERED' => (support_success_surface, support_success_text),
+      'IN_REVIEW' => (support_accent_surface, AppTheme.primary_dark_color),
+      _ => (
+        AppTheme.surface_container_low_color,
+        AppTheme.on_surface_variant_color,
+      ),
+    };
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        if (workflow != null)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(AppTheme.radius_md),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Text(
+                workflow,
+                style: AppTheme.body_small.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        if (publication != null) Text(publication, style: AppTheme.body_small),
       ],
     );
   }
@@ -267,66 +515,111 @@ Future<bool> confirmSupportAction(
     false;
 
 class SupportPostTile extends StatelessWidget {
-  const SupportPostTile({super.key, required this.post, required this.open});
+  const SupportPostTile({
+    super.key,
+    required this.post,
+    required this.mine,
+    required this.first,
+    required this.last,
+    required this.open,
+  });
 
   final SupportPost post;
+  final bool mine;
+  final bool first;
+  final bool last;
   final VoidCallback open;
 
   @override
   Widget build(BuildContext context) {
-    final date = post.created_at ?? post.published_at;
-    final workflow = supportWorkflowLabel(post.workflow_status);
-    final publication = supportPublicationLabel(post.publication_status);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: DecoratedBox(
-        decoration: AppTheme.cardDecoration(),
-        child: CupertinoButton(
-          minimumSize: support_button_size,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          onPressed: open,
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      supportCategoryLabel(post.category),
-                      style: AppTheme.body_medium.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.primary_dark_color,
+    final date = mine ? post.created_at : post.published_at;
+    final reply_at = mine ? post.last_developer_reply_at : null;
+    final radius = BorderRadius.vertical(
+      top: first ? const Radius.circular(AppTheme.card_radius) : Radius.zero,
+      bottom: last ? const Radius.circular(AppTheme.card_radius) : Radius.zero,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppTheme.surface_color,
+        borderRadius: radius,
+      ),
+      child: Column(
+        children: [
+          CupertinoButton(
+            minimumSize: support_button_size,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            borderRadius: radius,
+            onPressed: open,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        supportCategoryLabel(post.category),
+                        style: AppTheme.body_small.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary_dark_color,
+                        ),
                       ),
-                    ),
-                    Text(
-                      post.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body_large.copyWith(
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 4),
+                      Text(
+                        post.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.body_large.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: 1.35,
+                        ),
                       ),
-                    ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        if (workflow != null) SupportNotice(workflow),
-                        if (publication != null) SupportNotice(publication),
-                        if (workflow == null) const SupportNotice('익명'),
-                        if (date != null) SupportNotice(supportDate(date)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (!mine)
+                            const Text('익명', style: AppTheme.body_small),
+                          if (date != null)
+                            Text(
+                              DateFormat('yyyy.MM.dd').format(date.toLocal()),
+                              style: AppTheme.body_small,
+                            ),
+                          if (mine) SupportPostStatus(post: post),
+                        ],
+                      ),
+                      if (reply_at != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          '최근 답변 ${supportDate(reply_at)}',
+                          style: AppTheme.body_small,
+                        ),
                       ],
-                    ),
-                    if (post.last_developer_reply_at case final reply_at?)
-                      SupportNotice('최근 답변 ${supportDate(reply_at)}'),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const ExcludeSemantics(
-                child: Icon(CupertinoIcons.chevron_right, size: 16),
-              ),
-            ],
+                const SizedBox(width: 12),
+                const ExcludeSemantics(
+                  child: Icon(
+                    CupertinoIcons.chevron_right,
+                    size: 14,
+                    color: AppTheme.outline_color,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          if (!last)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: SizedBox(
+                height: 1,
+                width: double.infinity,
+                child: ColoredBox(color: AppTheme.surface_container_color),
+              ),
+            ),
+        ],
       ),
     );
   }

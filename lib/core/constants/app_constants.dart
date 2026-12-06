@@ -73,6 +73,12 @@ class AppConstants {
     defaultValue: false,
   );
 
+  /// 게시판 신고, 작성자 숨기기 및 차단 관리의 앱 노출을 제어한다.
+  static const bool support_board_moderation_enabled = bool.fromEnvironment(
+    'SUPPORT_BOARD_MODERATION_ENABLED',
+    defaultValue: false,
+  );
+
   /// Apple 로그인 기능 플래그.
   ///
   /// 서버의 challenge/login/callback 계약과 Apple Developer 설정이 모두
