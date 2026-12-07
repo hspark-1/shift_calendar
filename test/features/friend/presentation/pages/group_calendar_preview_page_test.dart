@@ -102,6 +102,19 @@ void main() {
       find.byKey(const ValueKey('group-preview-selected-day-detail')),
       findsNothing,
     );
+    expect(findCalendarEventDots(), findsNothing);
+    await openCalendarDetails(tester);
+    expect(findCalendarEventDots(), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'group-preview-shift-dot-',
+            ),
+      ),
+      findsWidgets,
+    );
   });
 
   testWidgets('구성원 목록 스크롤이 미리보기 그룹 이름 헤더의 배경을 바꾸지 않는다', (tester) async {
@@ -265,11 +278,23 @@ void main() {
       const Color(0xFF4355B8),
       const Color(0xFF448F53),
     ];
+    final day_cell = tester.getRect(
+      find.byKey(const ValueKey('group-day-2026-01-01')),
+    );
+    final shift_slot = tester.getRect(
+      find.byKey(const ValueKey('group-preview-shift-dots-2026-01-01')),
+    );
+    expect(shift_slot.height, 15);
+    expect(shift_slot.top - day_cell.top, (day_cell.height - 36) / 2 + 28);
     for (var index = 0; index < expected_shift_colors.length; index++) {
       final shift_dot = find.byKey(
         ValueKey('group-preview-shift-dot-2026-01-01-$index'),
       );
       expect(shift_dot, findsOneWidget);
+      final dot_rect = tester.getRect(shift_dot);
+      expect(dot_rect.size, const Size.square(7));
+      // 두 줄용 공간이 있어도 기존 한 줄의 세로 위치는 바뀌지 않는다.
+      expect(dot_rect.top - shift_slot.top, 0.5);
       final shift_dot_decoration =
           tester.widget<Container>(shift_dot).decoration! as BoxDecoration;
       expect(shift_dot_decoration.color, expected_shift_colors[index]);
@@ -305,25 +330,18 @@ void main() {
     await tester.pumpAndSettle();
     await openCalendarDetails(tester);
 
-    Text selectedDateText(String day, String key) {
-      return tester.widget<Text>(
-        find.descendant(
-          of: find.byKey(ValueKey(key)),
-          matching: find.text(day),
-        ),
-      );
-    }
-
-    expect(
-      selectedDateText('3', 'group-day-2026-01-03').style?.color,
+    expectCalendarDateColor(
+      tester,
+      DateTime(2026, 1, 3),
       AppTheme.primary_color,
     );
 
     await tester.tap(find.byKey(const ValueKey('group-day-2026-01-04')));
     await tester.pumpAndSettle();
 
-    expect(
-      selectedDateText('4', 'group-day-2026-01-04').style?.color,
+    expectCalendarDateColor(
+      tester,
+      DateTime(2026, 1, 4),
       AppTheme.accent_red_color,
     );
     expect(tester.takeException(), isNull);

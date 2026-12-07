@@ -15,6 +15,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shift_mate/core/navigation/main_tab_page.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
+import 'package:shift_mate/core/widgets/level_selector.dart';
 import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:shift_mate/features/auth/presentation/providers/auth_provider.dart';
 import 'package:shift_mate/features/calendar/data/services/calendar_service.dart';
@@ -109,6 +110,9 @@ void main() {
         isNull,
         reason: '${scenario.name}: 삭제 전 화면',
       );
+      // 월간 개요에서 오늘 상세를 열어 일정 추가 진입점을 표시한다.
+      await tester.tap(find.byKey(const ValueKey('calendar-today-button')));
+      await tester.pumpAndSettle();
       final row = find.byKey(const ValueKey('event-edit-render-0'));
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
@@ -271,25 +275,31 @@ void main() {
       await tester.ensureVisible(find.byType(CupertinoDatePicker));
       await tester.pumpAndSettle();
       await capture('start_time');
-      await tester.tap(find.text('선택한 시간 적용'));
+      await tester.tap(find.byKey(const ValueKey('time-picker-apply')));
       await tester.pumpAndSettle();
       expect(find.text('종료시간 선택'), findsOneWidget);
-      await tester.tap(find.text('선택한 시간 적용'));
+      await tester.tap(find.byKey(const ValueKey('time-picker-apply')));
       await tester.pumpAndSettle();
       expect(find.byType(TimePickerSheet), findsNothing);
       expect(find.text('친구에게 공개').hitTestable(), findsOneWidget);
-      final visibility_slider = tester.widget<CupertinoSlider>(
-        find.byKey(const Key('personal-event-level-slider')),
+      final visibility_selector = tester.widget<LevelSelector>(
+        find.byKey(const Key('personal-event-level-selector')),
       );
-      expect(visibility_slider.min, 1);
-      expect(visibility_slider.max, 5);
-      expect(visibility_slider.value, 1);
-      expect(find.byKey(const ValueKey('event-visibility-0')), findsNothing);
+      expect(visibility_selector.min_level, 1);
+      expect(visibility_selector.max_level, 5);
+      expect(visibility_selector.value, 1);
+      expect(
+        find.descendant(
+          of: find.byType(LevelSelector),
+          matching: find.byKey(const ValueKey(0)),
+        ),
+        findsNothing,
+      );
       measurements[scenario.name] = {
         ...measurements[scenario.name] as Map<String, Object>,
-        'visibility_min': visibility_slider.min,
-        'visibility_max': visibility_slider.max,
-        'visibility_default': visibility_slider.value,
+        'visibility_min': visibility_selector.min_level,
+        'visibility_max': visibility_selector.max_level,
+        'visibility_default': visibility_selector.value,
       };
       if (scenario.name == 'normal' || visibility_output != null) {
         await capture('visibility');

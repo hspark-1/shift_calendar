@@ -7,6 +7,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
+import 'package:shift_mate/core/widgets/level_selector.dart';
 import 'package:shift_mate/features/calendar/data/models/event_api_model.dart';
 import 'package:shift_mate/features/calendar/presentation/widgets/personal_event_form_modal.dart';
 import 'package:shift_mate/features/calendar/presentation/widgets/time_picker_sheet.dart';
@@ -20,6 +21,11 @@ const back_key = Key('personal-event-back-button');
 const details_key = Key('personal-event-details-toggle');
 const visibility_key = Key('personal-event-visibility');
 const all_day_key = Key('personal-event-all-day');
+
+Finder eventLevel(int level) => find.descendant(
+  of: find.byType(LevelSelector),
+  matching: find.byKey(ValueKey(level)),
+);
 
 Future<void> openForm(
   WidgetTester tester, {
@@ -526,7 +532,7 @@ void main() {
     expect(find.byKey(memo_key), findsOneWidget);
     expect(find.byKey(place_key), findsOneWidget);
     expect(find.text('친구에게 공개'), findsOneWidget);
-    expect(find.byType(CupertinoSlider), findsOneWidget);
+    expect(find.byType(LevelSelector), findsOneWidget);
     expect(find.text('2026년'), findsNothing);
     expect(find.text('1시간'), findsNothing);
     expect(find.byKey(const Key('personal-event-duration')), findsNothing);
@@ -592,14 +598,21 @@ void main() {
   testWidgets('공개 범위 1~5만 선택해 공개로 저장한다', (tester) async {
     CreateEventRequest? result;
     await openForm(tester, on_result: (value) => result = value);
-    expect(find.byKey(const ValueKey('event-visibility-0')), findsNothing);
+    expect(eventLevel(0), findsNothing);
     expect(find.text('모든 친구에게 보여요.'), findsNothing);
-    expect(tester.widget<CupertinoSlider>(find.byType(CupertinoSlider)).min, 1);
+    expect(
+      tester.widget<LevelSelector>(find.byType(LevelSelector)).min_level,
+      1,
+    );
+    expect(
+      tester.widget<LevelSelector>(find.byType(LevelSelector)).max_level,
+      5,
+    );
     for (var level = 1; level <= 5; level++) {
-      await tapVisible(tester, find.byKey(ValueKey('event-visibility-$level')));
+      await tapVisible(tester, eventLevel(level));
       expect(
-        tester.widget<CupertinoSlider>(find.byType(CupertinoSlider)).value,
-        level.toDouble(),
+        tester.widget<LevelSelector>(find.byType(LevelSelector)).value,
+        level,
       );
       if (level > 0) {
         expect(find.text('내가 지정한 레벨이 $level 이상인 친구에게 보여요.'), findsOneWidget);
@@ -613,22 +626,38 @@ void main() {
     expect(result?.toJson()['is_private'], false);
   });
 
-  testWidgets('슬라이더 접근성 감소는1에서 멈추고0으로 내려가지 않는다', (tester) async {
+  testWidgets('레벨 컨트롤 접근성 감소는1에서 멈추고0으로 내려가지 않는다', (tester) async {
     await openForm(tester);
-    final slider = find.byKey(const Key('personal-event-level-slider'));
+    final selector = find.byType(LevelSelector);
     final semantics = tester.widget<Semantics>(
-      find.ancestor(of: slider, matching: find.byType(Semantics)).first,
+      find
+          .descendant(
+            of: selector,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.slider == true,
+            ),
+          )
+          .first,
     );
     expect(semantics.properties.value, '1');
     expect(semantics.properties.onDecrease, isNull);
     expect(semantics.properties.decreasedValue, isNull);
-    await tapVisible(tester, find.byKey(const ValueKey('event-visibility-2')));
+    await tapVisible(tester, eventLevel(2));
     final updated = tester.widget<Semantics>(
-      find.ancestor(of: slider, matching: find.byType(Semantics)).first,
+      find
+          .descendant(
+            of: selector,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.slider == true,
+            ),
+          )
+          .first,
     );
     updated.properties.onDecrease!();
     await tester.pumpAndSettle();
-    expect(tester.widget<CupertinoSlider>(slider).value, 1);
+    expect(tester.widget<LevelSelector>(selector).value, 1);
   });
 
   testWidgets('기존 레벨0 일정은 안내와 레벨1을 표시하고 저장할 때만1로 보정한다', (tester) async {
@@ -665,7 +694,7 @@ void main() {
   testWidgets('나만 보기는 별도 boolean으로 저장하며 기존 레벨을 보존한다', (tester) async {
     CreateEventRequest? result;
     await openForm(tester, on_result: (value) => result = value);
-    await tapVisible(tester, find.byKey(const ValueKey('event-visibility-3')));
+    await tapVisible(tester, eventLevel(3));
     await tapVisible(tester, find.byKey(const Key('event-visibility-private')));
     expect(find.text('나만 보기'), findsOneWidget);
     expect(find.text('친구와 그룹에 공개되지 않아요.'), findsOneWidget);
@@ -681,15 +710,12 @@ void main() {
   testWidgets('친구 공개와 나만 보기를 전환하면 기존 레벨을 복원한다', (tester) async {
     CreateEventRequest? result;
     await openForm(tester, on_result: (value) => result = value);
-    await tapVisible(tester, find.byKey(const ValueKey('event-visibility-4')));
+    await tapVisible(tester, eventLevel(4));
     await tapVisible(tester, find.byKey(const Key('event-visibility-private')));
-    expect(find.byType(CupertinoSlider), findsNothing);
+    expect(find.byType(LevelSelector), findsNothing);
     await tapVisible(tester, find.byKey(const Key('event-visibility-friends')));
-    expect(
-      tester.widget<CupertinoSlider>(find.byType(CupertinoSlider)).value,
-      4,
-    );
-    await tapVisible(tester, find.byKey(const ValueKey('event-visibility-2')));
+    expect(tester.widget<LevelSelector>(find.byType(LevelSelector)).value, 4);
+    await tapVisible(tester, eventLevel(2));
     await tester.enterText(find.byKey(title_key), '친구 공개');
     await tester.tap(find.byKey(save_key));
     await tester.pumpAndSettle();
@@ -698,7 +724,7 @@ void main() {
   });
 
   for (final disable_animations in [false, true]) {
-    testWidgets('슬라이더는 연속 이동 후 정수로 저장한다 (동작 줄이기: $disable_animations)', (
+    testWidgets('공용 레벨 컨트롤의 가로 드래그로 정수를 저장한다 (동작 줄이기: $disable_animations)', (
       tester,
     ) async {
       CreateEventRequest? result;
@@ -707,48 +733,25 @@ void main() {
         on_result: (value) => result = value,
         disable_animations: disable_animations,
       );
-      final slider = find.byKey(const Key('personal-event-level-slider'));
-      await tester.ensureVisible(slider);
+      final selector = find.byType(LevelSelector);
+      await tester.ensureVisible(selector);
       await tester.pumpAndSettle();
-      final rect = tester.getRect(slider);
-      final gesture = await tester.startGesture(
-        Offset(rect.left + 12, rect.center.dy),
-      );
-      await gesture.moveBy(const Offset(36, 0));
+      final start = tester.getCenter(eventLevel(1));
+      final end = tester.getCenter(eventLevel(4));
+      final gesture = await tester.startGesture(start);
+      await gesture.moveBy(const Offset(30, 0));
       await tester.pump();
-      await gesture.moveBy(Offset(rect.width * 0.43, 0));
-      await tester.pump();
-      final first_value = tester.widget<CupertinoSlider>(slider).value;
-      expect(first_value, isNot(first_value.roundToDouble()));
-      await gesture.moveBy(const Offset(2, 0));
-      await tester.pump();
-      final dragged_value = tester.widget<CupertinoSlider>(slider).value;
-      final selected_level = dragged_value.round();
-      expect(dragged_value, greaterThan(first_value));
-      expect(dragged_value - first_value, lessThan(0.1));
+      await gesture.moveTo(end);
+      await tester.pumpAndSettle();
+      expect(tester.widget<LevelSelector>(selector).value, 4);
       await gesture.up();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      final settling_value = tester.widget<CupertinoSlider>(slider).value;
-      if (disable_animations) {
-        expect(settling_value, selected_level.toDouble());
-      } else {
-        expect(settling_value, isNot(selected_level.toDouble()));
-        expect(
-          (settling_value - selected_level).abs(),
-          lessThan((dragged_value - selected_level).abs()),
-        );
-      }
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<CupertinoSlider>(slider).value,
-        selected_level.toDouble(),
-      );
       expect(find.byType(PersonalEventFormModal), findsOneWidget);
-      await tester.enterText(find.byKey(title_key), '레벨 슬라이드');
+      expect(find.text('내가 지정한 레벨이 4 이상인 친구에게 보여요.'), findsOneWidget);
+      await tester.enterText(find.byKey(title_key), '레벨 드래그');
       await tester.tap(find.byKey(save_key));
       await tester.pumpAndSettle();
-      expect(result?.visibilityLevel, selected_level);
+      expect(result?.visibilityLevel, 4);
     });
   }
 

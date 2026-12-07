@@ -1,5 +1,68 @@
 # 프로젝트 컨텍스트
 
+## 다른 기기에서 완료된 가입 복구 (2026-12-08, ADR-0144)
+
+- **Behavior change**: 카카오·네이버·Google·Apple 로그인은 모두 `AuthWrapper → ProfileSetupPage`를 사용한다. 가입 완료 요청이 `PROFILE_ALREADY_COMPLETED`로 거절되면 `AuthNotifier`가 기존 `GET /auth/profile`에서 같은 사용자 ID와 `requires_profile_setup: false`를 확인한다.
+- 앱은 ‘이미 가입이 완료됐어요’ 안내를 닫은 뒤 서버 프로필을 인증 상태에 반영한다. 기존 `AuthWrapper`가 메인 캘린더를 열며, 제출하지 못한 가입 입력을 프로필 수정 요청으로 재전송하지 않는다. 조회 실패·다른 사용자·미완료 응답은 기존 저장 실패 흐름으로 처리한다.
+- 번호 인증과 실제 가입 완료 조건, API·DB 계약은 그대로 적용한다. 코드·테스트·문서의 이번 변경만 원복할 수 있다. 인증/탭 집중 회귀46 pass·전체846 pass/기존 skip1로 확인했다. 12-07 생성한 APK/IPA 이후 추가된 소스 변경으로, 기존 산출물은 재빌드하지 않았다.
+
+## 1.3.0(1) Android/iOS 배포 파일 및 API 호환3 (2026-12-07, ADR-0143)
+
+- 사용자 요청으로 공용 pubspec1.3.0+1/AppConstants 표시1.3.0·API 호환3으로 변경했다. Android direct는 표시용1/실제 versionCode9, iOS 앱/위젯은 빌드1이다. Debug override/직접 배포 구형 QA 호환1·기존 운영 env 및 그룹/계정 푸시/기타 기능 값은 유지한다.
+- Android 파일 [APK](../build/android/releases/1.3.0-9/ShiftMate-1.3.0-9-android.apk), 65,594,098bytes SHA-256 `728492a7d42f2d76c56844251100c77eabd92d7ec7b6efac995cbf775f2cbb8f`, 실제 내부9 발급(공개 전), 이전 공개8과 동일 서명·manifest·APK 무결성 확인. 신규 APK는 9보다 큰 내부 번호를 사용한다. 해당 폴더 `apk-metadata.json`(실제 증빙), `android-apk-policy-candidate.json`(공개 후 서버 direct 최소3/최신호환3/내부9/표시1+실제 해시/크기/서명) 역할과 사용 예는 출시 기록에 있다.
+- iOS 파일 [IPA](../build/ios/releases/1.3.0-1/ipa/ShiftMate.ipa) 27,053,024bytes SHA-256 `c35b80684dfe9f6f042a2a78072b9b685cf19fe1546c0fbfa8de18cf45cd1921`, Archive/dSYM·App Store 배포서명·앱/위젯/운영 설정 검증. 표준 `build/ios/ipa/ShiftMate.ipa`도 동일. 이전 APK8/iOS1.2.0(2) 보존 및 SHA 확인. 새 폴더의 `ipa-metadata.json`(검증 증빙), `ios-app-policy-candidate.json`(출시 확인 이후 최소3 후보) 및 Archive/ExportOptions/Packaging log는 실제 파일과 기존 Xcode에 의존한다. [출시 기록](releases/1.3.0.md) 참조.
+- 전체 Flutter844 pass/기존 skip1·변경 Dart4개 분석0건. 새 앱은 기존 최소2/후속 최소3 허용, 기존 호환2는 최소3에서 차단. 기존 서버 정본/12-06 운영 기록 최소2와 최신 APK8은 바꾸지 않았다. Android 공식 APK 공개·전체 GET/해시/서명 확인 및 iOS App Store 실제 제공 후 해당 채널별 최소3 적용. Play Store는 이번 산출물 대상이 아니므로 그대로 둔다. 서버/API/DB·실기기 설치/스토어 업로드/원격 공개/배포 변경 없음.
+- 롤백: 이번 버전 상수/pubspec·관련 테스트/문서를 원복하고 기존 보존본을 사용한다. 발급한 내부9는 신규 APK로 재사용하지 않는다. [버전 가이드](APP_VERSION_POLICY.md), [서버 전달값](APP_VERSION_SERVER_HANDOFF.md), [WORKLOG](WORKLOG.md) 참조.
+
+## 그룹 구성원 프로필 사진 및 시간대 편집 숨김 (2026-12-07, ADR-0142)
+
+- **Behavior change(UI):** 실제 그룹 방 목록(`members_preview` 최대4명), 선택일 구성원 카드(공개/비공개 모두), 그룹 정보 멤버 행, 그룹 생성·친구 초대 선택 행의 기존 원형 이니셜 자리에 실제 사용자 프로필 사진을 표시한다. 기존 GroupUserSummary/GroupMember/GroupCalendarMember의 `profile_image_url` 및 FriendModel의 `profileImageUrl`을 공용 `ProfileImage`에 전달한다. 원래 34/44/38/36/38dp 크기·색 배경·테두리·겹침과 이름/역할·잠금/근무 정보는 그대로다. 로딩·빈 URL·오류 시 기존 이니셜을 사용하고 장식성 아바타는 접근성 트리에서 제외한다. 그룹 자체의 사진 필드는 없으므로 그룹 대표 아이콘 및 결정적 미리보기 가상 인물은 변경하지 않는다.
+- 이미지 통신: 기존 `ProfileImage`의 같은 origin 관리 이미지 경로 Dio 인증/토큰 갱신·외부 OAuth URL의 토큰 없는 Image.network·실패 fallback·autoDispose/계정 전환 무효화를 그대로 사용한다. 그룹 DTO/서비스/ACL 변경 없음. 그룹 API 가이드 및 인접 서버 groupService의 멤버/목록/캘린더 프로필 응답, 인증 이미지 route/controller를 대조했다.
+- **Behavior change(UI/요청):** 그룹 정보 수정의 시간대 라벨·선택 행·보조 설명·공간을 `AppConstants.group_edit_timezone_enabled`(빌드 플래그 `GROUP_EDIT_TIMEZONE_ENABLED`, 기본 false)로 일시 숨긴다. 숨김 상태에서 `GroupEditPage`는 이름만 검증하고 기존 PATCH의 `name`만 전송한다(`timezone` 키 생략, null 문자열/빈 값 전송 없음). 기존 `GroupDetailNotifier` → repository → datasource는 선택적 timezone을 유지하고 서버는 timezone 미전송 시 저장 값을 보존한다. 그룹 생성의 사용자 시간대, 그룹 정보의 시간대 표시, 캘린더의 시간대 변환, P1/그룹 rollout gate 및 권한/저장 오류 정책은 변경하지 않는다. 재노출 예: `--dart-define=GROUP_EDIT_TIMEZONE_ENABLED=true`(그룹 API/P1 활성화는 별도), 기존 `GroupTimezonePicker` 검색/선택/저장 사용.
+- 파일 역할/의존성/사용 예: 기존 `group_room_list_view.dart`, `group_calendar_page.dart`, `group_management_page.dart`, `group_create_page.dart`, `group_invite_page.dart`는 기존 원형 안에 `ClipOval(child: ProfileImage(image_url: member.profile_image_url ?? '', fallback: ...))`를 배치한다. `group_edit_page.dart`는 AppConstants 표시 플래그를 입력부와 저장 인자에 같이 적용한다. 신규 `test/features/group/presentation/pages/group_profile_and_edit_test.dart`는 Flutter/Riverpod·모의 repository/FriendService·ProfileImage byte provider와 Dio interceptor에 의존한다. 실제 그룹 5개 화면의 이미지·실패·미등록 fallback/원형 및 권한 문구, 실제 notifier/repository/datasource를 통한 PATCH body와 기존 뉴욕 시간대 보존/재노출 시 서울 선택을 검증한다. 루트에서 `flutter test --no-pub test/features/group/presentation/pages/group_profile_and_edit_test.dart --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key`로 실행한다.
+- 범위/롤백: 그룹 사용자 아바타 및 그룹 편집 표시와 관련 검증/문서만 변경. API 계약/DB·route/권한·기존 provider 수명·서버·운영 배포 불변. 시간대 입력은 빌드 플래그로 즉시 재노출할 수 있으며 아바타는 이번 5개 호출부만 원복한다. 검증 결과는 WORKLOG 참조.
+- 다인원 그룹 목록 표시 검토(2026-12-07): 서버 목록의 최대4명 응답과 FE `take(4)`를 유지한다. 서버는 OWNER→ADMIN→MEMBER, 가입시각 오름차순, user_id 순을 적용한다. 원형34dp/사진30dp·22dp씩 이동(12dp 겹침), 4명 이상은 최대 폭100dp로 고정된다. 전체 인원 숫자만 증가하며 +N 표시는 없다. [일반](../output/group_avatar_stack_preview_2026-12-07/normal.png)·[소형](../output/group_avatar_stack_preview_2026-12-07/small.png) PNG는 실제 MainTabPage와 그룹 목록·모의 저장소/모의 초상 이미지/번들 폰트를 사용한 2x 검토 산출물이다. 같은 폴더의 `measurements.json`은 인원/사진 수/폭/겹침 측정값이고 `render_test.dart`는 Flutter test/Riverpod/기존 design_update fixture에 의존한다. 사용 예: `flutter test --no-pub --dart-define=GROUP_API_ENABLED=true --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key output/group_avatar_stack_preview_2026-12-07/render_test.dart`. 제품 코드·API/DB/운영 데이터는 변경하지 않았다.
+
+## 개인 일정·친구 설정 레벨 선택 공용 위젯 (2026-12-07, ADR-0141)
+
+- **Behavior change(UI):** 기존 친구 설정의 42dp 높이 세그먼트형 트랙(회색 바탕, 파란 선택 배경, 숫자)을 개인 일정 추가·수정의 공개 범위에도 적용한다. 기존 일정의 연속 CupertinoSlider + 별도 숫자 행을 제거하고 같은 위젯에서 숫자 탭/좌우 드래그로 정수 레벨을 선택한다. 선택 배경은 140ms easeOut으로 움직이며 동작 줄이기에서는 즉시 이동한다. 표시와 터치 위치는 동일한 분할 폭을 사용하고 세로 스크롤 시작은 선택을 변경하지 않는다. 시각 트랙은 기존 42dp, 상하 여유 3dp씩 포함한 조작 영역은 최소48dp이며 큰 글자에서는 높이가 늘어난다. 기존 AppTheme 색상/숫자 스타일을 유지한다.
+- 개인 일정은 `min_level: 1, max_level: 5`(생성 기본1), 친구 설정은 `min_level: 0, max_level: 5`를 사용한다. 친구 공개/나만 보기, 나만 보기 시 레벨 숨김·보존, 레거시 일정0 편집 보정, 설명 문장, 저장 전 로컬 편집 및 저장 중 비활성화는 그대로다. 레벨0 친구는 근무표만 볼 수 있으며 공개 여부 판단은 기존 서버의 can_view/private 및 레벨 비교 정책을 따른다. ADR-0055의 데이터 정책은 유지하고 ADR-0050의 연속 슬라이더 UI만 대체한다.
+- 파일 역할/의존성/사용 예: `lib/core/widgets/level_selector.dart`의 `LevelSelector`는 Cupertino·AppTheme 및 MediaQuery만 사용하는 제어형 StatelessWidget이다. 예: `LevelSelector(value: _visibility_level, min_level: 1, max_level: 5, semantic_label: '친구 공개 최소 레벨', on_changed: _setVisibilityLevel)`. 호출 화면이 UI state/저장/정책을 소유하며 `on_changed: null`은 탭/드래그/접근성 동작을 모두 비활성화한다. 공용 모듈에서 숫자별 선택/접근성 증감·경계를 제공한다. `PersonalEventFormModal`과 `FriendDetailPage`가 이를 직접 사용하며 feature 간 의존성은 없다.
+- 테스트 역할/의존성/실행 예: `test/core/widgets/level_selector_test.dart`는 Flutter WidgetTester·Cupertino·AppTheme·LevelSelector에 의존해 두 범위의 경계/탭/드래그/세로 스크롤/선택 배경/semantics action/비활성/동작 줄이기/작은 화면 및 글자 확대를 검증한다. `flutter test --no-pub test/core/widgets/level_selector_test.dart`로 실행한다. 기존 개인 일정 폼 및 친구 상세 테스트는 같은 모듈 사용·저장값·공개 모드 전환·기존0 보정·수정 흐름을 검증한다. 기존 두 일정 렌더러는 공용 위젯의 실제 선택값을 검사하도록 갱신했으며, 현재 월간 개요의 오늘 상세 진입과 작은 글자 영역/큰 글자에서 동일한 시간 적용 버튼 key를 사용한다. 과거 렌더 PNG는 보존한다.
+- 검증/범위: 전체 Flutter838 pass/기존 skip1, 관련55 pass, 실제 일정 흐름 렌더2 pass(17개 폼 조건+7개 공개 범위 조건). 변경 Dart8개 분석 진단0건/포맷 변경0건. UI state 외 provider 수명·route·analytics·서버 API/DTO/DB/env·배포는 변경하지 않는다. 롤백은 이번 공용 파일 및 두 호출부/관련 테스트·렌더러·문서 추가분만 되돌린다.
+
+## 캘린더 오늘 날짜 강조 (2026-12-06, ADR-0134)
+
+- **Behavior change(UI, 최신):** 내·친구·실제 그룹·그룹 미리보기의 공용 `CalendarMonthView`에서 최초 밑줄 및 사용자가 디자인을 거절한 ADR-0133의 진한 원/굵은 제목 폰트를 사용하지 않는다. 기존 날짜 폰트(Cafe24SsurroundAir)와 날짜 의미색을 유지하고 오늘만 16px 숫자와 테두리 없는 가로34×세로26px 캡슐형 옅은 배경으로 강조한다. 평일·토요일은 primary 18%, 일요일 및 각 화면이 이미 공휴일로 판정한 날은 accent red 18%를 앱 기본 배경에 합성한다. 오늘 휴일 숫자는 대비를 확보한 `AppTheme.calendar_today_holiday_color`(#B71C1C), 그 외는 기존 색상. 날짜 숫자와 배경 대비 4.5:1 이상이다.
+- **후속 숫자 정렬 수정:** 초기 밑줄은 날짜와 1px 간격+2px 선을 한 Column에 배치해 숫자가 위로 이동했으며, 재디자인 후에도 오늘에만 `TextStyle.height=1.0`과 캡슐 내 세로 padding 2px가 남아 실제 숫자 중심이 같은 행 일반 날짜보다 약 2dp 위였다. 오늘도 일반 날짜처럼 line-height를 상속하고 캡슐 padding은 가로 3px만 사용한다. 숫자 크기·34×26px 배경·근무/선택 레이아웃은 유지하며 임의 위치 이동값을 추가하지 않는다. 실제 번들 폰트 픽셀 잉크 기준 테스트로 1/6/11/28일·글자 배율 1/2/3.2에서 숫자 세로 중심(캡슐/일반 날짜 대비 1dp 이내)을 검증한다.
+- 기존 선택일 8% primary tint·2px primary dark 사각 outline, 일반 날짜 14px/글자색, 근무 배지·그룹 점·개인 일정 막대, 셀/행 높이는 유지한다. 오늘 선택과 다른 날짜 선택 모두 오늘 캡슐은 독립적으로 유지한다. `TableCalendar.currentDay`와 선택 셀의 오늘 판단은 동일한 build의 현지 날짜를 사용한다. 오늘 버튼·화면 탐색·상태·조회와 타임존 정책은 불변.
+- 파일/사용 예: `calendar_month_view.dart`의 todayBuilder와 selectedBuilder는 같은 날짜 셀을 렌더링, `app_theme.dart`의 휴일 전경 대비 토큰을 사용한다. `test/features/calendar/presentation/widgets/calendar_today_indicator_test.dart`는 Flutter test·intl·공용 표시 위젯·번들 Cafe24 폰트에 의존하고 날짜 의미별 전경/배경·대비·크기, 선택과 독립된 오늘 표시/탭/레이아웃을 검증한다. 사용 예: `flutter test --no-pub test/features/calendar/presentation/widgets/calendar_today_indicator_test.dart --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key`. 기존 페이지 테스트와 `test/helpers/calendar_header_assertions.dart`는 오늘의 캡슐과 숫자 색, 그 외 날짜의 글자색을 검사한다.
+- 최신 정렬 반영 미리보기: [월간](../output/calendar_today_alignment_2026-12-06/today_overview.png), [오늘 선택](../output/calendar_today_alignment_2026-12-06/today_selected.png). 정렬 전 [월간](../output/calendar_today_redesign_2026-12-06/today_overview.png)·[오늘 선택](../output/calendar_today_redesign_2026-12-06/today_selected.png)도 비교용으로 보존한다. 기존 실제 MainTabPage 렌더 fixture·Flutter test·번들 폰트·모의 일정만 사용한 390×844(2x) PNG이며 서버/실사용자 데이터/앱 런타임 의존성은 없다. 디자인 검토에 사용한다.
+- 범위/롤백: 날짜 선택 시트·OS 위젯·서버/API/DB·라우팅·권한·상태관리·배포 불변. ADR-0005/0012/0016/0105의 오늘 밑줄 및 ADR-0133의 진한 원 표시 기록은 본 정책으로 대체한다. 이번 후속 표시·토큰·테스트/문서/미리보기만 원복하면 앞선 ADR-0133 디자인으로 돌아간다. 결과는 WORKLOG 참조.
+
+## 네이버 로그인 사전검수 재요청 자료 (2026-12-06)
+
+- 사용자 계획: 서비스 유형·메뉴별 기능 설명/화면을 추가하고 네이버 개발자센터의 `휴대전화번호` 조회 권한을 해제한 뒤 재검수한다. ShiftMate는 교대근무/개인 일정 관리 및 친구·그룹 공유용 무료 모바일 앱으로, 독립적인 상품 판매·예약·결제 기능은 없다.
+- [ShiftMate 검수용 서비스 소개 PDF](../output/pdf/ShiftMate_Naver_Service_Introduction.pdf): 사전검수 첨부용 5쪽 설명 자료(서비스 개요·메뉴·공개 URL, 캘린더·근무표, 친구·개인 일정 권한, 그룹·알림, 네이버 로그인/가입). 기존 `../design/앱 화면 캡쳐/`의 2026-11-08 실제 캡처 4장과 `artifacts/{design_update_2026-11-10,personal_event_visibility_2026-11-12,calendar_overview_2026-11-22,profile_ui_redesign_2026-11-22}`의 테스트 렌더 7장을 출처 유형/날짜를 구분하여 사용한다. 가입 화면 예시 이름·번호는 가려 표시했다. 사용 예: 네이버 로그인 검수 요청의 서비스 소개 자료로 첨부. 앱·서버 런타임 의존성은 없다.
+- 확인: FE `NaverLoginService`/`AuthRepositoryImpl`은 네이버 Access Token만 서버에 전달한다. 인접 BE `c9329f7`의 `src/services/naverService.ts`는 제공된 `mobile`만 정규화하여 선택적으로 저장하고 값 미제공 시 `null`을 허용하며, 이메일은 필수다. 회원가입 프로필의 직접 입력 및 Firebase Phone Auth 번호 인증은 별도 절차로 유지한다. 이번에는 권한 해제 계획과 설명 자료만 준비했으며 개발자센터 설정·운영 데이터·앱/서버 코드·배포는 수정하지 않았다. 기존 동의로 번호가 전달되는 경우 BE 수신/저장 경로 자체가 제거된 것은 아니므로, 권한 해제 후 실제 동의와 로그인/가입을 확인한다.
+- [네이버 로그인 공식 검수 가이드](https://developers.naver.com/docs/login/verify/verify.md) 기준으로 권한 해제 후 최신 실제 로그인 버튼→제공정보 동의→가입 완료→캘린더 화면을 별도 캡처하고, 선택된 추가 제공 정보의 실제 활용 화면을 확인해 재검수 자료에 추가한다. PDF의 테스트 렌더는 실제 네이버 동의 화면 또는 당일 실기기 인수 증빙을 대신하지 않는다.
+
+## 전체 푸시 알림 계정 수신 설정 (2026-12-06, FE 구현 완료)
+
+- **Behavior change(활성 빌드):** 설정의 공통 알림 섹션에는 `전체 푸시 알림` 스위치 하나만 제공한다. 가입 완료 인증 사용자만 접근. 유형/기기별 설정·별도 OS 권한 행·신규 native bridge 없음. 최초/정상 재조회는 계정 서버 원본을 사용하며 탭한 값은 서버 응답 대기 없이 즉시 낙관적으로 표시한다. 기존 기기 OS 권한은 SDK로 내부 확인하고 ON인데 미허용일 때만 같은 행에 허용 안내를 표시한다. 인앱 알림·미읽음·출근 알람·공유 권한·Firebase Phone Auth는 유지한다.
+- **BE 계약 확인:** 인접 BE develop `c9329f7`의 [서버 가이드](../../shift_calendar_server/_docs/PUSH_NOTIFICATION_GUIDE.md), route/controller/OpenAPI로 `GET/PUT /users/me/push-preferences`(API v1), `push_enabled` 실제 bool, `updated_at` UTC ISO/null, row 미존재 ON을 대조했다. BE source/local 테스트 완료, Stage·운영 migration/API/worker 배포·실기기 검증은 미확인이다. DB gate는 별도 `user_push_preferences`/`push_jobs.preference_revision`으로 OFF enqueue/발송/retry와 OFF→ON 과거 재발송을 차단한다.
+- **플래그:** `AppConstants.push_preferences_ui_enabled` / `pushPreferencesEnabledProvider`(`PUSH_PREFERENCES_UI_ENABLED`, 현재 작업 트리 기본 true). `--dart-define=PUSH_PREFERENCES_UI_ENABLED=false`로 비활성화할 수 있다. 이번 작업에서 기존 플래그 기본값은 변경하지 않았으며 BE 선배포/인수 확인은 계속 필요하다. 최초 GET의 미지원/네트워크 오류는 임의 ON/OFF로 표시하지 않는다. PUT 실패는 UI를 되돌리지 않는다. 호환 번호/빌드·서버·운영 설정은 변경하지 않는다.
+- **데이터 흐름(ADR-0132 낙관적 적용):** 최초 GET → strict domain `PushPreference`; SettingsPage 1행 → `pushPreferenceControllerProvider.notifier.setEnabled(value)` → 동기적으로 화면/foreground mode 갱신 → 백그라운드 계정별 FIFO PUT → 응답 본문/성공·실패는 UI에 반영하지 않음. 저장 스피너/토글 잠금·실패 원복·저장 결과용 추가 GET 없음. 로그인/프로필 완료/복귀/설정 진입의 정상 GET은 유지하되 쓰기 대기 중 조회 생략, 이전 revision의 GET 응답 폐기. 실패 시 서버와 화면 값이 일시 불일치할 수 있고 다음 정상 GET에서 서버 원본 반영. 계정 교체 시 provider dispose 및 취소, 미전송 queue 폐기; 영속 offline queue 없음. 동일 계정 기존 401 refresh는 유지.
+- **파일 역할·의존성·사용 예:**
+  - `lib/core/push/push_preferences.dart`: GET 응답 bool/UTC timestamp 검증 및 immutable phase/mode/state(낙관적 값 포함). `PushPreference.fromResponse(response.data)` → ready 상태.
+  - `lib/core/push/push_preference_remote_datasource.dart`: `dioProvider`/`AccountRequestScope` 의존. `getPreference(scope)` strict 파싱, `setPreference(scope, false)`는 응답 본문 미파싱 및 HTTP 전송 실패 분류.
+  - `lib/core/push/push_preference_controller.dart`: Riverpod StateNotifier, 위 datasource/계정 scope 의존; `refresh()`/`setEnabled(false)`로 즉시 상태 갱신, 백그라운드 FIFO 쓰기/GET revision 보호, dispose 시 취소. `push_providers.dart`가 완료 인증 계정으로 controller 수명을 제한한다.
+  - `lib/core/network/account_request_scope.dart`: 설치와 계정 세션 구분용 Dio CancelToken+`user_id` 일치 검사. `scope.options`, `scope.cancel_token`을 해당 API에 전달한다. `ApiClient`는 opt-in scope 요청의 dispatch/refresh/retry에서 저장 JWT의 사용자 일치를 확인하며, 새 계정으로 전송/갱신·토큰 삭제하지 않는다(서버 JWT 서명 검증 대체 아님).
+  - `PushCoordinator`/`DeviceRemoteDataSource`/AuthWrapper: OS 실측/permission 최초 요청·기기 등록 single-flight 및 계정 cancel, resume의 권한 변화는 5분 debounce 우회. 설치 단위 `push_permission_requested`는 OS 최초 요청 이력만 기록한다. OFF는 local foreground banner 억제, 미읽음/탭 유지. `push_permission_enabled`/token 값에 계정 선호를 복사하지 않는다.
+  - `test/core/push/push_preferences_test.dart`: mock Dio/secure storage를 통한 응답/실패/동시성/계정 refresh 인수. `test/core/push/push_lifecycle_test.dart`: 모의 FCM/local notifications/기기 sync/로그아웃의 인수 테스트. `flutter test --no-pub test/core/push`로 실행한다. 기존 settings 및 navigation 테스트는 단일 행/320dp·text2/실제 AuthWrapper lifecycle 회귀를 포함한다.
+  - [서버 계획 및 계약](PUSH_NOTIFICATION_SETTINGS_BACKEND_IMPLEMENTATION_PLAN.md), [FE 구현 계획/인수](PUSH_NOTIFICATION_SETTINGS_FRONTEND_IMPLEMENTATION_PLAN.md), [푸시 가이드](PUSH_NOTIFICATION_GUIDE.md), ADR-0131/0132, README의 QA 실행 예를 정본으로 사용한다.
+- **범위/롤백:** 이전 FE UI 대비 새 계정 토글만 추가, 서버 DB/운영/네이티브/출시 산출물 변경 없음. UI 플래그 OFF 및 이번 FE 코드/테스트만 원복 가능. 저장된 OFF는 서버에서 유지하고 구버전 worker 롤백 시 발송을 중지한다. 서버가 이미 FCM/APNs에 제출한 메시지는 회수 불가. 자동/실기기 검증 결과는 최신 WORKLOG 참조.
+
 ## Android 1.2.0(8) Direct Release 산출물 및 공개 정책 (2026-12-06)
 
 - 표시용 빌드 번호 분리 구현 포함 실제 APK `build/android/releases/1.2.0-8/ShiftMate-1.2.0-8-android.apk` 생성. 표시1.2.0(8)/내부 versionCode8/API 호환2, SHA-256 `0507793ce44045a5b54e679cd97d5e8eb7e9596f2e6c1260c26dcb538a3bd554`, 기존 공개7과 동일 signer·manifest·APK 무결성 확인.
@@ -9,7 +72,7 @@
 ## Android 내부 versionCode와 표시용 빌드 번호 관리 (2026-12-06)
 
 - 최신 버전 출시 시 표시 버전(`versionName`), 버전별 표시용 빌드 번호, Android 내부 `versionCode`, API 호환 번호의 역할을 구분한다. 표시용 빌드는 다른 표시 버전으로 변경할 때 1부터 시작할 수 있지만 실제 `versionCode`는 이전 출시 번호보다 반드시 증가해야 한다.
-- 공개 Android 1.2.0(7)/실제 versionCode7 및 최신 공개 1.2.0(8)/실제 versionCode8 이후 1.3.0(1)/실제 versionCode9는 차기 예시다. 발급 전 전체 배포 이력을 확인하며 기존 schema 2 `latest_build_number`와 APK URL의 번호는 내부 versionCode로 계속 관리한다. iOS 및 최소 API 호환 번호는 독립이다.
+- 공개 Android 1.2.0(7)/실제 versionCode7 및 최신 공개 1.2.0(8)/실제 versionCode8 이후 1.3.0(1)/실제 versionCode9는 12-07 로컬 발급 완료(공개 전)다. 신규 발급 전 전체 배포 이력을 확인하며 기존 schema 2 `latest_build_number`와 APK URL의 번호는 내부 versionCode로 계속 관리한다. iOS 및 최소 API 호환 번호는 독립이다.
 - [Android versionCode 관리 가이드](APP_VERSION_POLICY.md#android-versioncode-관리) 및 [ADR-0130](DECISIONS.md#adr-0130-android-versioncode와-표시용-빌드-번호를-분리한다)를 신규 빌드/출시 및 서버 정책 변경 전에 확인한다. FE·BE 코드는 구현되었다. 새 Android direct 빌드에는 `--build-number=<내부 versionCode>`와 `--dart-define=ANDROID_RELEASE_BUILD_NUMBER=<표시 번호>`를 별도로 지정한다. 서버 선택 필드 `latest_release_build_number`는 동일한 표시 번호를 제공하고 생략/null 시 기존 번호로 표시한다.
 
 ## Android 1.2.0(6) 호환1 / (7) 호환2 강제 업데이트 QA (2026-12-06)
@@ -72,22 +135,22 @@
 
 ## 게시판 이용 규칙과 신고·차단 메뉴 (2026-12-01, ADR-0125)
 
-- 고객 지원 게시판의 **이용 규칙 보기** 링크로 서버가 제공한 HTTPS 페이지를 연다. 공개 게시판과 내 문의의 상단에 제공하며, 짧은 화면에서는 상단 문서 아이콘으로 연다.
+- 문의 게시판의 **이용 규칙 보기** 링크로 서버가 제공한 HTTPS 페이지를 연다. 공개 게시판과 내 문의의 상단에 제공하며, 짧은 화면에서는 상단 문서 아이콘으로 연다. 2026-12-06 서버 기본 주소를 `https://www.shiftmate.co.kr/support-board-terms`로 변경했다(로컬 BE 소스; 운영 적용 전). 기존 `builtin-v1` 규칙 내용과 동의 기록을 유지한다. [배포용 HTML](app_store_web/support-board-terms.html)은 서버 내장 본문에 기존 지원/개인정보 HTML 스타일을 적용한 독립 정적 파일이며 www Nginx exact location으로 제공한다. [웹 배포 순서·롤백](app_store_web/DEPLOY_GUIDE.md#2026-12-06-문의-게시판-이용-규칙-신규-정적-페이지-배포-준비). 먼저 HTML을 공개한 뒤 서버를 배포하며, 기존 앱은 재빌드하지 않아도 서버가 내려준 URL로 이동한다.
 - 앱의 신고·작성자 숨기기·설정의 차단 관리 메뉴는 `SUPPORT_BOARD_MODERATION_ENABLED`를 따르며 기본 빌드에서 숨긴다. 본인 문의 삭제와 운영자의 게시판 관리는 각각 기존 권한으로 접근한다. [신고·차단 후속 개발](SUPPORT_BOARD_FRONTEND_IMPLEMENTATION_PLAN.md#신고와-차단-후속-개발)
 
 ## 문의 게시판 재설계 (2026-11-30, ADR-0124)
 
-- 설정 → 고객 지원의 **공개 게시판**과 **내 문의**는 상단 탭을 눌러 전환한다. 흰색 헤더에 제목·탭·공개 유형 필터를 고정한다. 연회색 스크롤 영역 안에 문의를 흰색 목록으로 묶고 행은 내부 구분선으로 나눈다. 탭이나 유형을 바꾸면 해당 목록의 처음을 표시한다. 내 문의는 처리 상태와 공개 범위를 목록에서 확인한다. 작성 가능 모드에서 **문의 작성**은 하단에 표시한다.
+- 설정 → 문의 게시판의 **공개 게시판**과 **내 문의**는 상단 탭을 눌러 전환한다. 흰색 헤더에 제목·탭·공개 유형 필터를 고정한다. 연회색 스크롤 영역 안에 문의를 흰색 목록으로 묶고 행은 내부 구분선으로 나눈다. 탭이나 유형을 바꾸면 해당 목록의 처음을 표시한다. 내 문의는 처리 상태와 공개 범위를 목록에서 확인한다. 작성 가능 모드에서 **문의 작성**은 하단에 표시한다.
 - 문의 작성은 본문 바로 아래 오른쪽에 **공개** 스위치를 한 줄로 표시한다. 기본으로 켜져 있으며, 끄면 비공개로 접수한다. 공개로 접수하면 상세에서 검토 상태를 확인할 수 있다. 상세에서는 문의 본문과 개발자 답변을 구분하고 본인 문의의 삭제는 상단 **문의 옵션**에 표시한다. 작성 폼에서 키보드를 열면 제출 버튼에 스크롤로 접근할 수 있다. [화면과 사용 흐름](SUPPORT_BOARD_FRONTEND_IMPLEMENTATION_PLAN.md#화면과-사용-흐름)
 
 ## 고객 지원 게시판 운영 (2026-11-30, ADR-0123)
 
-- 설정 → 고객 지원에서 기존 인증 Dio로 현재 계정의 게시판 관리 권한을 확인한다. 권한이 있으면 기존 공개 게시판·내 문의·문의 작성과 함께 ‘게시판 관리’를 제공한다. 관리자 계정도 평소 로그인 흐름과 앱 권한을 사용한다.
+- 설정 → 문의 게시판에서 기존 인증 Dio로 현재 계정의 게시판 관리 권한을 확인한다. 권한이 있으면 기존 공개 게시판·내 문의·문의 작성과 함께 ‘게시판 관리’를 제공한다. 관리자 계정도 평소 로그인 흐름과 앱 권한을 사용한다.
 - 관리 화면은 처리 대기·전체 목록을 서버 커서로 읽는다. 문의 상세에 유형·공개 상태·처리 상태·접수 및 공개 시각·문의 ID를 표시하고, 대화 이력 앞에서 승인·공식 답변을 처리한다. 공식 답변은 기본 작성자 전용이고 공개된 글에서 공개 답변을 선택할 수 있다. 읽기 전용에서는 관리 조회를 제공하며, 운영 권한이 회수되면 본문과 초안을 닫는다. 검토 상태 변경·숨김·종료·신고 처리는 운영 CLI를 사용한다. [화면·통신 계약](SUPPORT_BOARD_FRONTEND_IMPLEMENTATION_PLAN.md#앱에서-게시판-운영)
 
 ## 앱 내 익명 고객 지원 게시판 (2026-11-30, ADR-0122)
 
-- **Behavior change**로 설정의 ‘고객 지원’은 앱 내 게시판을 먼저 연다. ‘웹 고객 지원’은 설정과 작성 화면 상단에서 기존 `/support`를 연다. 공개를 요청한 글은 운영자 승인 뒤 로그인 사용자에게 익명으로 표시한다. 작성자와 개발자는 내 문의에서 비공개 답변과 추가 설명을 주고받을 수 있다. [ADR-0122](DECISIONS.md#adr-0122-고객-지원-게시판은-기본-비공개와-검토-후-공개를-제공한다)
+- **Behavior change**로 설정에서 앱 내 게시판과 기존 웹 지원을 별도 행으로 제공한다. 2026-12-06부터 앱 내 게시판의 메뉴·화면 제목은 **문의 게시판**, 외부 링크의 표시 명칭은 **고객지원**으로 통일한다. 설정 → 지원의 문의 게시판은 기존 `/support-board` route를 열며, 바로 아래 고객지원과 문의·추가 설명 작성 상단 및 상세 조회 실패 시 고객지원 링크는 기존 `https://www.shiftmate.co.kr/support`를 외부 브라우저로 연다. 링크 열기 실패 안내에도 고객지원을 사용한다. 연결 동작·권한·API는 변경하지 않는다. 공개를 요청한 글은 운영자 승인 뒤 로그인 사용자에게 익명으로 표시한다. 작성자와 개발자는 내 문의에서 비공개 답변과 추가 설명을 주고받을 수 있다. [ADR-0122](DECISIONS.md#adr-0122-고객-지원-게시판은-기본-비공개와-검토-후-공개를-제공한다)
 - `SettingsPage`는 로그인·프로필 완료 계정의 ID로 루트에 `SupportBoardPage`를 열며, 공개 게시판과 내 문의로 이어진다. 계정이 바뀌면 열린 게시판 route 및 양식이 닫히고 인증 Dio의 게시판 요청을 취소한다. Riverpod은 조회 범위와 글 ID에 따라 커서를 관리한다. [Flutter 파일 역할과 인수](SUPPORT_BOARD_FRONTEND_IMPLEMENTATION_PLAN.md)
 - 앱은 서버의 기능 모드와 약관 버전, 노출·작성 권한을 사용한다. `OFF`·구 서버에서는 설정의 웹 지원을, `READ_ONLY`에서는 읽기와 내 문의 철회를 제공한다. 같은 내용 재시도에는 같은 요청 키를 사용한다. [구현된 서버 계약](../../shift_calendar_server/_docs/SUPPORT_BOARD_SERVER_GUIDE.md)
 - ‘기타’는 공개 게시판 필터와 작성에서 `OTHER`로 요청한다. [서버 구현 요청서](SUPPORT_BOARD_OTHER_CATEGORY_SERVER_REQUEST.md)는 기존 Express 라우터·OpenAPI·PostgreSQL의 유형 제약에 의존한다. 목록·작성 API와 DB의 네 번째 유형을 구현하고 Stage에서 앱을 인수할 때 사용한다.
@@ -126,6 +189,7 @@
 
 ## 오늘 버튼과 일정 카드 (2026-11-24, ADR-0117·ADR-0115)
 
+- **후속 이동 애니메이션 수정(2026-12-06, ADR-0135):** 다른 달/페이지의 개요에서 오늘 버튼을 눌러 카드를 열면 `CalendarPageBody`·`CalendarViewport`·`CalendarMonthView`의 개요/상세 배치가 전환되면서 기존 `TableCalendar`와 내부 PageController가 폐기되어 순간 이동했다. 각 페이지 State가 고유한 GlobalKey를 생성하고 `CalendarMonthView.calendar_state_key`에 전달한다. 공용 위젯은 기존 ValueKey TableCalendar 위에 GlobalKey KeyedSubtree를 배치해 레이아웃 변경 시에도 PageController를 재사용한다. 기존 300ms 수평 페이지 이동 및 200ms 높이 변경으로 오늘 카드를 표시하며, 동작 줄이기 환경의 치수별 내부 key는 그대로 유지한다. 페이지 날짜/카드 상태 변경과 원래 API 조회는 단일 기존 콜백에서 처리하므로 타이머·추가 조회·전역 상태는 없다. 내/친구/그룹/그룹 미리보기에 적용, 기존 접근/권한 및 선택일·월 이동 정책은 불변. `test/helpers/calendar_header_assertions.dart`의 `verifyTodayPageSlide`는 실제 PageView controller 동일성, 80ms 소수 페이지 위치, 이동 방향/카드/최종 상태를 검증한다.
 - 내·친구·실제 그룹·그룹 미리보기에 공통으로 적용한다. 헤더의 ‘오늘’은 `CalendarLayoutPolicy.pageContainsDate`로 월간 또는 주 단위 페이지에 오늘이 있는지 먼저 확인한다. 오늘이 페이지 밖이면 오늘 페이지로 이동해 오늘 카드를 연다. 페이지 안에 오늘이 있으면 이미 열린 오늘 카드를 아래로 닫거나 오늘 카드를 표시한다. 상세를 열며 달력 형식이 바뀌는 경우에도 오늘 날짜가 표시되도록 한다.
 - 표시 범위는 일요일부터 토요일까지 렌더링한 행으로 계산한다. 월간 양끝에 표시되는 인접 월의 날짜도 포함한다. 주 단위 페이지는 `TableCalendar.firstDay`와 같은 기준에서 1·2·3주로 나누고, 월간 개요의 기준 주 스크롤도 같은 범위 계산을 사용한다.
 - 날짜 헤더의 X를 제거했다. 오늘 카드 닫기는 페이지의 닫기 요청을 `CalendarScheduleDismissible`에 보내 기존 아래 이동 애니메이션을 재사용한다. 카드의 아래 스와이프와 스크린 리더의 ‘일정 카드 닫기’ 동작을 사용할 수 있다.
@@ -179,11 +243,12 @@
 - 흐름/역할: 기존4페이지 → CalendarLayoutPolicy.visibleFormat의 짧은 화면 우선 → CalendarMonthView → _CalendarOverview(calendar_format). is_month_overview는 기존 이름을 유지하되 카드 없는 확장 배치를 뜻하며2주에도 적용한다. overviewRowHeight는 실제 포맷의2주/월4~6주로 남은 높이를 나누므로 작은 화면의 닫힘에서도 일정 막대 공간을 활용한다. 최소80px/확대 글자 보호값과 세로 스크롤은 유지한다. 월간은 기존 기준 주 offset,2주는 해당 페이지의 첫 행을 드러낸다. 포맷/기준일·오늘 revision 변경 시 다시 계산하며 controller 수명/동작 줄이기 처리는 기존과 같다. 새 API/DB·라우트/provider·패키지/env·파일은 없다.
 - 검증/산출물/롤백: 기존 모델/페이지·탭 회귀에서749/750 경계·실제 화면 크기 변경·카드 첫 진입/선택/닫기/오늘·4화면 작은 폭/가로/큰 글자를 확인한다. 기존 render_test.dart는 JSON에 overview_format을 기록하고7조건의 형식을 검증해19PNG/measurements.json을 갱신한다. 기존 *_month.png 파일명은 카드 없는 overview 캡처이며 작은 화면에서는2주다. [320×568 예시](../artifacts/calendar_overview_2026-11-22/small_month.png). 재현은 기존 렌더 명령을 사용하며 정확한 결과는 WORKLOG를 따른다. 이번 포맷/표시 주 수·scroll 보정/관련 테스트·렌더·문서 추가분만 복원하고 이전 미커밋 작업은 보존한다.
 
-## 개인 일정 카드의 날짜 범위 (2026-11-22, ADR-0109)
+## 개인 일정 카드의 날짜·시간 범위 (2026-12-06, ADR-0136/ADR-0109)
 
-- Behavior change/흐름: 공용 CalendarEventItem이 날짜가 다른 개인 일정의 제목 아래 `11.25 ~ 11.27`처럼 시작/종료일을 추가한다. 같은 연도는 M.d, 다른 연도는 양쪽 yyyy.M.d이며 시간·장소/메모 줄은 기존대로 유지한다. 내 캘린더의 편집/삭제 행과 친구 읽기 전용 카드가 동일 위젯을 사용한다. 근무 행/그룹 구성원 칩은 수정하지 않는다.
-- 날짜/범위: 시간 일정은 실제 종료 시각의 날짜를 표시하므로25일18:30~26일00:00은25~26일이다. 종일 일정은 API exclusive end_at에서1microsecond를 뺀 포함 종료일로 비교한다.25일0시~26일0시의 하루 종일은 범위를 숨기고25일0시~28일0시는25~27일이다. 원래 API 모델/기기 현지 날짜 변환·캐시·상태/인증·라우트/CRUD/삭제 유예·근무/DB 계약은 유지한다.
-- 파일 역할/검증/롤백: 기존 calendar_schedule_card.dart의 CalendarEventItem._dateRangeLabel/선택 Text만 추가한다. 기존 calendar_schedule_header_test.dart에서 실제 카드의 날짜7경계×글자1/3.2배14조건을 검증한다. 기존 SCHEDULE_HEADER_RENDER_OUTPUT 환경변수로 실제 폰트의 카드 PNG를 생성하며 새 artifacts/calendar_overview_2026-11-22/event_period.png는 multi/1.0 조건의 검토 사본이다. 예: `SCHEDULE_HEADER_RENDER_OUTPUT=/private/tmp/shiftmate-event-period-render flutter test --no-pub test/features/calendar/presentation/widgets/calendar_schedule_header_test.dart --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key`. Flutter test·기존 캡처 도우미/번들 폰트에 의존하며 제품 runtime 의존성은 없다. 관련 카드/드래그·친구 회귀67 pass, 수정2 Dart 정적 진단0·포맷 일치/공백 검사 결과는 WORKLOG를 따른다. 이번 기간 표시/검증·PNG/문서 추가분만 복원해 롤백하고 기존 미커밋 작업은 보존한다.
+- **Behavior change(UI, 최신):** 사용자 요구 정정. 공용 `CalendarEventItem`은 날짜가 다른 시간 일정에 기존 독립 날짜 줄과 시간 줄을 따로 표시하지 않고, 제목 아래 `11.25 18:30 - 11.27 20:00` 형태의 한 범위를 표시한다. 연도는 바뀌어도 표시하지 않는다(예: `12.31 18:30 - 01.02 20:00`). 날짜 같은 시간 일정은 기존 `HH:mm - HH:mm`을 유지한다. 여러 날 종일은 포함 종료일을 기존 `M.d - M.d` 형식으로 표시하고 `종일`을 유지하며 연도를 생략한다. 모든 범위 구분자는 기존 시간 구분자 `-`로 통일한다. 제목·장소/메모·큰 글자에서 줄바꿈·카드 스크롤은 기존대로 유지한다.
+- 날짜/범위: 시간 일정은 실제 종료 시각을 표시하므로25일18:30~26일00:00은 `11.25 18:30 - 11.26 00:00`이다. 종일 일정은 API exclusive end_at에서1microsecond를 뺀 포함 종료일로 비교한다.25일0시~26일0시 하루 종일은 날짜 범위를 숨기며25일0시~28일0시는 `11.25 - 11.27`이다. 원본 DTO·현지 시각·캐시·폼/CRUD/삭제 유예·상태/인증/DB 계약 불변.
+- 파일/사용 예: 기존 `calendar_schedule_card.dart`의 `CalendarEventItem.formatTimeRange(event)`가 화면 라벨을 구성하고 내 캘린더 편집 행의 접근성 문구는 `formatTimeRange(event, for_semantics: true)`로 동일 날짜/시각을 읽는다. 내/친구 일정 카드 공용 적용; 근무 행/그룹 구성원 칩은 별도 UI이므로 변경하지 않는다. 기존 `calendar_schedule_header_test.dart`에서 날짜8경계×글자1/3.2배, 독립 날짜/시간 중복 없음 및 연도·물결표 미표시를 검사한다. `calendar_page_test.dart`는 실제 카드와 접근성 라벨을 검증한다. 사용 예: `SCHEDULE_HEADER_RENDER_OUTPUT=/private/tmp/shiftmate-event-period-render flutter test --no-pub test/features/calendar/presentation/widgets/calendar_schedule_header_test.dart --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key --plain-name '개인 일정 기간'`. 실제 번들 Cafe24 폰트/Flutter test 캡처만 사용한다. 기존 artifacts/calendar_overview_2026-11-22/event_period.png는 이전 ADR-0109 디자인 검토 이력으로 신규 표시의 증빙이 아니다.
+- 롤백: 이번 공용 라벨·접근성·테스트·문서 변경만 원복하면 기존 분리된 날짜/시간 줄과 연도 경계 연도 표시로 돌아간다. 검증 결과는 WORKLOG 참조.
 
 ## 근무 위젯에 본인 개인 일정 건수·유무 표시 (2026-11-22, ADR-0108)
 
@@ -199,9 +264,31 @@
 - 흐름/파일 역할: 기존 MainTabPage._onTabPressed의 현재 탭/첫 route/index0 조건 → `_calendar_page_key.currentState?.goToToday()` → 기존 CalendarPageState.goToToday → 날짜/overview focus_revision·캐시 조회/공휴일 경로다. 친구 목록과 동일한 GlobalKey 패턴으로 연결하며 CalendarPageState와 기존 오늘 메서드를 공개했다. 예: 헤더 onToday와 탭 재선택이 같은 메서드를 호출한다. 새 파일/route/provider/API/DB·패키지/analytics는 없다.
 - 검증/롤백: 기존 main_tab_page_test.dart에서 탭 복귀/재선택 구분·동일 페이지 유지,320/390px·동작 줄이기의 반복 탭과 오늘 셀 접근, 근무 입력 유지 및 기존 친구/그룹·알림 탐색을 검증한다. 결과는 WORKLOG를 따른다. 이번 key/메서드 연결과 관련 회귀·문서만 복원하면 이전 재선택 정책으로 돌아간다.
 
+## 그룹 캘린더 시간 지정 근무 인원/점 일치 (2026-12-06, ADR-0138)
+
+- **최신 UI 정책(ADR-0140, 2026-12-06):** 실제 그룹/그룹 미리보기만 사용하는 `CalendarCellLayout.dots`의 근무 점 슬롯을 8→15dp로 확장한다. 기존 날짜·한 줄 7dp 점 위치와 52/56dp 상세 행 높이·선택 outline은 유지한다. 좁은 한 줄은 간격을 1dp까지 줄이고, 두 줄은 7dp 점(높이 7+1+7)을 유지하되 폭에 부족할 때만 적응형 축소한다. 월간 그룹 일정 바는 셀 시작 57dp(10+28+15+4)에서 표시하여 점과 4dp 여유 확보. badge/compact 및 내·친구 캘린더의 일정 바/개인 일정 점은 변경 없다. 기존 7dp 강제 검토/3.5dp 예시는 변경 전 이력이다. 이벤트 lane은 가용 높이에 따라 기존 방식으로 산출하므로 일부 경계에서는 한 줄 감소할 수 있다.
+- [최종 개요](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_7dp_applied_overview.png)·[최종 상세](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_7dp_applied_detail.png): 수정된 실제 GroupCalendarPage, 모의 8명 저장소(12월1~31일 전부 근무, 14~16일 개인 일정), 번들 글꼴을 사용한 iPhone 18 Pro 1206×2622px Flutter 테스트 렌더이며 런타임 의존성 없음. 날짜별 8점·개인 일정 막대 분리 검토에 사용한다. 기존 페이지 테스트의 402/320dp 8점 및 미리보기 한 줄 앵커 회귀로 확인한다. 결과는 WORKLOG 참조.
+- **여러 개인 일정 월간 표시 검토(2026-12-06):** 동일 iPhone 18 Pro 12월 5주·기본 글자 크기에서 실제 row130.4dp, 시작57dp, lane16dp(막대14dp+간격2dp)로 최대4개 일별 단일 날짜 일정 막대가 표시된다. 초과 lane은 생략되며 별도 +N 안내 없음; 12월8일 8개 실제 일정의 카드 집계/마지막 일정까지 스크롤 가능 확인. 31일 전체 일정136건 중 100개 표시, 점-막대 최소4dp 및 하단 여유11.4dp. [월간](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_many_personal_events_overview.png)·[상세](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_many_personal_events_detail.png)는 실제 Flutter 그룹 페이지/모의 응답과 글꼴의 사용자 검토용 PNG(런타임 의존 없음). 월 주수·가용 높이·글자배율에 따라 lane 수 변경, 제품 코드/정책 변경 없음.
+- **Behavior change(UI):** `근무 N명` 헤더는 시작·종료 시각이 모두 있는 공개 근무의 소유자 수를 표시한다. `GroupCalendarRangeState.workingShiftsFor(date)`에서 해당 날짜의 SELF/VISIBLE 멤버 + start_time/end_time non-null 조건을 적용하고 사용자 ID로 1명씩 반환한다. 그룹 날짜 셀의 근무색 점과 접근성 요약, 선택일 헤더는 같은 목록을 사용한다. 휴무/시간 미지정과 한쪽 시각만 있는 근무는 집계/점에서 제외하되 해당 공개 근무의 상세 카드는 유지한다. DENIED/unknown/알 수 없는 멤버의 근무는 집계/점에 포함하지 않는다.
+- 실제 그룹 상한은 20명이다. 기존 점 최대4개 제한 및 색상 미지정 시 누락을 제거하고, 시간 있는 근무는 지정색 또는 공용 outline 색 점 하나를 갖는다. 보통 점 지름5px/간격3px는 유지하고, 한 줄에 들어가지 않을 때 간격을 먼저 줄인 뒤 필요 시 두 줄로 실제 가용 폭/기존 높이8px에 맞춰 크기를 조정한다. 행 높이·날짜 및 선택/개인 일정 점은 유지한다. 사용 예: 20명 근무면 20점, 1명 시간 지정 + 1명 휴무면 1점·근무1명. 기존 미리보기 0~4명은 원래부터 동일 기준이며 표시 방식 유지.
+- **현재 실제 코드값/예시(2026-12-06):** `CalendarDotsIndicator.dot_size` 기본값 7dp(이전 ADR-0138 적용 때의 5dp에서 현재 작업 트리에 반영된 값), `spacing` 3dp를 확인했다. [390dp](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_390.png), [320dp](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_320.png)는 실제 GroupCalendarPage·Flutter 테스트·번들 폰트·모의 8명 그룹의 렌더 PNG로, 선택일 12월14일의 근무8명과 4점씩 두 줄(기존 8dp 높이에서 지름3.5dp/간격1dp)을 보여준다. 390dp에는 1~8점 날짜도 표시된다. 런타임 의존성 없음. 사용자 디자인 검토용이며 제품 로직 수정 없음.
+- [iPhone 18 Pro 8점 예시](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_iphone18_pro.png): [Apple 공식 해상도](https://support.apple.com/ko-kr/148590) 1206×2622px와 [측정된 논리 크기/안전영역](https://screens.guide/devices/iphone-18-pro) 402×874pt @3x, 상단62/하단34pt를 적용한 모의 8명 그룹의 실제 Flutter 테스트 렌더다. 12월14일의 근무8명·4점씩2줄 확인용이며 런타임 의존성/제품 코드 변경 없다(실기기 캡처 아님).
+- **7dp 두 줄 강제 검토(2026-12-06):** iPhone 18 Pro 규격에 12월1~31일 모두 근무8명인 모의 응답을 적용한 실제 Flutter 검증에서 8dp 슬롯 대비 필요 높이15dp로 하단7dp RenderFlex overflow가 재현된다. 별도 임시 OverflowBox의 오류 표시 없는 그림에서도 날짜 셀 하단 최소 여유 개요77.4dp/상세3dp로 셀 자체는 넘지 않지만 개요의 개인 일정 바와 3dp 겹침을 확인했다. [개요](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_7dp_visual_overview.png), [카드](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_7dp_visual_detail.png), [개인 일정 바 겹침](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_7dp_visual_event_overlap.png), [진단 표시](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_7dp_debug_overview.png)·[진단 상세](../output/group_calendar_8_dots_preview_2026-12-06/group_8_dots_7dp_debug_detail.png). 검토 PNG(동일 앱 글꼴/실제 그룹 페이지 의존, 런타임 의존 없음)이며 제품 코드/정책은 변경하지 않았다.
+- 역할/검증: 기존 range state의 파생 조회 메서드(원본 캐시 불변), group_calendar_page.dart의 날짜 builder/헤더 및 calendar_month_view.dart의 공용 근무 점 배치만 갱신한다. `group_calendar_page_test.dart`의 실제 0명/1명, 시간 없는/일부 시간, 미지정 색, 중복 사용자 및 거절/unknown, 320dp의 16/20점과 헤더 일치/셀 겹침 회귀를 사용한다. `flutter test --no-pub test/features/group/presentation/pages/group_calendar_page_test.dart --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key`.
+- 범위/롤백: 원본 그룹 조회/시간·권한·멤버 상세/일정 개수·API/DB·라우팅/배포 불변. 이번 집계/점 배치/테스트·문서만 원복하면 이전 row 수 집계 및 4점 상한으로 돌아간다. 결과는 WORKLOG 참조.
+
+## 일정 카드가 열린 달력의 개인 일정 유무 표시 (2026-12-06, ADR-0137/0139)
+
+- **Behavior change(UI, 최신):** 내·친구 캘린더의 일정 카드 열림/근무 입력으로 행 높이가 작은 달력에서 개인 일정이 있는 날짜의 오른쪽 위에 primary 색상 지름 6px 점 하나를 표시한다. 사용자 후속 요청(ADR-0139)으로 실제 그룹·그룹 미리보기의 상세 달력에서는 우측 상단 개인 일정 점을 숨긴다. 공용 CalendarMonthView.show_detail_event_markers 기본 true, 두 그룹 페이지 false이며 근무 점/월간 일정 막대 및 선택일 개인 일정은 유지한다. 일정 수가 여러 개여도 점은 하나이며, 기간 일정은 실제 날짜별 목록에 포함되는 모든 날짜에 표시한다. 카드 없는 넓은 개요는 기존 기간 막대/제목만 표시해 이중 표시하지 않는다. 날짜 숫자, 오늘 캡슐, 선택 outline, 근무 코드/그룹 근무 점 및 행 높이/목록 공간을 유지한다.
+- 표시/데이터: 기존 `CalendarDayPresentation.events` 리스트의 유무만 사용한다. `CalendarMonthView.markerBuilder`의 좁은 행 경로에서 `_buildDetailEventMarker`를 별도 overlay로 구성한다. 실제 셀의 높이/폭과 공용 날짜 슬롯·근무 배지/점 높이로 위치를 계산하고 IgnorePointer로 날짜 탭을 유지한다. Semantics는 '개인 일정 N개'를 기존 날짜 접근성에 제공한다. 하루에 여러 일정이 있어도 같은 점이며, 날짜별 조회에서 누락된 날은 연속 구간이라도 임의 보간하지 않는다. `presentationFor`는 한 TableCalendar 빌드에서 날짜 셀/marker용 표시 모델을 공유하며 외부 캐시에 저장하지 않는다.
+- 기존 삭제 유예/전송 중 필터·취소/실패 복원, 친구 접근 거절 시 캐시 제거, 그룹 DENIED/알 수 없는 구성원 필터 및 현지 시간대/종일 exclusive 종료 처리를 재사용한다. 새 API/DB·도메인 상태·서버 설정/라우팅·권한 변화는 없다. 내 일정 카드의 실제 삭제 유예/되돌리기, 친구 접근 거절, 그룹 비공개 전용 날짜의 점 미표시를 회귀한다.
+- 파일/사용 예: `calendar_month_view.dart` 기존 공용 위젯 및 `calendar_event_bars_test.dart`(표시/날짜 경계, 실제 Cafe24 폰트/320·390dp/글자 1~3.2, 선택·오늘·근무 영역 위치·탭/접근성), 기존 4페이지 테스트와 `test/helpers/calendar_header_assertions.dart`의 marker finder를 사용한다. `flutter test --no-pub test/features/calendar/presentation/widgets/calendar_event_bars_test.dart --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key`로 실행한다.
+- 미리보기: [일정 카드](../output/calendar_detail_event_marker_2026-12-06/normal_detail.png), [오늘 선택](../output/calendar_detail_event_marker_2026-12-06/today_marker.png), [작은 화면](../output/calendar_detail_event_marker_2026-12-06/small_detail.png), [그룹(ADR-0139 이전 시안)](../output/calendar_detail_event_marker_2026-12-06/group_detail.png). 기존 실제 MainTabPage/GroupCalendarPage Flutter test 렌더 fixture·번들 폰트·모의 일정의 PNG(날짜/샘플 데이터만 사용)이며 runtime 의존성 없다. 디자인 검토에 사용한다. 기존 아티팩트는 보존한다.
+- 롤백: 이번 공용 marker 표시/표시 모델 빌드 공유 및 회귀/문서/미리보기만 원복하면 상세 달력에서 점을 표시하지 않는 이전 방식으로 돌아간다. 검증 결과는 WORKLOG 참조.
+
 ## 연속/복수 일정 막대·그룹 표시·상세 유지·카드 드래그 (2026-11-22, ADR-0106)
 
-- 최신 방향/Behavior change: 사용자 후속5항목을 반영했다. 내/친구/실제 그룹/미리보기의 넓은 월간 셀에서 개인 일정을 기간 막대로 표시한다. 같은 주의25~27일은 세 칸을 가로지르는 하나의 막대/제목이며 주 경계에서는 다음 행으로 이어진다. 실제 행 높이와 확대 글자의 막대 높이에 맞는 여러 줄을 표시한다. 카드가 열린 좁은 행은 기존 근무 배지/점과 상세 목록을 유지한다. 아래 ADR-0105 절의 단일 event_preview/그룹 점만 표시·좌우 이동 시 닫기 설명은 이번 절로 대체한다.
+- 최신 방향/Behavior change: 사용자 후속5항목을 반영했다. 내/친구/실제 그룹/미리보기의 넓은 월간 셀에서 개인 일정을 기간 막대로 표시한다. 같은 주의25~27일은 세 칸을 가로지르는 하나의 막대/제목이며 주 경계에서는 다음 행으로 이어진다. 실제 행 높이와 확대 글자의 막대 높이에 맞는 여러 줄을 표시한다. 카드가 열린 좁은 행은 기존 근무 배지/점과 상세 목록을 유지하고 내/친구는 ADR-0137의 개인 일정 유무 점을 추가한다. 그룹은 ADR-0139에 따라 개인 일정 점 없이 근무 점만 표시한다. 아래 ADR-0105 절의 단일 event_preview/그룹 점만 표시·좌우 이동 시 닫기 설명은 이번 절로 대체한다.
 - 표시 흐름/역할: `각 페이지의 이미 조회된 날짜별 일정 → CalendarDayPresentation.events(List<CalendarEventPresentation>) → calendarEventSegmentsForWeek → CalendarMonthView.markerBuilder`. 공용 모델은 id/제목·원래 시작시각·시작일/포함 마지막 날·색상을 갖는다. API end_at은 exclusive이므로 직전 microsecond의 날짜를 마지막 날로 계산한다. 그룹은 그룹 IANA timezone으로 변환한 뒤 날짜를 계산하고 일정 제목만 표시한다. 사용자 후속 요청(2026-11-22)으로 막대의 `구성원 이름 · ` 접두사를 제거했다. DENIED/알 수 없는 구성원 일정은 그리드에 포함하지 않는다. 미리보기는 기존 일별 샘플의 제목/색상을 사용한다. 내 삭제 유예/전송 중 항목은 기존 공용 필터를 유지한다. 친구 거절 시 비워진 캐시로 막대도 제거된다. 새 API/도메인 모델/DB 필드는 없다.
 - 연결/행 배치: 일요일 시작 주의 실제 수신 일별 목록을 모아 id별 연속 구간을 만든다. 미조회/비공개로 누락된 날짜를 임의 연결하지 않는다. 시작 칸→기간 길이→시작 시각→id로 정렬하고 겹치지 않는 구간은 줄을 재사용한다. TableCalendar의 시작 셀 marker를 전체 구간 너비로 그리고 양 끝/주 경계에 따라 모서리를 다르게 처리한다. IgnorePointer로 막대 아래 날짜의 탭/좌우 스와이프를 유지한다. 기본 배지/점 아래58/50px부터 최소16px(확대 글자에 따라 증가)의 행을 사용하며 들어가는 줄까지만 표시한다. 남은 일정은 날짜 탭 후 기존 전체 목록에서 확인한다. 개인정보/서버 데이터를 별도 저장하지 않고 주 배치 캐시는 한 build에만 존재한다.
 - 탐색/상태: 내/그룹/미리보기의 이전·다음 버튼과 실제 가로 스와이프는 focused_day만 이동시키고 nullable 상세 날짜/목록은 보존한다. 친구의 같은 공용 월 이동 경로는 연월 선택에도 상세를 보존한다. 오늘과 나머지 연월 선택의 기존 닫기 정책은 유지한다. 선택일이 화면에 없어도 카드의 날짜/내용은 그대로이며 새 날짜 선택/×/아래 스와이프에서 갱신/닫는다. 근무 입력 상태의 대상일 이동·종료 복원은 기존 흐름이다. 카드 선택 날짜는 API 응답으로 변경하지 않는다.
@@ -215,7 +302,7 @@
 
 - 최신 UI/Behavior change: 사용자 첨부 `SHIFTMATE_CALENDAR_CODEX_HANDOFF.md`와 월간/날짜 선택 PNG를 기준으로 내·친구·그룹·그룹 미리보기 첫 진입은 선택 없이 월간 그리드만 표시한다. 날짜 탭은 해당 날짜 상세를 열고 다른 날짜 탭은 내용과 목록 첫 위치를 갱신한다. ×는 상세/선택을 없애고 현재 월을 확장한다. 이전/다음·가로 월 스와이프·연월 선택·오늘은 상세를 접으며 회색 날짜 탭은 해당 월/상세를 함께 연다. 탭의 기존 인스턴스 복귀는 상태를 유지한다. 아래 사전 검토 절은 과거 상태이며 이번 절/ADR-0105가 구현 정책이다.
 - 표시/상태 흐름: `페이지 focused_day + nullable selected/detail 날짜 → CalendarPageBody(schedule: null 또는 기존 카드) → CalendarViewport(is_month_overview) → CalendarMonthView → TableCalendar`. 닫힘은 전체 화면 높이와 무관하게 month이며 실제 본문에서 연월·요일·하단16px를 제외한 높이를 일요일 시작4/5/6주로 배분한다. 행 최소값은80px와 확대 글자 보호값 중 큰 값이다. 부족하면 달력만 세로 스크롤하며 기준 주를 드러낸다. 오늘 재선택의 focus_revision은 페이지 UI state다. 열린 상태/근무 입력은 기존 전체 화면750px 미만2주,52/56px 행·남은 공간 카드·큰 글자/낮은 높이의 전체 스크롤 경로를 유지한다. ADR-0004의 항상2주와 ADR-0060/0072의 항상 카드 배치만 이 정책으로 대체한다.
-- 셀/접근성: 월간은 상단 날짜·기존 근무 배지 또는 그룹 점·옅은 주 구분선이다. 내/친구의 첫 개인 일정 제목은 이미 받은 날짜별 정렬 결과에서 표시하는 선택적 `CalendarDayPresentation.event_preview`이며 상세에서는 숨긴다. 내 캘린더는 삭제 유예/요청 중 항목을 목록과 요약에서 함께 제외하고 되돌리기/실패 시 복원한다. 오늘 밑줄·주말/공휴일 의미색과 선택 테두리를 유지한다. 세로50px 이동의 메인 compact 전환 Listener를 제거해 세로 스크롤과 충돌하지 않게 했다. 수평 알림 전파 차단은 유지하고 `_CalendarPageChangeBoundary`가 사용자 드래그의 페이지 변경만 페이지에 전달해 프로그램 focus/포맷 변경으로 카드를 닫지 않는다. 포맷 애니메이션은 동작 줄이기에서0이며 선택 표시는 즉시 반영한다.
+- 셀/접근성: 월간은 상단 날짜·기존 근무 배지 또는 그룹 점·옅은 주 구분선이다. 내/친구의 첫 개인 일정 제목은 이미 받은 날짜별 정렬 결과에서 표시하는 선택적 `CalendarDayPresentation.event_preview`이며 상세에서는 숨긴다. 내 캘린더는 삭제 유예/요청 중 항목을 목록과 요약에서 함께 제외하고 되돌리기/실패 시 복원한다. 당시 오늘 밑줄·주말/공휴일 의미색과 선택 테두리를 유지했다(오늘 표시는 ADR-0134로 대체). 세로50px 이동의 메인 compact 전환 Listener를 제거해 세로 스크롤과 충돌하지 않게 했다. 수평 알림 전파 차단은 유지하고 `_CalendarPageChangeBoundary`가 사용자 드래그의 페이지 변경만 페이지에 전달해 프로그램 focus/포맷 변경으로 카드를 닫지 않는다. 포맷 애니메이션은 동작 줄이기에서0이며 선택 표시는 즉시 반영한다.
 - 카드/데이터: `CalendarScheduleHeader.onClose`의28px 원형 ×는 최소44×44 터치/‘일정 카드 닫기’ 이름을 제공하고 제목·요약 줄바꿈 옆 오른쪽에 남는다. 근무 입력 헤더는 기존 완료 버튼을 유지한다. 내/친구는 loaded_months, 그룹은 전용 상태의 loaded_months로 미조회와 정상0건을 구분하고 로딩/실패 재시도를 표시한다. 친구의 정확한403/CALENDAR_ACCESS_DENIED는 모든 기존 캐시/동시성 방어를 유지하며 닫힘에는 카드 없음, 열림에는 날짜/외곽/×와 빈 본문만 표시한다. 정상0건·거절을 혼동하지 않는다. ADR-0093의 내용 숨김은 유지하고 항상 외곽 표시만 대체한다. 그룹의 구성원별 DENIED/휴무·타임존과 관리/초대 경로를 보존한다.
 - 근무 입력/수명: 내 selected_day는 상세 또는 입력 대상일이며 `_detail_day_before_shift`에 진입 전 상세 날짜를 저장한다. 닫힘에서 시작하면 같은 월은 오늘, 다른 월은 focused_day를 입력 대상으로 삼는다. 완료/취소 시 기존 상세가 있으면 그 날짜/월을 복원하고 없으면 마지막 탐색 월의 월간으로 돌아간다. 삭제 유예·타이머는 페이지가 계속 소유하므로 카드 닫기와 무관하다. 계정 변경은 상세/입력 snapshot을 비운다. 상세/월간 위젯에 조회 완료로 선택을 설정하는 코드가 없어 늦은 응답은 카드를 열지 않는다. 기존 Navigator/인증·권한·analytics/logging·Riverpod/autoDispose·API/DTO·DB/env·패키지는 유지한다.
 - 파일 역할/사용 예: 기존9개 제품 파일(표시 모델/정책·viewport/month_view/schedule_card·4개 페이지)을 갱신했다. 예: `CalendarPageBody(calendar: CalendarViewport(is_month_overview: true, ...), schedule: null, key_prefix: 'main-calendar')`는 카드 공간을 예약하지 않는다. `CalendarScheduleCard(onClose: closeDetail, is_loading: !is_loaded, ...)` 또는 그룹의 공용 헤더가 상세를 구성한다. 월간 전용 ScrollController는 `_CalendarOverview`가 소유/해제하며 목록과 primary controller를 공유하지 않는다. provider domain state는 추가하지 않는다.
@@ -638,7 +725,7 @@
 ## 개인 일정 공개 레벨1~5 (2026-11-12)
 
 - 기획/최신 정책: ADR-0055. 친구 레벨0은 근무표만 열람하며 개인 일정은1~5·기본1이다. 아래 과거0~5·모든 친구 기본 설명보다 이 정책을 우선한다. 근무표 visibility_level=0·친구 friend_level0~5와 can_view/private는 유지한다. 기존 친구 설정0의 근무표만 공유 설명은 이미 일치해 변경하지 않았다.
-- UI/흐름: PersonalEventFormModal의 생성 기본값·슬라이더 min/숫자 버튼·클램프·접근성 감소 경계를1로 바꿨다.1~5의 기존 레벨 문장을 사용하며0 옵션/모든 친구 설명을 제거했다. private 전환은 레벨을 보존한다. 기존0 일정은 읽기를 유지하고 편집 시1 이상으로 보정/저장 안내를 제공한다. 원본 모델/캐시는 저장 전까지 유지하며0→1 보정은 편집 변경에 포함된다. CalendarService 생성/수정 진입에서0/-1/6 등을400 INVALID_VISIBILITY_LEVEL로 차단해 HTTP 요청을 보내지 않는다.
+- UI/흐름: PersonalEventFormModal의 생성 기본값·레벨 선택/클램프·접근성 감소 경계를1로 바꿨다. 최신 레벨 UI는 ADR-0141의 공용 LevelSelector를 따른다.1~5의 기존 레벨 문장을 사용하며0 옵션/모든 친구 설명을 제거했다. private 전환은 레벨을 보존한다. 기존0 일정은 읽기를 유지하고 편집 시1 이상으로 보정/저장 안내를 제공한다. 원본 모델/캐시는 저장 전까지 유지하며0→1 보정은 편집 변경에 포함된다. CalendarService 생성/수정 진입에서0/-1/6 등을400 INVALID_VISIBILITY_LEVEL로 차단해 HTTP 요청을 보내지 않는다.
 - 서버/DB: 인접 서버의 route/service·Event ORM min1/max5/default1·OpenAPI와 신규 DDL/정본 도면·로컬 AGENTS DDL을 맞췄다. 새 `restrict_event_visibility_levels.sql`은 기존 events0만1로 보정하고 default1/ck_events_visibility BETWEEN1AND5를 적용한다. transaction·lock_timeout·예상 밖 범위 preflight/재실행을 지원하고 private/소유자/ID·시각·근무표/친구 설정·공개 view는 보존한다. 역할·의존성·적용 예/배포 순서·구형 요청 호환·롤백은 [서버 공개 레벨 가이드](../../shift_calendar_server/_docs/EVENT_VISIBILITY_GUIDE.md)를 따른다. 서버 코드 배포와 SQL 적용 전에는 원격 기존0 노출이 해소된 것으로 간주하지 않는다.
 - 파일/검증: 기존 폼/서비스·폼/서비스 회귀와 캘린더 입력 렌더러를 갱신했다. 기존 렌더러는 EVENT_VISIBILITY_RENDER_OUTPUT을 지정하면 공개 범위만7조건으로 출력하고 min/max/default를 측정한다. 예: `EVENT_VISIBILITY_RENDER_OUTPUT=artifacts/personal_event_visibility_2026-11-12 flutter test --no-pub artifacts/calendar_input_flow_2026-11-12/render_test.dart --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key`. 새 PNG7개/measurements.json의 역할은 실제 메인 폼에서1~5/default1과0 미노출을 시각/수치로 확인하는 것이며 기존 Flutter/Riverpod·모의 서비스/번들폰트에 의존한다. 과거 PNG는 보존했다. 루트 schema/visibility_flow.drawio는 레벨 의미만 갱신하고 기존 전체 구조 차이는 유지한다.
 - 결과/한계/롤백: 전체 Flutter343 pass/기존 skip1·폼/서비스61 pass·시각 렌더1 pass, 서버 관련 HTTP12/격리 PostgreSQL9 pass. 서버 전체의 기존17개 실패는 변경 전후 동일하고 신규 실패0개다. 상세 분석/포맷·한계는 WORKLOG를 따른다. 서버 배포/운영 SQL 적용·원격/실기기 인수/커밋·푸시는 하지 않았다. 이번 레벨 정책 관련 변경만 되돌리되 보정된 데이터와 private/ACL을 다시 공개하는 롤백은 하지 않는다.
@@ -789,7 +876,7 @@
 - 내비게이션: 하단은 캘린더·친구·알림, 오늘은 달력 헤더, 친구/그룹은 상단 세그먼트다. 설정·생성/편집/초대는 root로 열며 푸시는 폼을 덮지 않고 root가 현재 화면으로 복귀한 뒤 알림 탭을 연다. 알림 재진입은 목록/읽음 상태를 갱신한다. 별도 analytics 시스템은 추가하지 않는다.
 - 폼: 설정·근무 타입·색상의 전체 0.8 배율 제거, 본문 16/보조 14·카드 16·입력 12·터치 최소 44 목표. 미지원 설정은 ADR-0073에 따라 표시하지 않는다. 개인 일정 날짜/시간은 별도 줄, 커스텀 색상은 세로 스크롤·한글 라벨·6자리 코드 검증을 사용한다. 근무 타입/개인 일정 저장은 콜백 완료까지 중복 입력/이탈을 막고 실패 시 입력을 보존한다. 알림 수락/거절은 최소 높이 44, 처리 중 표시와 중복 액션 방지를 제공한다.
 - 반응형: 가용 높이 580 미만 또는 16pt 기준 확대 크기 20 초과인 메인은 본문 스크롤을 허용한다. 달력의 750px 기준 월/2주 정책은 유지한다. 고정 달력 셀 날짜는 한 줄 FittedBox, 큰 글자의 일정 헤더는 줄바꿈한다. 프로필/근무 타입/색상 등 저장 내용과 API 형식은 유지한다.
-- 시간대: 그룹 수정은 도시/현재 UTC 시차 검색 선택을 사용한다. 기존 timezone 패키지의 위치 목록을 사용하고 목록에 없는 기존 값도 보존한다. 서버는 Intl.DateTimeFormat 검증을 수행하며 미지원 후보는 기존 API 오류로 안내한다. UTC 시차는 현재 날짜의 서머타임을 반영한다.
+- 시간대: 그룹 수정은 도시/현재 UTC 시차 검색 선택을 지원하나 ADR-0142에 따라 기본 숨김 상태다. 재노출 시 기존 검색 선택을 사용한다. 기존 timezone 패키지의 위치 목록을 사용하고 목록에 없는 기존 값도 보존한다. 서버는 Intl.DateTimeFormat 검증을 수행하며 미지원 후보는 기존 API 오류로 안내한다. UTC 시차는 현재 날짜의 서머타임을 반영한다.
 - 신규 파일 역할/의존성/사용 예:
   - `lib/core/navigation/main_tab_page.dart`: 인증 후 세 탭·badge·탭 이력과 pending 처리. Cupertino/Riverpod/기존 화면 provider에 의존. AuthWrapper가 `MainTabPage(key: ValueKey(user.id))`로 생성한다.
   - `lib/core/navigation/app_navigation.dart`: root route 변경 observer와 탭 선택 InheritedWidget. 앱 root Navigator에 `rootNavigationObserver`를 등록하고 `AppTabNavigation.maybeOf(context)?.openFriends()`로 친구 목록 경로에 이동한다(ADR-0067).
@@ -1059,8 +1146,8 @@
     4px이며, 날짜 콘텐츠는 선택 여부와 관계없이 2px 사방 padding을 사용해 숫자 위치를 고정한다.
     `CalendarStyle.tablePadding` 하단 8px이 마지막 행 선택 배경의 offset을 내부 `PageView` 경계에
     포함하고, 일정 카드 앞 외부 간격은 4px을 사용해 기존 달력 본문-to-카드 간격 12px을 유지한다.
-    오늘은 선택 여부와 관계없이 날짜 의미 색상을 유지한 굵은 날짜 텍스트와 숫자 아래 12x2px
-    primary 밑줄로 구분한다. 일요일과 공휴일은 accent red, 토요일은 primary blue를 사용한다.
+    오늘은 선택 여부와 관계없이 옅은 캡슐 배경과 기존 폰트의 16px 숫자로 구분한다(ADR-0134).
+    일요일과 공휴일은 red 계열, 토요일은 primary blue 글자색을 유지한다.
     우측 상단 `+` 버튼으로 근무 추가 모드에 들어가면 선택일 헤더 아래에 근무 타입 원형
     버튼을 표시한다. 날짜 헤더 오른쪽에는 공용 헤더 콘텐츠와 같은 28px 높이의 compact `완료`
     버튼을 배치하고,
@@ -1102,7 +1189,7 @@
   - `lib/features/calendar/presentation/widgets/calendar_viewport.dart`,
     `calendar_month_view.dart`: 메인·친구·그룹 캘린더가 함께 사용하는 연월 헤더, 수평 스크롤
     알림 경계와 `TableCalendar` 날짜 셀이다. 한국어 요일, 날짜 의미 색상, badge/dots,
-    오늘 밑줄, 선택 primary tint·2px outline을 한 곳에서 렌더링한다. 각 페이지는
+    오늘 캡슐 배경, 선택 primary tint·2px outline을 한 곳에서 렌더링한다(ADR-0134). 각 페이지는
     `CalendarDayPresentation` builder와 날짜·페이지 선택 콜백만 주입하며, 메인의 근무 편집
     draft와 일정 추가, 친구 설정, 그룹 구성원 상세는 이 공용 위젯에 넣지 않는다.
     근무 코드 배지는 저장된 근무 색상을 배경으로 유지하고 코드 글자는 해당 배경과 대비되는
@@ -1289,11 +1376,11 @@
     행 배경/구분선을 `ClipRRect`로 먼저 클리핑하고, `foregroundDecoration`이 primary
     tint 1px outline을 마지막에 그려 같은 크기의 내부 surface가 border를 덮지 않게 한다.
     실제 표시 항목은 프로필 편집, `ShiftTemplateSettingsPage`로 이동하는 근무 패턴 설정,
-    고객 지원, 개인정보처리방침, 버전 정보, 로그아웃, 회원 탈퇴이다. 회원 탈퇴는 로그아웃 아래의 별도 destructive 액션으로 노출하고,
+    문의 게시판, 고객지원(외부 웹), 개인정보처리방침, 버전 정보, 로그아웃, 회원 탈퇴이다. 회원 탈퇴는 로그아웃 아래의 별도 destructive 액션으로 노출하고,
     일정·근무표·친구·그룹 정보 삭제와 복구 불가를 최종 확인한 뒤만 요청한다.
     요청 중에는 로그아웃과 탈퇴 버튼을 모두 비활성화해 중복 요청을 막는다.
     프로필 편집은 상단 2026-11-10 절의 실제 편집 route를 사용한다. 기본 알림 설정, 다크 모드, 언어 및 지역, 글꼴 크기, 비밀번호 변경,
-    로그인 생체 인증, 공지사항과 미지원 고객 센터는 UI에서 제거했다. 후속으로 실제 `/support` 페이지를 여는 고객 지원 행을 추가했다. 버전 정보는
+    로그인 생체 인증, 공지사항과 미지원 고객 센터는 UI에서 제거했다. 후속으로 실제 `/support` 페이지를 여는 고객지원 행과 앱 내 문의 게시판 행을 추가했다. 버전 정보는
     `AppConstants.app_version`을 표시한다.
 
 ### 아키텍처 개요
@@ -1344,10 +1431,10 @@ DioException → handleApiError() → ApiException → UI (CupertinoAlertDialog)
 ```text
 AuthWrapper 인증 상태
   → PushCoordinator
-     ├─ 로그인/앱 시작: 권한 → APNs(iOS) → FCM token → PUT /devices/current
+     ├─ 로그인/앱 시작: 기존 권한 흐름(계정 설정 활성 빌드는 ON일 때만 최초 요청) → APNs(iOS) → FCM token → PUT /devices/current
      ├─ onTokenRefresh: 강제 기기 동기화
-     ├─ foreground 복귀: 5분 debounce 동기화
-     ├─ onMessage: notification_id 중복 제거 → local banner → 미읽음 갱신
+     ├─ foreground 복귀: 권한 변경 즉시 sync, 변경 없는 동기화는 5분 debounce
+     ├─ onMessage: notification_id 중복 제거 → 미읽음 갱신 → 로컬 계정 설정 OFF가 아니면 local banner
      └─ getInitialMessage/onMessageOpenedApp/local tap
           → pending destination
           → 인증·프로필 완료
@@ -1360,7 +1447,7 @@ AuthWrapper 인증 상태
 - foreground는 Firebase 자동 표시를 끄고 `shiftmate_high` local notification을 사용합니다. background/종료 상태 표시는 OS가 처리합니다.
 - schema v1과 `destination=NOTIFICATIONS`만 수용하고 모든 알림 탭 이벤트는 세부 화면 대신 MainTabPage의 알림 탭(`NotificationPage`)으로 이동합니다.
 - Debug는 Stage Firebase/API, Profile/Release는 Production Firebase/API를 사용합니다. 설정 값은 `--dart-define`으로 주입하며 없으면 push만 비활성화합니다.
-- 파일 역할·환경 변수·실기기 인수는 `_docs/PUSH_NOTIFICATION_GUIDE.md`, 결정 근거는 ADR-0018을 정본으로 사용합니다.
+- 전체 푸시 스위치는 ADR-0131/0132 및 `PUSH_PREFERENCES_UI_ENABLED`(현재 기본 true) 적용 시 인증 계정 서버 선호 GET/PUT를 별도 수행합니다. 기기 동기화와 계정 선호 저장은 독립입니다. 파일 역할·환경 변수·실기기 인수는 `_docs/PUSH_NOTIFICATION_GUIDE.md`, 기존 lifecycle 결정 근거는 ADR-0018을 정본으로 사용합니다.
 
 ### API 기본 URL 정책
 
@@ -1725,7 +1812,7 @@ CalendarPage 개인 일정 왼쪽 스와이프
     개인 일정 입력 모달. `CalendarPage`에서 `showCupertinoModalPopup`으로 호출하고
     저장 시 `CreateEventRequest`를 반환한다. 최신 UI/입력 정책은 ADR-0047/0048과 상단 구현 절을 따른다.
     전체 화면에서 제목·일시·공개 범위·선택 장소/메모를 편집하고 키보드 위 하단 저장을 사용한다.
-    인라인 공개 방식과0~5 정수 슬라이더/숫자 탭을 사용한다. 나만 보기는 is_private boolean으로 전송한다.
+    인라인 공개 방식과 공용 `LevelSelector`(1~5 정수 숫자 탭/좌우 드래그, ADR-0141)를 사용한다. 나만 보기는 is_private boolean으로 전송한다.
     시작일/종료일은 공용 `DatePickerSheet`, 시작시간/종료시간은 공용 `TimePickerSheet`를 재사용한다.
     날짜가 반대편을 넘으면 기존 선후 보정을 유지한다. 시간은 `Duration` 상태와 검증을 유지한다.
     저장 중 이탈/입력은 막고 실패 시 입력을 보존한다. 그 외 손잡이/본문 최상단 아래 끌기·닫기/OS 복귀는 폐기 확인 없이 닫는다.
@@ -1825,7 +1912,7 @@ FriendListPage
   사용한다. 실패하면 상세 화면을 유지하고 오류 다이얼로그를 표시한다. 저장 전 뒤로가기는
   변경값을 폐기하며 새로고침하지 않는다.
 - 친구 설정 화면은 컴팩트 레이아웃을 기본으로 하며, 프로필 사진 위 편집 아이콘은 표시하지 않는다.
-  친구 레벨은 개인 일정 추가 모달의 공개 레벨 선택과 같은 0~5 탭/드래그 트랙으로 조정한다.
+  친구 레벨은 공용 `LevelSelector`의 0~5 탭/드래그 트랙으로 조정한다. 개인 일정 추가·수정은 같은 위젯의 1~5 범위를 사용한다(ADR-0141).
 - 친구 캘린더 응답은 기존 `CalendarRangeResponse` 형식(`work_shifts`, `events`)을 재사용한다.
 - 공개 판단은 서버 책임이다. 서버는 `friend_level_settings.owner_user_id = friend_user_id`,
   `friend_level_settings.friend_user_id = viewer_user_id`, `can_view=true`,
@@ -1894,7 +1981,7 @@ MainTabPage 친구 탭 → FriendListPage 상단 세그먼트
   이전·다음 이동과 `오늘` 액션을 같은 위치·타이포·surface 규칙으로 제공한다.
 - 월/2주 캘린더는 둥근 외곽 카드와 셀 구분선, 별도 흰색 surface 없이
   `AppTheme.background_color` 페이지 배경에 직접 표시해 메인·친구 캘린더와 같은 바탕을 사용한다.
-  날짜별 `N명 근무` 문구 대신 실제 근무자의 근무색 5px 점을 최대 4개 표시해 7열에서도
+  미리보기의 날짜별 `N명 근무` 문구 대신 실제 근무자의 근무색 5px 점을 최대 4개 표시해 7열에서도
   구성원의 근무 분포를 빠르게 비교한다. 선택일은 앱 공통 8% primary tint와 2px primary dark
   outline 사각형, 오늘은 공통 primary 밑줄을 사용한다. 선택된 토요일은 primary blue,
   선택된 일요일은 accent red를 유지한다. HTML 시안에서 설명을 위해 생략한 주차는 실제 Flutter
@@ -1959,9 +2046,9 @@ MainTabPage 친구 탭 → FriendListPage 상단 세그먼트
     `received_group_invitations_page.dart`: 그룹 생성, 기존 친구 bulk 초대, 받은 초대 수락/거절을
     담당한다. 활성 멤버 20명과 메시지 200자 제한, 초대 행별 처리 상태를 UI에서 선검증한다.
   - `lib/features/group/presentation/pages/group_calendar_page.dart`: 공용 캘린더 표시 계약 위에 실제
-    그룹 aggregate를 렌더링한다. 날짜별 근무색 점은 시작·종료 시간이 모두 있는 근무만 최대 4개로
-    표시하며 `시간 없음` 근무는 인원 집계와 선택일 상세에는 남기되 점은 그리지 않는다. 공개된 row
-    집계, 멤버별 근무·일정과 DENIED 잠금 상태를 표시한다. 공개 멤버에게 근무 객체가 없으면
+    그룹 aggregate를 렌더링한다. ADR-0138에 따라 날짜별 근무색 점과 인원 집계는 시작·종료 시간이
+    모두 있고 SELF/VISIBLE인 근무자의 수(최대20명)를 사용한다. `시간 없음` 근무는 선택일 상세에
+    남기되 인원/점에서는 제외한다. 멤버별 근무·일정과 DENIED 잠금 상태를 표시한다. 공개 멤버에게 근무 객체가 없으면
     `근무 없음` 문구나 근무 행을 만들지 않고 이름과 개인 일정만 표시한다. `GROUP_NOT_FOUND`면 일반
     문구로 목록에 복귀한다.
   - `lib/features/group/presentation/pages/group_management_page.dart`, `group_edit_page.dart`: 역할별
@@ -2560,7 +2647,7 @@ $$
 
 ### 프로필 이미지 표시 (2026-11-08)
 
-- `lib/core/widgets/profile_image.dart`: 설정·가입·친구 목록/상세·검색에서 공유하는 이미지 위젯과 autoDispose byte Provider. Dio/Riverpod에 의존한다. 사용 예: `ProfileImage(image_url: url, fallback: Icon(CupertinoIcons.person_fill))`.
+- `lib/core/widgets/profile_image.dart`: 설정·가입·친구 목록/상세·검색 및 실제 그룹 목록/캘린더/정보/생성/초대에서 공유하는 이미지 위젯과 autoDispose byte Provider. Dio/Riverpod에 의존한다. 사용 예: `ProfileImage(image_url: url, fallback: Icon(CupertinoIcons.person_fill))`.
 - 현재 API와 origin이 같고 `/api/v1/profile-images/:user_id`인 URL(서버 상대 경로 포함)만 기존 Dio로 조회한다. Bearer 첨부와 토큰 갱신을 재사용하고 인증 요청의 redirect는 따르지 않는다. 외부 OAuth 이미지는 토큰 없이 Image.network로 표시한다.
 - Behavior change: 보호 이미지 GET에도 인증을 적용한다. 로딩·실패·빈 URL은 호출부 기본 아이콘을 유지한다. 구독 해제 시 요청을 취소하며 계정 전환/로그아웃에서 이미지 Provider를 무효화한다.
 - `test/core/widgets/profile_image_test.dart`: secure storage 모의 토큰과 Dio adapter로 상대 URL·Bearer·redirect 차단·이미지 표시 및 빈 URL을 검증한다. 실제 서버 연결을 수행하지 않는다.

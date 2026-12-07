@@ -43,6 +43,8 @@ class _FakeAuthRepository implements AuthRepository {
   bool is_logged_in = false;
   User? profile;
   User? completed_profile;
+  Object? complete_error;
+  Object? profile_error;
   Map<String, String?>? completed_profile_request;
   User? updated_profile;
   Object? update_error;
@@ -61,7 +63,11 @@ class _FakeAuthRepository implements AuthRepository {
   Future<String?> getAccessToken() async => null;
 
   @override
-  Future<User> getProfile() async => profile!;
+  Future<User> getProfile() async {
+    final error = profile_error;
+    if (error != null) throw error;
+    return profile!;
+  }
 
   @override
   Future<AuthResponse> loginWithKakao() => throw UnimplementedError();
@@ -124,6 +130,8 @@ class _FakeAuthRepository implements AuthRepository {
       'job_type': job_type,
       'workplace': workplace,
     };
+    final error = complete_error;
+    if (error != null) throw error;
     return completed_profile!;
   }
 }
@@ -384,6 +392,73 @@ void main() {
       );
       container.dispose();
     }
+  });
+
+  test('다른 기기에서 완료한 가입은 동일 계정의 완료 프로필을 조회해야 복구된다', () async {
+    const initial = User(
+      id: 'user-id',
+      email: 'user@example.com',
+      name: '사용자',
+      requires_profile_setup: true,
+    );
+    final repository = _FakeAuthRepository()
+      ..is_logged_in = true
+      ..profile = initial
+      ..complete_error = ApiException(
+        code: 'PROFILE_ALREADY_COMPLETED',
+        message: '이미 가입 프로필을 완료했습니다.',
+        statusCode: 409,
+      );
+    final container = ProviderContainer(overrides: _overrides(repository));
+    addTearDown(container.dispose);
+    final notifier = container.read(authProvider.notifier);
+    await notifier.checkAuthStatus();
+
+    var notices = 0;
+    Future<bool> submit() => notifier.completeProfileSetup(
+      name: '사용자',
+      timezone: 'Asia/Seoul',
+      phone: '01012345678',
+      phone_verification_token: 'phone-proof',
+      idempotency_key: 'save-key',
+      on_already_completed: () async => notices++,
+    );
+
+    expect(await submit(), isFalse);
+    expect(
+      container.read(authProvider).api_error?.code,
+      'PROFILE_SETUP_INCOMPLETE',
+    );
+
+    repository.profile = initial.copyWith(
+      id: 'other-id',
+      requires_profile_setup: false,
+    );
+    expect(await submit(), isFalse);
+    expect(
+      container.read(authProvider).api_error?.code,
+      'PROFILE_SETUP_INCOMPLETE',
+    );
+
+    repository.profile_error = ApiException(
+      code: 'SERVICE_UNAVAILABLE',
+      message: '프로필 조회에 실패했습니다.',
+      statusCode: 503,
+    );
+    expect(await submit(), isFalse);
+    expect(container.read(authProvider).api_error?.code, 'SERVICE_UNAVAILABLE');
+    expect(container.read(authProvider).user, initial);
+    expect(container.read(authProvider).requires_profile_setup, isTrue);
+    expect(container.read(authProvider).is_loading, isFalse);
+    expect(notices, 0);
+
+    repository
+      ..profile_error = null
+      ..profile = initial.copyWith(requires_profile_setup: false);
+    expect(await submit(), isTrue);
+    expect(container.read(authProvider).user, repository.profile);
+    expect(container.read(authProvider).requires_profile_setup, isFalse);
+    expect(notices, 1);
   });
 
   test('탈퇴 접수 성공 시 계정 상태를 비인증으로 전환한다', () async {

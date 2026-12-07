@@ -442,7 +442,7 @@ class _DetailsUnavailable extends StatelessWidget {
           padding: EdgeInsets.zero,
           onPressed: () =>
               openCustomerSupport(context, launcher: launch_external),
-          child: const Text('웹 고객 지원'),
+          child: const Text('고객지원'),
         ),
       ],
     ),

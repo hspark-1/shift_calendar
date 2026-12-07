@@ -251,6 +251,71 @@ void main() {
     );
   });
 
+  for (final reduced_motion in [false, true]) {
+    testWidgets('작은 화면 개요에서 이전·이후 달의 오늘 이동이 설정을 따른다 ($reduced_motion)', (
+      tester,
+    ) async {
+      const size = Size(320, 568);
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            calendarServiceProvider.overrideWithValue(_FakeCalendarService()),
+            notificationProvider.overrideWith(
+              (ref) => _FakeNotificationNotifier(),
+            ),
+          ],
+          child: CupertinoApp(
+            theme: AppTheme.lightTheme,
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                disableAnimations: reduced_motion,
+              ),
+              child: const CalendarPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final calendar = find.byKey(const ValueKey('main-calendar'));
+      final today_button = find.byKey(const ValueKey('calendar-today-button'));
+      final detail = find.byKey(const ValueKey('calendar-schedule-card'));
+      final today = DateTime.now();
+      for (final direction in [
+        CupertinoIcons.chevron_left,
+        CupertinoIcons.chevron_right,
+      ]) {
+        expect(detail, findsNothing);
+        for (var step = 0; step < 2; step++) {
+          await tester.tap(find.byIcon(direction));
+          await tester.pumpAndSettle();
+        }
+        expect(
+          find.byKey(
+            ValueKey('CellContent-${today.year}-${today.month}-${today.day}'),
+          ),
+          findsNothing,
+        );
+        await verifyTodayPageSlide(
+          tester,
+          calendar: calendar,
+          today_button: today_button,
+          detail: detail,
+          animate: !reduced_motion,
+        );
+        final table = tester.widget<TableCalendar>(calendar);
+        expect(table.calendarFormat, CalendarFormat.threeWeeks);
+        expect(isSameDay(table.focusedDay, today), isTrue);
+        expect(table.selectedDayPredicate!(today), isTrue);
+        await tester.tap(today_button);
+        await tester.pumpAndSettle();
+        expect(detail, findsNothing);
+      }
+    });
+  }
+
   for (final size in [
     const Size(320, 568),
     const Size(390, 740),
@@ -1014,13 +1079,7 @@ void main() {
     await tester.tapAt(tester.getCenter(saturday_cell));
     await tester.pump(const Duration(milliseconds: 200));
 
-    final saturday_date_text = tester.widget<Text>(
-      find.descendant(
-        of: saturday_cell,
-        matching: find.text('${saturday.day}'),
-      ),
-    );
-    expect(saturday_date_text.style?.color, AppTheme.primary_color);
+    expectCalendarDateColor(tester, saturday, AppTheme.primary_color);
 
     final saturday_selection = find.descendant(
       of: saturday_cell,
@@ -1051,10 +1110,7 @@ void main() {
     await tester.tapAt(tester.getCenter(sunday_cell));
     await tester.pump(const Duration(milliseconds: 200));
 
-    final sunday_date_text = tester.widget<Text>(
-      find.descendant(of: sunday_cell, matching: find.text('${sunday.day}')),
-    );
-    expect(sunday_date_text.style?.color, AppTheme.accent_red_color);
+    expectCalendarDateColor(tester, sunday, AppTheme.accent_red_color);
 
     // 같은 월의 다음 날짜에서 선택 전후의 셀 위치를 비교한다.
     final next_day = DateTime(now.year, now.month, sunday.day + 1);
@@ -1833,6 +1889,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('시간이 있는 다일 개인 일정은 월일시분 범위와 접근성 날짜를 함께 표시한다', (tester) async {
+    final semantics_handle = tester.ensureSemantics();
+    try {
+      final now = DateTime.now();
+      final start = DateTime(now.year, now.month, now.day - 1, 18, 30);
+      final end = DateTime(now.year, now.month, now.day + 1, 20);
+      final event = EventApiModel(
+        eventId: 'multi-timed-label',
+        title: '여러 날 개인 일정',
+        allDay: false,
+        startAt: start,
+        endAt: end,
+        visibilityLevel: 1,
+      );
+      await openCalendar(tester, _FakeCalendarService(events: [event]));
+      final format = DateFormat('MM.dd HH:mm');
+      final start_label = format.format(start);
+      final end_label = format.format(end);
+      expect(find.text('$start_label - $end_label'), findsOneWidget);
+      expect(find.text('18:30 - 20:00'), findsNothing);
+      expect(
+        find.bySemanticsLabel(
+          '${event.title}, $start_label부터 $end_label까지, 일정 수정',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics_handle.dispose();
+    }
+  });
+
   testWidgets('개인 일정 스와이프는 즉시 숨기고 3초가 지난 뒤 삭제 API를 한 번 호출한다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1994,6 +2082,8 @@ void main() {
     );
     final service = _FakeCalendarService(events: [event]);
     await openCalendar(tester, service);
+    expect(findCalendarEventDot(now), findsOneWidget);
+    expect(findCalendarEventDots(), findsWidgets);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(CalendarPage)),
     );
@@ -2003,6 +2093,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('일정 0개'), findsOneWidget);
+    expect(findCalendarEventDots(), findsNothing);
     expect(
       container.read(calendarRangeProvider).eventsFor(event.startAt).single,
       same(event),
@@ -2011,6 +2102,7 @@ void main() {
     await container.read(calendarRangeProvider.notifier).refreshMonth(now);
     await tester.pumpAndSettle();
     expect(find.text(event.title), findsNothing);
+    expect(findCalendarEventDots(), findsNothing);
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     tester
         .widget<TableCalendar>(find.byKey(const ValueKey('main-calendar')))
@@ -2021,6 +2113,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(event.title), findsOneWidget);
     expect(find.text('일정 1개'), findsOneWidget);
+    expect(findCalendarEventDot(tomorrow), findsOneWidget);
+    expect(findCalendarEventDots(), findsWidgets);
     await tester.pump(const Duration(seconds: 10));
     expect(service.delete_request_count, 0);
     expect(service.update_request_count, 0);

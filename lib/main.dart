@@ -163,13 +163,19 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      ref.read(pushCoordinatorProvider).onAppResumed();
+      unawaited(ref.read(pushCoordinatorProvider).onAppResumed());
+      if (ref.read(pushPreferencesEnabledProvider)) {
+        unawaited(
+          ref.read(pushPreferenceControllerProvider.notifier).refresh(),
+        );
+      }
       unawaited(ref.read(widgetSyncCoordinatorProvider).sync());
       unawaited(ref.read(shiftAlarmProvider.notifier).sync());
     }
   }
 
   Future<void> _startAuthenticatedPush(String? user_id) async {
+    if (user_id == null) return;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     await ref.read(shiftAlarmProvider.notifier).initial_authorization;
@@ -177,7 +183,9 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
     final current = ref.read(authProvider);
     if (current.status == AuthStatus.authenticated &&
         current.user?.id == user_id) {
-      await ref.read(pushCoordinatorProvider).startAuthenticated();
+      await ref
+          .read(pushCoordinatorProvider)
+          .startAuthenticated(user_id: user_id);
     }
   }
 
@@ -209,14 +217,28 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
         );
       }
       final coordinator = ref.read(pushCoordinatorProvider);
-      if (next.status == AuthStatus.authenticated &&
-          previous?.status != AuthStatus.authenticated) {
-        unawaited(_startAuthenticatedPush(next.user?.id));
-      } else if (next.status == AuthStatus.unauthenticated &&
-          previous?.status == AuthStatus.authenticated) {
-        ref.read(pendingPushNotificationNavigationProvider.notifier).state =
-            false;
-        coordinator.stopAuthenticated();
+      final previous_id = previous?.status == AuthStatus.authenticated
+          ? previous?.user?.id
+          : null;
+      final next_id = next.status == AuthStatus.authenticated
+          ? next.user?.id
+          : null;
+      if (previous_id != next_id) {
+        if (previous_id != null) {
+          ref.read(pendingPushNotificationNavigationProvider.notifier).state =
+              false;
+          unawaited(coordinator.stopAuthenticated());
+        }
+        if (next_id != null) unawaited(_startAuthenticatedPush(next_id));
+      }
+      if (ref.read(pushPreferencesEnabledProvider) &&
+          next_id != null &&
+          !next.requires_profile_setup &&
+          (previous_id != next_id ||
+              previous?.requires_profile_setup == true)) {
+        unawaited(
+          ref.read(pushPreferenceControllerProvider.notifier).refresh(),
+        );
       }
       if (next.status == AuthStatus.unauthenticated &&
           previous?.status == AuthStatus.authenticated) {

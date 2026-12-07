@@ -423,7 +423,10 @@ void main() {
     expect((await restarted.readCachedPolicy())!.apk!.build_number, 8);
     adapter.policy = legacyJson();
     await expectLater(restarted.fetchPolicy(), throwsFormatException);
-    final controller = AppUpdateController(repository: restarted);
+    final controller = AppUpdateController(
+      repository: restarted,
+      compatibility_version: 2,
+    );
     addTearDown(controller.dispose);
     await controller.check();
     expect(controller.state.update_required, isTrue);
@@ -650,6 +653,7 @@ void main() {
     final installer = FakeInstaller(dir);
     final adapter = PolicyAdapter(apkJson(minimum: 3));
     final policy_controller = AppUpdateController(
+      compatibility_version: 2,
       repository: AppUpdateRepository(
         dio: Dio()..httpClientAdapter = adapter,
         platform: 'ANDROID',

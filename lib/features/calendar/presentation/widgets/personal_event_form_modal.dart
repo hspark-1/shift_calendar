@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/level_selector.dart';
 import '../../data/models/event_api_model.dart';
 import 'date_picker_sheet.dart';
 import 'time_picker_sheet.dart';
@@ -62,8 +63,6 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
   bool _all_day = false;
   bool _is_private = false;
   int _visibility_level = 1;
-  double _visibility_slider_value = 1;
-  bool _dragging_visibility = false;
   bool _details_expanded = true;
   bool _is_saving = false;
   bool _is_closing = false;
@@ -102,7 +101,6 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
       _all_day = event.allDay;
       _is_private = event.isPrivate;
       _visibility_level = event.visibilityLevel.clamp(1, 5);
-      _visibility_slider_value = _visibility_level.toDouble();
     }
     for (final controller in [
       _title_controller,
@@ -423,8 +421,6 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _is_private = is_private;
-      _dragging_visibility = false;
-      _visibility_slider_value = _visibility_level.toDouble();
       _save_error = null;
     });
   }
@@ -433,17 +429,6 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
     if (_is_saving || _is_private) return;
     setState(() {
       _visibility_level = level.clamp(1, 5);
-      _visibility_slider_value = _visibility_level.toDouble();
-      _dragging_visibility = false;
-      _save_error = null;
-    });
-  }
-
-  void _updateVisibilitySlider(double value) {
-    if (_is_saving || _is_private) return;
-    setState(() {
-      _visibility_slider_value = value.clamp(1.0, 5.0);
-      _visibility_level = _visibility_slider_value.round();
       _save_error = null;
     });
   }
@@ -943,82 +928,13 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
         ),
         if (!_is_private) ...[
           const SizedBox(height: 12),
-          Semantics(
-            excludeSemantics: true,
-            slider: true,
-            label: '친구 공개 최소 레벨',
-            value: '$_visibility_level',
-            increasedValue: _visibility_level < 5
-                ? '${_visibility_level + 1}'
-                : null,
-            decreasedValue: _visibility_level > 1
-                ? '${_visibility_level - 1}'
-                : null,
-            onIncrease: _visibility_level < 5
-                ? () => _setVisibilityLevel(_visibility_level + 1)
-                : null,
-            onDecrease: _visibility_level > 1
-                ? () => _setVisibilityLevel(_visibility_level - 1)
-                : null,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: _visibility_slider_value),
-              duration:
-                  _dragging_visibility ||
-                      MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              builder: (context, value, _) => CupertinoSlider(
-                key: const Key('personal-event-level-slider'),
-                value: value,
-                min: 1,
-                max: 5,
-                activeColor: AppTheme.primary_color,
-                onChangeStart: (_) =>
-                    setState(() => _dragging_visibility = true),
-                onChanged: _updateVisibilitySlider,
-                onChangeEnd: (value) => _setVisibilityLevel(value.round()),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              for (var level = 1; level <= 5; level++)
-                Expanded(
-                  child: Semantics(
-                    selected: level == _visibility_level,
-                    label: '친구 공개 레벨 $level',
-                    child: CupertinoButton(
-                      key: ValueKey('event-visibility-$level'),
-                      minimumSize: const Size(44, 44),
-                      padding: EdgeInsets.zero,
-                      onPressed: () => _setVisibilityLevel(level),
-                      child: Container(
-                        alignment: Alignment.center,
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
-                        ),
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: level == _visibility_level
-                              ? AppTheme.primary_color
-                              : null,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          '$level',
-                          style: AppTheme.body_large.copyWith(
-                            color: level == _visibility_level
-                                ? AppTheme.surface_color
-                                : AppTheme.on_surface_variant_color,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          LevelSelector(
+            key: const Key('personal-event-level-selector'),
+            value: _visibility_level,
+            min_level: 1,
+            max_level: 5,
+            semantic_label: '친구 공개 최소 레벨',
+            on_changed: _is_saving ? null : _setVisibilityLevel,
           ),
         ],
         const SizedBox(height: 12),

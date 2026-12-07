@@ -270,6 +270,7 @@ class GroupCalendarPreviewPage extends StatefulWidget {
 
 class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
   static final _viewport_controller = const CalendarViewportController();
+  final _calendar_state_key = GlobalKey();
 
   late DateTime _focused_day;
   DateTime? _selected_day;
@@ -436,12 +437,14 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
       month_view: CalendarMonthView<void>(
         focus_revision: _overview_focus_revision,
         calendar_key: const ValueKey('group-preview-calendar'),
+        calendar_state_key: _calendar_state_key,
         focused_day: _focused_day,
         selected_day: _selected_day,
         calendar_format: _calendar_format,
         row_height: _calendar_row_height,
         cell_layout: CalendarCellLayout.dots,
         is_month_overview: _selected_day == null,
+        show_detail_event_markers: false,
         day_key_prefix: 'group-day',
         selection_key_prefix: 'group-selection',
         day_presentation_builder: (date) {

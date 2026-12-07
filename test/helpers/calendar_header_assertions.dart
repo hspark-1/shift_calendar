@@ -11,6 +11,67 @@ import 'package:shift_mate/core/theme/app_theme.dart';
 import 'package:shift_mate/features/calendar/presentation/widgets/calendar_schedule_card.dart';
 import 'package:table_calendar/table_calendar.dart';
 
+Finder findCalendarEventDots() => find.byWidgetPredicate(
+  (widget) =>
+      widget.key is ValueKey<String> &&
+      (widget.key! as ValueKey<String>).value.startsWith('calendar-event-dot-'),
+);
+
+Finder findCalendarEventDot(DateTime date) => find.byKey(
+  ValueKey(
+    'calendar-event-dot-${date.year}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}',
+  ),
+);
+
+/// 날짜 의미는 글자색으로 유지하고 오늘은 같은 계열의 캡슐을 더한다.
+void expectCalendarDateColor(
+  WidgetTester tester,
+  DateTime date,
+  Color date_color,
+) {
+  final cell = find.byKey(
+    ValueKey('CellContent-${date.year}-${date.month}-${date.day}'),
+  );
+  final text = tester.widget<Text>(
+    find.descendant(of: cell, matching: find.text('${date.day}')),
+  );
+  if (!isSameDay(date, DateTime.now())) {
+    expect(text.style?.color, date_color);
+    return;
+  }
+  expect(
+    text.style?.color,
+    date_color == AppTheme.accent_red_color
+        ? AppTheme.calendar_today_holiday_color
+        : date_color,
+  );
+  final indicator = find.descendant(
+    of: cell,
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is DecoratedBox &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(
+            'calendar-today-indicator-',
+          ),
+    ),
+  );
+  final decoration =
+      tester.widget<DecoratedBox>(indicator).decoration as BoxDecoration;
+  expect(
+    decoration.color,
+    Color.alphaBlend(
+      (date_color == AppTheme.accent_red_color
+              ? AppTheme.accent_red_color
+              : AppTheme.primary_color)
+          .withValues(alpha: 0.18),
+      AppTheme.background_color,
+    ),
+  );
+}
+
 /// 기존 상세 회귀는 월간 화면에서 실제 날짜 탭으로 진입한 뒤 실행한다.
 Future<void> openCalendarDetails(WidgetTester tester) async {
   if (find.byType(CupertinoAlertDialog).evaluate().isNotEmpty) return;
@@ -66,6 +127,53 @@ Future<void> revealCalendarDate(WidgetTester tester, Finder cell) async {
     await tester.pumpAndSettle();
   }
   expect(cell.hitTestable(), findsOneWidget);
+}
+
+/// 오늘 이동에서 기존 PageController가 유지되고 실제 수평 이동 프레임이
+/// 나타나는지 확인한다. 단순히 최종 focusedDay만 비교하면 순간 전환도 통과한다.
+Future<void> verifyTodayPageSlide(
+  WidgetTester tester, {
+  required Finder calendar,
+  required Finder today_button,
+  required Finder detail,
+  required bool animate,
+}) async {
+  PageController pageController() => tester
+      .widget<PageView>(
+        find.descendant(of: calendar, matching: find.byType(PageView)),
+      )
+      .controller!;
+  final previous_controller = pageController();
+  final previous_page = previous_controller.page!;
+  await tester.ensureVisible(today_button);
+  await tester.tap(today_button);
+  await tester.pump();
+  if (animate) {
+    expect(pageController(), same(previous_controller));
+    await tester.pump(const Duration(milliseconds: 80));
+    final in_flight_page = pageController().page!;
+    expect(
+      (in_flight_page - in_flight_page.round()).abs(),
+      greaterThan(0.01),
+      reason: '오늘 이동 중 실제 수평 슬라이드의 중간 프레임이 있어야 한다.',
+    );
+    expect(detail, findsOneWidget);
+    await tester.pumpAndSettle();
+    final completed_page = pageController().page!;
+    expect(
+      in_flight_page,
+      inInclusiveRange(
+        previous_page < completed_page ? previous_page : completed_page,
+        previous_page > completed_page ? previous_page : completed_page,
+      ),
+    );
+  } else {
+    final page = pageController().page!;
+    expect(page, closeTo(page.round(), 0.001));
+    await tester.pumpAndSettle();
+  }
+  expect(detail, findsOneWidget);
+  expect(tester.takeException(), isNull);
 }
 
 Future<void> verifyCalendarDetailTransitions(
@@ -177,9 +285,13 @@ Future<void> verifyCalendarDetailTransitions(
   await tester.pumpAndSettle();
 
   final today_button = find.byKey(ValueKey(today_key));
-  await tester.ensureVisible(today_button);
-  await tester.tap(today_button);
-  await tester.pumpAndSettle();
+  await verifyTodayPageSlide(
+    tester,
+    calendar: calendar,
+    today_button: today_button,
+    detail: detail,
+    animate: true,
+  );
   expect(
     isSameDay(tester.widget<TableCalendar>(calendar).focusedDay, today),
     isTrue,
@@ -257,8 +369,13 @@ Future<void> verifyCalendarDetailTransitions(
     findsNothing,
   );
   expect(detail, findsNothing);
-  await tester.tap(today_button);
-  await tester.pumpAndSettle();
+  await verifyTodayPageSlide(
+    tester,
+    calendar: calendar,
+    today_button: today_button,
+    detail: detail,
+    animate: true,
+  );
   expect(
     isSameDay(tester.widget<TableCalendar>(calendar).focusedDay, today),
     isTrue,

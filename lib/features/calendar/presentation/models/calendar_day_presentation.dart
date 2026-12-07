@@ -21,7 +21,7 @@ class CalendarBadgeIndicator extends CalendarDayIndicator {
 class CalendarDotsIndicator extends CalendarDayIndicator {
   const CalendarDotsIndicator({
     required this.colors,
-    this.dot_size = 5,
+    this.dot_size = 7,
     this.spacing = 3,
     this.key_prefix,
   });

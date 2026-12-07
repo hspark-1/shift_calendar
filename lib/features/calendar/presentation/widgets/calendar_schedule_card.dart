@@ -577,9 +577,27 @@ class CalendarEventItem extends StatelessWidget {
   final Widget? trailing;
   final bool include_margin;
 
-  String? _dateRangeLabel() {
+  /// 시간 일정은 시작/종료 각각의 날짜와 시간을 같은 범위로 표현한다.
+  static String formatTimeRange(
+    EventApiModel event, {
+    bool for_semantics = false,
+  }) {
+    if (event.allDay) return '종일';
     final start = event.startAt;
-    final end = event.allDay && event.endAt.isAfter(start)
+    final end = event.endAt;
+    final is_multi_day =
+        normalizeCalendarDate(start) != normalizeCalendarDate(end);
+    final format = DateFormat(is_multi_day ? 'MM.dd HH:mm' : 'HH:mm', 'ko_KR');
+    final start_label = format.format(start);
+    final end_label = format.format(end);
+    if (for_semantics) return '$start_label부터 $end_label까지';
+    return '$start_label - $end_label';
+  }
+
+  String? _dateRangeLabel() {
+    if (!event.allDay) return null;
+    final start = event.startAt;
+    final end = event.endAt.isAfter(start)
         ? event.endAt.subtract(const Duration(microseconds: 1))
         : event.endAt;
     if (start.year == end.year &&
@@ -587,18 +605,13 @@ class CalendarEventItem extends StatelessWidget {
         start.day == end.day) {
       return null;
     }
-    final format = DateFormat(
-      start.year == end.year ? 'M.d' : 'yyyy.M.d',
-      'ko_KR',
-    );
-    return '${format.format(start)} ~ ${format.format(end)}';
+    final format = DateFormat('M.d', 'ko_KR');
+    return '${format.format(start)} - ${format.format(end)}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final time_text = event.allDay
-        ? '종일'
-        : '${DateFormat('HH:mm', 'ko_KR').format(event.startAt)} - ${DateFormat('HH:mm', 'ko_KR').format(event.endAt)}';
+    final time_text = formatTimeRange(event);
     final date_range = _dateRangeLabel();
 
     return CalendarScheduleItem(

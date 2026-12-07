@@ -54,6 +54,23 @@ class GroupCalendarRangeState {
     return work_shifts_by_date[normalizeGroupCalendarDate(date)] ?? const [];
   }
 
+  /// 실제 근무 시간과 공개 권한이 있는 구성원만 한 명씩 반환한다.
+  /// 상세 카드의 인원 집계와 날짜별 근무 점이 같은 원본을 사용한다.
+  List<GroupCalendarWorkShift> workingShiftsFor(DateTime date) {
+    final seen_users = <String>{};
+    return shiftsFor(date)
+        .where((shift) {
+          final access =
+              members_by_user_id[shift.owner_user_id]?.calendar_access;
+          return (access == CalendarAccess.self ||
+                  access == CalendarAccess.visible) &&
+              shift.start_time != null &&
+              shift.end_time != null &&
+              seen_users.add(shift.owner_user_id);
+        })
+        .toList(growable: false);
+  }
+
   List<GroupCalendarEvent> eventsFor(DateTime date) {
     return events_by_date[normalizeGroupCalendarDate(date)] ?? const [];
   }

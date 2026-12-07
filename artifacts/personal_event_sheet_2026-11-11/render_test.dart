@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
+import 'package:shift_mate/core/widgets/level_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shift_mate/core/navigation/app_navigation.dart';
@@ -173,6 +174,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // 월간 개요에서 오늘 상세를 열어 일정 추가 진입점을 표시한다.
+      await tester.tap(find.byKey(const ValueKey('calendar-today-button')));
+      await tester.pumpAndSettle();
       final add_event = find.text('일정 추가하기...');
       await tester.ensureVisible(add_event);
       await tester.pumpAndSettle();
@@ -241,12 +245,16 @@ void main() {
         expect(find.text('나만 보기'), findsOneWidget);
       }
       if (scenario.name.startsWith('visibility')) {
-        final slider = find.byKey(const Key('personal-event-level-slider'));
-        await tester.ensureVisible(slider);
+        final selector = find.byKey(const Key('personal-event-level-selector'));
+        final third = find.descendant(
+          of: selector,
+          matching: find.byKey(const ValueKey(3)),
+        );
+        await tester.ensureVisible(third);
         await tester.pumpAndSettle();
-        tester.widget<CupertinoSlider>(slider).onChanged!(3);
+        await tester.tap(third);
         await tester.pumpAndSettle();
-        expect(tester.widget<CupertinoSlider>(slider).value, 3);
+        expect(tester.widget<LevelSelector>(selector).value, 3);
       }
       final errors = <String>[];
       Object? error;

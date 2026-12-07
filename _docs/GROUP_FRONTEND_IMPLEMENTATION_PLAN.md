@@ -14,6 +14,7 @@
 | --- | --- | --- | --- |
 | `GROUP_API_ENABLED` | `false` | P0 그룹 목록·생성·상세·캘린더·초대·그룹 알림 | Stage P0 인수 테스트 완료 |
 | `GROUP_P1_ENABLED` | `false` | 수정·초대 목록/취소·멤버/역할·탈퇴·소유권·삭제 | Stage P1 인수 테스트 완료 |
+| `GROUP_EDIT_TIMEZONE_ENABLED` | `false` | 그룹 편집의 시간대 필드만 재노출 | 시간대 편집 재노출 요청 시 (기존 P1 게이트 별도) |
 
 로컬 또는 Stage P0 실행 예:
 
@@ -60,9 +61,11 @@ FriendListPage / NotificationPage
 - [x] 그룹 목록 page 1 교체, 다음 페이지 append, 당겨서 새로고침
 - [x] 그룹 생성과 친구 다중 선택, 소유자를 포함한 20명 UI 제한
 - [x] 그룹 상세·캘린더와 공용 월 탐색/날짜 셀 조합
+- [x] 그룹 목록·캘린더·정보·생성/초대 사용자 아바타에서 공용 ProfileImage로 실제 프로필 사진 표시, 로드 실패/미등록은 기존 이니셜 유지(ADR-0142)
 - [x] `SELF`/`VISIBLE` row 표시와 `DENIED` 잠금 표시
 - [x] 공개된 실제 row만 근무·일정 수에 포함
-- [x] 시작·종료 시간이 없는 근무는 날짜 셀의 근무색 점에서 제외하고 선택일 상세·인원 집계는 유지
+- [x] 시작·종료 시간이 모두 있는 SELF/VISIBLE 근무자만 사용자별 인원 집계/근무색 점에 포함하고 시간 없는 근무의 선택일 상세는 유지한다(ADR-0138, 점 최대4개 제한 제거 및 실제 최대20명 대응)
+- [x] 그룹/그룹 미리보기 근무 점 전용 15dp 높이(7dp 두 줄·1dp 간격, 가로폭 초과 때만 축소)와 월간 개인 일정 막대 4dp 분리, 날짜/기존 한 줄 점/행높이·내/친구 배치 유지(ADR-0140)
 - [x] 그룹 시간대 이벤트 날짜/시간 변환과 종료일 배타 처리
 - [x] 기존 친구에게 그룹 초대, 선택 메시지 200자 제한
 - [x] 받은 초대 목록·페이지네이션·수락/거절·행 단위 중복 탭 방지
@@ -74,7 +77,7 @@ FriendListPage / NotificationPage
 
 ### P1 — 구현 완료, Stage 확인 전 기본 숨김
 
-- [x] 그룹명/timezone 수정(OWNER, ADMIN)
+- [x] 그룹명/timezone 수정(OWNER, ADMIN) — ADR-0142에 따라 시간대 입력은 기본 숨김, 이름만 PATCH하여 저장된 timezone 보존. 재노출은 `GROUP_EDIT_TIMEZONE_ENABLED=true`.
 - [x] 보낸 초대 목록/취소(OWNER, ADMIN)
 - [x] MEMBER 제거(OWNER, ADMIN), ADMIN 제거(OWNER)
 - [x] ADMIN/MEMBER 역할 변경(OWNER)
@@ -120,8 +123,8 @@ FriendListPage / NotificationPage
 
 - Repository 파싱: `owner_user_id`, 색상, UTC, unknown enum 보존
 - Notifier: 3개월 범위, 월 요청 중복 방지, IANA timezone 날짜 배치, 종료일 배타 처리
-- Widget: 공개 row 집계, `DENIED` 잠금, 미설정 근무 행 숨김, 시간 없는 근무의 날짜 점 제외,
-  MEMBER의 관리자 전용 초대 조회 차단
+- Widget: 공개 row 집계, `DENIED` 잠금, 미설정 근무 행 숨김, 시간 없는 근무의 날짜 점·인원 집계 제외 및 최대20점/인원 일치,
+  MEMBER의 관리자 전용 초대 조회 차단, 프로필 이미지/fallback·시간대 숨김 시 name-only PATCH와 재노출 시 이전 시간대 선택 동작
 - 알림: PENDING+accept/reject일 때만 버튼, EXPIRED terminal, 그룹 API/친구 API 분기
 - 변경 파일 `flutter analyze` 진단 0건
 - 신규 그룹·알림 테스트 통과

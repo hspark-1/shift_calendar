@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/profile_image.dart';
 import '../../../../core/widgets/scrollable_centered_body.dart';
 import '../../application/group_providers.dart';
 import '../../domain/entities/group_models.dart';
@@ -204,18 +205,28 @@ class _AvatarStack extends StatelessWidget {
               child: Container(
                 width: size,
                 height: size,
-                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: _memberColor(visible[index].user_id),
                   shape: BoxShape.circle,
                   border: Border.all(color: AppTheme.surface_color, width: 2),
                 ),
-                child: Text(
-                  visible[index].name.isEmpty ? '?' : visible[index].name[0],
-                  style: const TextStyle(
-                    color: AppTheme.surface_color,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                child: ExcludeSemantics(
+                  child: ClipOval(
+                    child: ProfileImage(
+                      image_url: visible[index].profile_image_url ?? '',
+                      fallback: Center(
+                        child: Text(
+                          visible[index].name.isEmpty
+                              ? '?'
+                              : visible[index].name[0],
+                          style: const TextStyle(
+                            color: AppTheme.surface_color,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shift_mate/core/constants/app_constants.dart';
 import 'package:shift_mate/core/network/api_client.dart';
+import 'package:shift_mate/core/push/push_providers.dart';
 import 'package:shift_mate/core/utils/privacy_policy.dart';
 import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:shift_mate/features/auth/domain/entities/user.dart';
@@ -83,7 +84,7 @@ class _Server {
   final requests = <RequestOptions>[];
   Future<Response<Object?>>? Function(RequestOptions)? defer;
   String mode = 'OPEN';
-  String terms_version = 'v1';
+  String terms_version = 'builtin-v1';
   bool terms_accepted = true;
   bool author_active = true;
   bool next_posts = false;
@@ -114,7 +115,7 @@ class _Server {
             ? null
             : {
                 'version': terms_version,
-                'url': 'https://example.com/terms',
+                'url': 'https://www.shiftmate.co.kr/support-board-terms',
                 'accepted': terms_accepted,
               },
       });
@@ -381,6 +382,8 @@ Future<ProviderContainer> _launch(
   addTearDown(tester.view.resetDevicePixelRatio);
   final container = ProviderContainer(
     overrides: [
+      // Keep the support-board mock's HTTP contract independent of push.
+      pushPreferencesEnabledProvider.overrideWithValue(false),
       dioProvider.overrideWithValue(server.dio),
       authProvider.overrideWith(_Auth.new),
     ],
@@ -395,8 +398,14 @@ Future<ProviderContainer> _launch(
     ),
   );
   await tester.pumpAndSettle();
-  await _tap(tester, '고객 지원');
+  expect(find.text('문의 게시판'), findsOneWidget);
+  expect(find.text('고객지원'), findsOneWidget);
+  expect(find.text('웹 고객 지원'), findsNothing);
+  expect(find.text('고객 지원'), findsNothing);
+  await _tap(tester, '문의 게시판');
   expect(find.byType(SupportBoardPage), findsOneWidget);
+  expect(find.widgetWithText(CupertinoNavigationBar, '문의 게시판'), findsOneWidget);
+  expect(find.text('고객 지원'), findsNothing);
   return container;
 }
 
@@ -439,7 +448,7 @@ Future<void> _toggleAudience(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('등록 계정은 고객 지원에서 공개 승인과 비공개 공식 답변을 처리한다', (tester) async {
+  testWidgets('등록 계정은 문의 게시판에서 공개 승인과 비공개 공식 답변을 처리한다', (tester) async {
     final server = _Server()
       ..admin = true
       ..fail_next_official_reply = true;
@@ -515,7 +524,7 @@ void main() {
     server
       ..admin = true
       ..mode = 'READ_ONLY';
-    await _tap(tester, '고객 지원');
+    await _tap(tester, '문의 게시판');
     await _tap(tester, '게시판 관리');
     await _tap(tester, '운영 대기 문의');
     expect(find.text('관리자에게만 보이는 문의 본문'), findsOneWidget);
@@ -555,9 +564,16 @@ void main() {
       of: viewport,
       matching: find.byType(Scrollable),
     );
-    final fixed_labels = ['문의 게시판', '게시판 관리', '공개 게시판', '전체 유형', '문의 작성'];
+    final board_titles = find.text('문의 게시판');
+    expect(board_titles, findsNWidgets(2));
+    final fixed_items = [
+      board_titles.first,
+      board_titles.last,
+      for (final label in ['게시판 관리', '공개 게시판', '전체 유형', '문의 작성'])
+        find.text(label),
+    ];
     final fixed_positions = [
-      for (final label in fixed_labels) tester.getTopLeft(find.text(label)),
+      for (final item in fixed_items) tester.getTopLeft(item),
     ];
     await tester.drag(viewport, const Offset(0, -450));
     await tester.pumpAndSettle();
@@ -565,11 +581,8 @@ void main() {
       tester.state<ScrollableState>(scrollable).position.pixels,
       greaterThan(0),
     );
-    for (var index = 0; index < fixed_labels.length; index++) {
-      expect(
-        tester.getTopLeft(find.text(fixed_labels[index])),
-        fixed_positions[index],
-      );
+    for (var index = 0; index < fixed_items.length; index++) {
+      expect(tester.getTopLeft(fixed_items[index]), fixed_positions[index]);
     }
 
     await tester.drag(viewport, const Offset(-320, 0));
@@ -701,7 +714,7 @@ void main() {
     expect(find.text('공개 게시판'), findsOneWidget);
   });
 
-  testWidgets('구 서버에서도 설정에서 웹 고객 지원을 열 수 있다', (tester) async {
+  testWidgets('구 서버에서도 설정에서 고객지원을 열 수 있다', (tester) async {
     final server = _Server()..mode = 'missing';
     final opened = <Uri>[];
     await _launch(
@@ -716,14 +729,47 @@ void main() {
     expect(find.text('문의 작성'), findsNothing);
     expect(find.text('이용 규칙 보기'), findsNothing);
     expect(opened, isEmpty);
-    expect(find.text('웹 고객 지원'), findsNothing);
+    expect(find.text('고객지원'), findsNothing);
     await _back(tester);
     expect(find.byType(SettingsPage), findsOneWidget);
-    await _tap(tester, '웹 고객 지원');
+    await _tap(tester, '고객지원');
     expect(opened, [customer_support_url]);
     expect(server.requests.map((request) => request.path), [
       '$_base/capabilities',
     ]);
+  });
+
+  testWidgets('문의 상세를 열 수 없을 때 고객지원 링크와 실패 안내를 제공한다', (tester) async {
+    final server = _Server()
+      ..defer = (request) => request.path == '$_base/posts/$_post'
+          ? Future.value(
+              _Server.failure(request, 404, 'SUPPORT_POST_NOT_FOUND'),
+            )
+          : null;
+    final opened = <Uri>[];
+    await _launch(
+      tester,
+      server,
+      launch_external: (url) async {
+        opened.add(url);
+        return opened.length > 1;
+      },
+    );
+    await _tap(tester, '공유된 오류 문의');
+    expect(find.text('문의 상세'), findsOneWidget);
+    expect(find.text('고객지원'), findsOneWidget);
+    expect(find.text('웹 고객 지원'), findsNothing);
+    await _tap(tester, '고객지원');
+    expect(find.text('페이지 열기 실패'), findsOneWidget);
+    expect(find.textContaining('고객지원 페이지를 열지 못했습니다.'), findsOneWidget);
+    expect(
+      find.textContaining(customer_support_url.toString()),
+      findsOneWidget,
+    );
+    await _tap(tester, '확인');
+    await _tap(tester, '고객지원');
+    expect(opened, [customer_support_url, customer_support_url]);
+    expect(find.byType(CupertinoAlertDialog), findsNothing);
   });
 
   testWidgets('약관에 동의하고 같은 키로 문의를 재시도한 뒤 답변과 추가 설명을 확인한다', (tester) async {
@@ -739,7 +785,9 @@ void main() {
         return true;
       },
     );
-    final terms_url = Uri.parse('https://example.com/terms');
+    final terms_url = Uri.parse(
+      'https://www.shiftmate.co.kr/support-board-terms',
+    );
     await _tap(tester, '이용 규칙 보기');
     expect(opened, [terms_url]);
     expect(server.terms_accepted, isFalse);
@@ -780,9 +828,10 @@ void main() {
       server.requests
           .singleWhere((request) => request.path.endsWith('terms-acceptances'))
           .data,
-      {'version': 'v1'},
+      {'version': 'builtin-v1'},
     );
     await _tap(tester, '개발자에게 추가 설명');
+    expect(find.text('고객지원'), findsOneWidget);
     expect(find.byType(CupertinoSwitch), findsNothing);
     expect(find.text('추가 설명은 비공개로 전송됩니다.'), findsOneWidget);
     await tester.enterText(find.byType(CupertinoTextField), '추가 재현 절차');
@@ -886,7 +935,7 @@ void main() {
     await _tap(tester, '차단 해제');
     expect(find.text('차단한 작성자가 없습니다.'), findsOneWidget);
     await _back(tester);
-    await _tap(tester, '고객 지원');
+    await _tap(tester, '문의 게시판');
     expect(find.text('공유된 오류 문의'), findsOneWidget);
     expect(
       server.requests
@@ -947,7 +996,7 @@ void main() {
     expect(find.byType(SupportBoardPage), findsNothing);
     expect(find.text('문의의 상세 내용'), findsNothing);
     expect(find.byType(SettingsPage), findsOneWidget);
-    await _tap(tester, '고객 지원');
+    await _tap(tester, '문의 게시판');
     expect(find.text('공유된 오류 문의'), findsOneWidget);
   });
 
@@ -1003,7 +1052,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('게시판과 작성 화면에서 기타를 선택하고 웹 지원은 작성 화면 상단에 표시한다', (tester) async {
+  testWidgets('게시판과 작성 화면에서 기타를 선택하고 고객지원은 작성 화면 상단에 표시한다', (tester) async {
     final server = _Server();
     final opened = <Uri>[];
     await _launch(
@@ -1015,7 +1064,7 @@ void main() {
       },
     );
     expect(find.textContaining('오류나 기능에 대한'), findsNothing);
-    expect(find.text('웹 고객 지원'), findsNothing);
+    expect(find.text('고객지원'), findsNothing);
     expect(find.text('차단 관리'), findsNothing);
     await _chooseCategory(tester, '전체 유형', '기타');
     expect(find.text('공개 기타 문의'), findsOneWidget);
@@ -1025,12 +1074,12 @@ void main() {
     });
 
     await _tap(tester, '문의 작성');
-    final web_link = find.text('웹 고객 지원');
+    final web_link = find.text('고객지원');
     expect(
       tester.getTopLeft(web_link).dy,
       lessThan(tester.getTopLeft(find.text('문의 유형')).dy),
     );
-    await _tap(tester, '웹 고객 지원');
+    await _tap(tester, '고객지원');
     expect(opened, [customer_support_url]);
     final audience_switch = find.byType(CupertinoSwitch);
     expect(tester.widget<CupertinoSwitch>(audience_switch).value, isTrue);

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/navigation/app_navigation.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/level_selector.dart';
 import '../../../../core/widgets/profile_image.dart';
 import '../../data/models/friend_model.dart';
 import '../providers/friend_provider.dart';
@@ -172,7 +173,16 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
             title: '친구 레벨 설정',
           ),
           const SizedBox(height: 16),
-          _buildFriendLevelSelector(),
+          LevelSelector(
+            key: const Key('friend-level-selector'),
+            value: _selected_level,
+            min_level: 0,
+            max_level: 5,
+            semantic_label: '친구 레벨',
+            on_changed: _is_updating
+                ? null
+                : (level) => setState(() => _selected_level = level),
+          ),
           const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,110 +218,6 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
           ),
         ],
       ),
-    );
-  }
-
-  void _updateFriendLevelFromPosition({
-    required Offset localPosition,
-    required double trackWidth,
-  }) {
-    if (_is_updating || trackWidth <= 0) return;
-
-    final clampedX = localPosition.dx.clamp(0.0, trackWidth).toDouble();
-    final segmentWidth = trackWidth / 6;
-    final nextLevel = (clampedX / segmentWidth).floor().clamp(0, 5).toInt();
-
-    if (nextLevel == _selected_level) return;
-
-    setState(() {
-      _selected_level = nextLevel;
-    });
-  }
-
-  Widget _buildFriendLevelSelector() {
-    const selectorHeight = 42.0;
-    const selectorPadding = 3.0;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final trackWidth = constraints.maxWidth;
-        final innerWidth = trackWidth - (selectorPadding * 2);
-        final segmentWidth = innerWidth <= 0 ? 0.0 : innerWidth / 6;
-        final indicatorLeft =
-            selectorPadding + (segmentWidth * _selected_level);
-
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (details) {
-            _updateFriendLevelFromPosition(
-              localPosition: details.localPosition,
-              trackWidth: trackWidth,
-            );
-          },
-          onHorizontalDragStart: (details) {
-            _updateFriendLevelFromPosition(
-              localPosition: details.localPosition,
-              trackWidth: trackWidth,
-            );
-          },
-          onHorizontalDragUpdate: (details) {
-            _updateFriendLevelFromPosition(
-              localPosition: details.localPosition,
-              trackWidth: trackWidth,
-            );
-          },
-          child: Container(
-            height: selectorHeight,
-            decoration: BoxDecoration(
-              color: AppTheme.surface_container_color,
-              borderRadius: AppTheme.input_border_radius,
-            ),
-            child: Stack(
-              children: [
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 140),
-                  curve: Curves.easeOut,
-                  top: selectorPadding,
-                  bottom: selectorPadding,
-                  left: indicatorLeft,
-                  width: segmentWidth,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary_color,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: selectorPadding,
-                  ),
-                  child: Row(
-                    children: [
-                      for (int level = 0; level <= 5; level++)
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              '$level',
-                              style: TextStyle(
-                                color: level == _selected_level
-                                    ? CupertinoColors.white
-                                    : AppTheme.on_surface_color,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                height: 1.2,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 

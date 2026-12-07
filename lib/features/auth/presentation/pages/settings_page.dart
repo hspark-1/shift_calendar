@@ -1,10 +1,14 @@
 // ignore_for_file: non_constant_identifier_names, constant_identifier_names
 
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/platform/platform_capabilities.dart';
+import '../../../../core/push/push_providers.dart';
+import '../../../../core/push/push_preferences.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/privacy_policy.dart';
 import '../../../../core/widgets/profile_image.dart';
@@ -47,6 +51,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _support_open = false;
 
   bool get _is_processing => _is_logging_out || _is_deleting_account;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && ref.read(pushPreferencesEnabledProvider)) {
+        unawaited(
+          ref.read(pushPreferenceControllerProvider.notifier).refresh(),
+        );
+      }
+    });
+  }
 
   TextStyle _rowTextStyle(
     TextStyle style, {
@@ -281,18 +297,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ],
               ],
             ),
+            if (ref.watch(pushPreferencesEnabledProvider) &&
+                auth_state.status == AuthStatus.authenticated &&
+                user != null &&
+                !auth_state.requires_profile_setup) ...[
+              const SizedBox(height: 24),
+              _buildSettingsSection(
+                title: '알림',
+                children: [_buildPushPreferenceRow()],
+              ),
+            ],
             SizedBox(height: 24),
             _buildSettingsSection(
               title: '지원',
               children: [
                 _buildSettingsRow(
                   icon: CupertinoIcons.question_circle,
-                  title: '고객 지원',
+                  title: '문의 게시판',
                   onTap: _openSupportBoard,
                 ),
                 _buildSettingsRow(
                   icon: CupertinoIcons.globe,
-                  title: '웹 고객 지원',
+                  title: '고객지원',
                   onTap: () => openCustomerSupport(
                     context,
                     launcher: widget.launch_customer_support,
@@ -519,6 +545,75 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       divided_children.add(children[index]);
     }
     return divided_children;
+  }
+
+  Widget _buildPushPreferenceRow() {
+    const title = '푸시 알림';
+    final state = ref.watch(pushPreferenceControllerProvider);
+    final permission_allowed = ref.watch(pushPermissionAllowedProvider);
+    final preference = state.preference;
+    final loading =
+        state.phase == PushPreferencePhase.loading ||
+        state.phase == PushPreferencePhase.idle;
+    final retry =
+        state.phase == PushPreferencePhase.failed ||
+        state.phase == PushPreferencePhase.unsupported;
+    final String? message;
+    if (loading) {
+      message = '확인 중';
+    } else if (state.message != null) {
+      message = state.message;
+    } else if (preference?.push_enabled == true &&
+        permission_allowed == false) {
+      message = '휴대폰 설정에서 ShiftMate 알림을 허용해주세요.';
+    } else {
+      message = null;
+    }
+    return _buildSettingsRow(
+      icon: CupertinoIcons.bell,
+      title: title,
+      value: message,
+      trailing: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (loading) const CupertinoActivityIndicator(),
+          if (preference != null)
+            Semantics(
+              label: title,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 51, minHeight: 48),
+                child: CupertinoSwitch(
+                  key: const ValueKey('push-preference-switch'),
+                  value: preference.push_enabled,
+                  activeTrackColor: AppTheme.primary_color,
+                  onChanged: state.can_change && !_is_processing
+                      ? (value) => unawaited(
+                          ref
+                              .read(pushPreferenceControllerProvider.notifier)
+                              .setEnabled(value),
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          if (retry)
+            CupertinoButton(
+              key: const ValueKey('push-preference-retry'),
+              minimumSize: const Size(48, 48),
+              padding: EdgeInsets.zero,
+              onPressed: _is_processing
+                  ? null
+                  : () => unawaited(
+                      ref
+                          .read(pushPreferenceControllerProvider.notifier)
+                          .refresh(),
+                    ),
+              child: const Text('재시도'),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _buildAlarmPermissionRow() {

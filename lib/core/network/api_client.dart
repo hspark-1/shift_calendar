@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../constants/api_constants.dart';
 import '../services/token_service.dart';
+import 'account_request_scope.dart';
 
 /// Dio 인스턴스 Provider
 final dioProvider = Provider<Dio>((ref) {
@@ -64,10 +65,25 @@ class ApiClient {
     final tokenService = TokenService();
     Future<bool>? refresh_future;
 
-    Future<bool> performRefresh() async {
+    Future<String?> readScopedAccessToken(AccountRequestScope scope) async {
+      try {
+        final token = await tokenService.getAccessToken();
+        return scope.accepts(token) ? token : null;
+      } catch (_) {
+        // Unavailable secure storage must finish this best-effort request.
+        return null;
+      }
+    }
+
+    Future<bool> performRefresh(AccountRequestScope? scope) async {
       try {
         final refresh_token_value = await tokenService.getRefreshToken();
         if (refresh_token_value == null) return false;
+        if (scope != null &&
+            (!scope.accepts(refresh_token_value) ||
+                !scope.accepts(await tokenService.getAccessToken()))) {
+          return false;
+        }
 
         // 토큰 갱신 요청
         final response = await dio.post(
@@ -98,6 +114,15 @@ class ApiClient {
             expires_at = DateTime.parse(expires_at_raw as String);
           }
 
+          // Scoped refresh must not overwrite a new login's tokens.
+          if (scope != null &&
+              (!scope.accepts(new_access_token) ||
+                  !scope.accepts(new_refresh_token) ||
+                  !scope.accepts(await tokenService.getAccessToken()) ||
+                  await tokenService.getRefreshToken() != refresh_token_value ||
+                  scope.cancel_token.isCancelled)) {
+            return false;
+          }
           // 새 토큰 저장
           await tokenService.saveTokens(
             access_token: new_access_token,
@@ -113,11 +138,11 @@ class ApiClient {
       }
     }
 
-    Future<bool> refreshToken() {
+    Future<bool> refreshToken([AccountRequestScope? scope]) {
       final in_flight = refresh_future;
       if (in_flight != null) return in_flight;
 
-      final future = performRefresh();
+      final future = performRefresh(scope);
       refresh_future = future;
       future.whenComplete(() {
         if (identical(refresh_future, future)) refresh_future = null;
@@ -132,14 +157,30 @@ class ApiClient {
           return handler.next(options);
         }
 
+        final scope =
+            options.extra[AccountRequestScope.extra_key]
+                as AccountRequestScope?;
+        if (scope != null && await readScopedAccessToken(scope) == null) {
+          return handler.reject(_scopeMismatch(options));
+        }
         // 만료 임박 시 미리 갱신
         final skip_auth_refresh = options.extra['skip_auth_refresh'] == true;
-        if (!skip_auth_refresh && await tokenService.isTokenExpired()) {
-          await refreshToken();
+        try {
+          if (!skip_auth_refresh && await tokenService.isTokenExpired()) {
+            await refreshToken(scope);
+          }
+        } catch (_) {
+          if (scope == null) rethrow;
+          return handler.reject(_scopeMismatch(options));
         }
 
         // 저장된 토큰을 헤더에 추가
-        final token = await tokenService.getAccessToken();
+        final token = scope == null
+            ? await tokenService.getAccessToken()
+            : await readScopedAccessToken(scope);
+        if (scope != null && !scope.accepts(token)) {
+          return handler.reject(_scopeMismatch(options));
+        }
         if (token != null) {
           options.headers['Authorization'] = 'Bearer $token';
         }
@@ -150,19 +191,30 @@ class ApiClient {
           return handler.next(error);
         }
 
+        final scope =
+            error.requestOptions.extra[AccountRequestScope.extra_key]
+                as AccountRequestScope?;
+        if (scope != null && await readScopedAccessToken(scope) == null) {
+          return handler.next(_scopeMismatch(error.requestOptions));
+        }
         // 401 에러 시 토큰 갱신 처리
         if (error.response?.statusCode == 401 &&
             error.requestOptions.extra['skip_auth_refresh'] != true) {
           if (error.requestOptions.extra['auth_retry_attempted'] == true) {
-            await tokenService.clearTokens();
+            if (scope == null) await tokenService.clearTokens();
             return handler.next(error);
           }
-          final refreshed = await refreshToken();
+          final refreshed = await refreshToken(scope);
 
           if (refreshed) {
             // 원래 요청 재시도
             final options = error.requestOptions;
-            final new_token = await tokenService.getAccessToken();
+            final new_token = scope == null
+                ? await tokenService.getAccessToken()
+                : await readScopedAccessToken(scope);
+            if (scope != null && !scope.accepts(new_token)) {
+              return handler.next(_scopeMismatch(options));
+            }
             if (new_token != null) {
               options.headers['Authorization'] = 'Bearer $new_token';
               options.extra['auth_retry_attempted'] = true;
@@ -178,7 +230,7 @@ class ApiClient {
                 return handler.next(error);
               }
             }
-          } else {
+          } else if (scope == null) {
             // 갱신 실패 → 로그아웃 처리 (토큰 삭제)
             await tokenService.clearTokens();
           }
@@ -187,6 +239,12 @@ class ApiClient {
       },
     );
   }
+
+  static DioException _scopeMismatch(RequestOptions options) => DioException(
+    requestOptions: options,
+    type: DioExceptionType.cancel,
+    error: 'Account session changed',
+  );
 
   /// 인증이 필요없는 엔드포인트인지 확인
   static bool _isPublicEndpoint(String path) {

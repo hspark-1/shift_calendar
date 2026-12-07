@@ -1,5 +1,13 @@
 # ShiftMate App Store 심사 준비 및 진행 기록
 
+## 1.3.0 (1) 로컬 제출 파일 — 2026-12-07
+
+- [x] 앱·위젯1.3.0(1), 표시1.3.0, 소스 API 호환3(기존2→3). 기존 최소2/3 허용·최소4 차단과 기존 호환2의 최소3 차단 회귀.
+- [x] 운영 설정의 App Store Archive/IPA 생성. NidCore dSYM UUID 대조/재내보내기 후 Apple Distribution·프로비저닝·앱/위젯 버전·App Groups·production push·운영 API/Firebase·ZIP/dSYM 확인. `build/ios/releases/1.3.0-1/ipa/ShiftMate.ipa`와 표준 경로에 동일 최종 IPA 보존. 기존1.2.0(2) 보존본 해시 일치.
+- [x] [Android APK/iOS IPA 출시 기록 및 서버 최소3 후보](releases/1.3.0.md). 전체 Flutter844 pass/기존 skip1·변경 Dart4개 분석0건/포맷 변경0건.
+- [ ] App Store Connect 업로드·처리 완료·1.3.0 빌드1 선택 및 실기기/심사 인수·출시. 기존 LaunchImage 안내1건 유지.
+- [ ] 실제 신규 버전이 App Store에서 다운로드 가능 확인 후 IOS 서버 최소3 적용. 현재 운영 배포/업로드/서버 설정은 변경하지 않았다.
+
 ## 1.2.0 (2) 로컬 제출 파일 — 2026-12-01
 
 - [x] 앱·위젯 `1.2.0 (2)`와 설정의 `v1.2.0`을 확인했다. API 호환 번호는 2다.

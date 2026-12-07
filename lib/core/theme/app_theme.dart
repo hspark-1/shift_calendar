@@ -11,6 +11,8 @@ class AppTheme {
   static const Color primary_dark_color = Color(0xFF00497D);
   static const Color secondary_color = CupertinoColors.systemGrey;
   static const Color accent_red_color = Color(0xFFE53935);
+  // 오늘인 일요일·공휴일 날짜를 일반 표면 위에서 선명하게 표시한다.
+  static const Color calendar_today_holiday_color = Color(0xFFB71C1C);
   static const Color error_text_color = Color(0xFFB3261E);
   static const Color background_color = Color(0xFFF8F9FB);
   static const Color surface_color = Color(0xFFFFFFFF);

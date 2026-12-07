@@ -409,6 +409,7 @@ void main() {
     await tester.pumpAndSettle();
     await openCalendarDetails(tester);
     expect(find.text('이전에 공유된 일정'), findsOneWidget);
+    expect(findCalendarEventDots(), findsWidgets);
     final card = find.byKey(
       const ValueKey('friend-selected-day-schedule-card'),
     );
@@ -422,6 +423,7 @@ void main() {
     await tester.pumpAndSettle();
     await refresh;
     expect(find.text('이전에 공유된 일정'), findsNothing);
+    expect(findCalendarEventDots(), findsNothing);
     expect(tester.getRect(card), card_rect);
     expect(find.byType(CalendarEmptySchedule), findsNothing);
     expect(find.byKey(const ValueKey('selected-day-header')), findsOneWidget);
@@ -726,18 +728,7 @@ void main() {
     expect(calendar.holidayPredicate?.call(selected_date), isTrue);
     expect(find.text('테스트 공휴일'), findsOneWidget);
 
-    final selected_cell = find.byKey(
-      ValueKey(
-        'CellContent-${selected_date.year}-${selected_date.month}-${selected_date.day}',
-      ),
-    );
-    final selected_date_text = tester.widget<Text>(
-      find.descendant(
-        of: selected_cell,
-        matching: find.text('${selected_date.day}'),
-      ),
-    );
-    expect(selected_date_text.style?.color, AppTheme.accent_red_color);
+    expectCalendarDateColor(tester, selected_date, AppTheme.accent_red_color);
     expect(tester.takeException(), isNull);
   });
 
@@ -860,13 +851,7 @@ void main() {
     );
     await tester.tapAt(tester.getCenter(saturday_cell));
     await tester.pump(const Duration(milliseconds: 200));
-    final selected_saturday_text = tester.widget<Text>(
-      find.descendant(
-        of: saturday_cell,
-        matching: find.text('${saturday.day}'),
-      ),
-    );
-    expect(selected_saturday_text.style?.color, AppTheme.primary_color);
+    expectCalendarDateColor(tester, saturday, AppTheme.primary_color);
 
     final sunday = _firstWeekdayOfMonth(selected_date, DateTime.sunday);
     final sunday_cell = find.byKey(
@@ -874,10 +859,7 @@ void main() {
     );
     await tester.tapAt(tester.getCenter(sunday_cell));
     await tester.pump(const Duration(milliseconds: 200));
-    final selected_sunday_text = tester.widget<Text>(
-      find.descendant(of: sunday_cell, matching: find.text('${sunday.day}')),
-    );
-    expect(selected_sunday_text.style?.color, AppTheme.accent_red_color);
+    expectCalendarDateColor(tester, sunday, AppTheme.accent_red_color);
 
     final last_day = DateTime(selected_date.year, selected_date.month + 1, 0);
     final last_day_cell = find.byKey(

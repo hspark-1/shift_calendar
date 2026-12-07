@@ -36,6 +36,7 @@ class FriendCalendarPage extends ConsumerStatefulWidget {
 
 class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
   static final _viewport_controller = const CalendarViewportController();
+  final _calendar_state_key = GlobalKey();
 
   late FriendModel _friend;
   DateTime _focusedDay = DateTime.now();
@@ -291,6 +292,7 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
       month_view: CalendarMonthView<dynamic>(
         focus_revision: _overview_focus_revision,
         calendar_key: const ValueKey('friend-calendar'),
+        calendar_state_key: _calendar_state_key,
         focused_day: _focusedDay,
         selected_day: _detail_day,
         calendar_format: _visibleCalendarFormat,

@@ -31,7 +31,7 @@ Future<void> openCustomerSupport(
 }) => openExternalPage(
   context,
   url: customer_support_url,
-  page_name: '고객 지원',
+  page_name: '고객지원',
   launcher: launcher,
 );
 

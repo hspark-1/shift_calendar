@@ -1,5 +1,56 @@
 # ShiftMate 지원·개인정보처리방침 페이지 전달 가이드
 
+## 2026-12-06 문의 게시판 이용 규칙 신규 정적 페이지 (배포 준비)
+
+- 정본: [support-board-terms.html](support-board-terms.html). 기존 공개 API의 `builtin-v1` 규칙 본문·제목·목록을 그대로 가져와 기존 고객지원·개인정보처리방침의 카드, 배경, 글자 크기, 탐색 링크 스타일을 적용했다. 외부 CSS/JS/이미지/폼/빌드/API 의존성이 없다. 새 파일만 배치하며 기존 `privacy.html`, `support.html`과 APK location은 교체하지 않는다.
+- 최종 URL: **`https://www.shiftmate.co.kr/support-board-terms`**. 원본 SHA-256: `f009c8a153d56c8b5017baf9877bc2f69e1aaf459c0c359aeab312dfddfdfcb6`.
+- 2026-12-06 공개 HTTPS GET 결과: 기존 `/support`·`/privacy`는 200 및 로컬 HTML과 byte 단위 일치, `https://api.shiftmate.co.kr/api/v1/support-board/terms`는 200 및 서버 내장 HTML과 일치, 신규 URL은 아직 404. 새로운 페이지를 먼저 공개한 뒤에만 서버의 기본 링크 변경을 배포한다.
+- 파일 역할/의존성/사용 예: `support-board-terms.html`은 서버 내장 규칙 [defaultSupportBoardTerms.ts](../../../shift_calendar_server/src/config/defaultSupportBoardTerms.ts)의 정책 본문 및 버전에 의존하는 단독 HTML이다. 운영 www vhost의 아래 exact location에서 제공하고 Flutter는 서버 `GET /api/v1/support-board/capabilities`의 `terms.url`을 연다. 규칙 내용 개정 시 정적 HTML·내장 규칙 및 동의 버전을 함께 갱신한다.
+
+### 배포 순서 (www HTML → API URL)
+
+1. 기존 www Nginx vhost의 실제 경로·문서 위치를 확인한다(2026-12-06 APK 기록: `/etc/nginx/sites-available/shiftmate-www`, `/var/www/shiftmate`). 설정 파일을 백업한다. 운영 파일이 이미 있으면 별도 비공개 백업을 만들고 예상 밖의 내용은 검토한다. 서버에 **이 HTML 한 개만** 전달하고 준비 디렉터리에서 실행한다.
+
+```bash
+sudo install -m 644 support-board-terms.html /var/www/shiftmate/support-board-terms.html
+```
+
+2. `www.shiftmate.co.kr` HTTPS `server` 블록 안에 아래 두 exact location만 추가한다. 기존 location이 있다면 중복 추가하지 않는다. 다른 host·API·APK 라우팅 및 TLS는 그대로 유지한다.
+
+```nginx
+location = /support-board-terms {
+    alias /var/www/shiftmate/support-board-terms.html;
+    default_type text/html;
+    charset utf-8;
+}
+
+location = /support-board-terms/ {
+    return 301 /support-board-terms;
+}
+```
+
+3. `sudo nginx -t` 성공 시 `sudo systemctl reload nginx`(실제 서비스 관리 방식에 맞춰 실행). 아래 외부 검증에서 200·HTML Content-Type·SHA 일치를 확인한다.
+
+```bash
+curl -fsSI https://www.shiftmate.co.kr/support-board-terms
+curl -fsS https://www.shiftmate.co.kr/support-board-terms -o /tmp/shiftmate-terms-check.html
+sha256sum /tmp/shiftmate-terms-check.html
+curl -fsSI https://www.shiftmate.co.kr/support
+curl -fsSI https://www.shiftmate.co.kr/privacy
+```
+
+4. Express [기본 약관 설정 변경](../../../shift_calendar_server/src/config/supportBoard.ts)을 Stage → 운영 순으로 배포한다. 두 외부 약관 설정이 공란인 `OPEN` 모드의 기본 응답은 `builtin-v1`과 새 www URL이다. 서버에 이미 명시적 override가 있거나 현재 서버를 먼저 사용하는 경우에는 동일한 문안·버전을 확인한 뒤 두 환경변수를 한 쌍으로 지정한다. 모드와 기존 동의 버전을 임의로 바꾸지 않는다.
+
+```dotenv
+SUPPORT_BOARD_TERMS_VERSION=builtin-v1
+SUPPORT_BOARD_TERMS_URL=https://www.shiftmate.co.kr/support-board-terms
+```
+
+5. 인증된 테스트 계정의 `GET /api/v1/support-board/capabilities`에서 `terms.url`·`terms.version`을 확인한다. 이미 동의한 계정은 계속 `accepted: true`여야 한다. 게시판 헤더와 첫 문의/추가 설명 동의 화면에서 같은 공개 페이지를 확인한다. FE는 서버 주소를 그대로 사용하므로 앱 재빌드가 필요 없다. 기존 API HTML `/api/v1/support-board/terms`는 호환·롤백용으로 계속 유지한다.
+
+**롤백:** 링크 전환 뒤 문제 발생 시 먼저 서버의 두 외부 약관 설정을 모두 이전 값으로 복원하거나, 같은 `builtin-v1`에 해당 환경의 이전 API HTTPS URL을 명시하고 서버 재적용한다. 기존 API HTML을 확인한 후에만 신규 Nginx location과 파일을 되돌린다. 새 이용 규칙 버전 발급·DB 동의 삭제는 하지 않는다. 실제 운영 HTML 업로드·Nginx 수정·서버 배포는 이번 작업에서 수행하지 않았다.
+
+
 ## 2026-11-12 정책 외 화면 사용 안내 제거 — 최신 교체본
 
 - privacy.html에서 표 사용 안내5개와 관련CSS/ARIA참조를 제거했고, 공개 변경 이력도 개인정보 처리 변경만 남겼다. 정책 본문·75%크기·표 스크롤과support는 유지한다. 최신privacy SHA-256은 `c6584bf896d9d3c47dfa55071cc024fef89ed1c2cc943b4f44c5c0b945557d8d`, support는 아래75%교체본의 `c9163d45be924ab4a73f614e54b2d2029efa66e5aa226c6cee94dd857e77799f` 그대로다. 아래 이전privacy hash는 당시 이력이다.

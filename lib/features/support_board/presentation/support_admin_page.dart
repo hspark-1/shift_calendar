@@ -32,7 +32,7 @@ List<Widget>? _adminAccessStatus(
   VoidCallback retry,
 ) {
   if (capability.asData?.value.mode == SupportBoardMode.off) {
-    return [_AdminError(message: '현재 고객 지원 게시판이 비활성 상태입니다.', retry: retry)];
+    return [_AdminError(message: '현재 문의 게시판이 비활성 상태입니다.', retry: retry)];
   }
   if (access.isLoading || capability.isLoading) {
     return const [SupportSection(child: SupportLoading())];

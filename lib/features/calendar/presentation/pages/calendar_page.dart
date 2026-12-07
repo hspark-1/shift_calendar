@@ -6,7 +6,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
-import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../../../../core/navigation/app_navigation.dart';
@@ -46,6 +45,7 @@ class CalendarPage extends ConsumerStatefulWidget {
 class CalendarPageState extends ConsumerState<CalendarPage>
     with WidgetsBindingObserver {
   static final _viewport_controller = const CalendarViewportController();
+  final _calendar_state_key = GlobalKey();
 
   CalendarFormat _calendar_format = CalendarFormat.month;
   DateTime _focused_day = DateTime.now();
@@ -692,6 +692,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
       month_view: CalendarMonthView<dynamic>(
         focus_revision: _overview_focus_revision,
         calendar_key: const ValueKey('main-calendar'),
+        calendar_state_key: _calendar_state_key,
         focused_day: _focused_day,
         selected_day: _selected_day,
         calendar_format: _visibleCalendarFormat,
@@ -1437,9 +1438,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
     final is_deleting = _deleting_event_ids.contains(event.eventId);
     final semantic_label = [
       event.title,
-      event.allDay
-          ? '종일'
-          : '${DateFormat('HH:mm').format(event.startAt)}부터 ${DateFormat('HH:mm').format(event.endAt)}까지',
+      CalendarEventItem.formatTimeRange(event, for_semantics: true),
       event.place,
       event.memo,
       '일정 수정',

@@ -1,5 +1,7 @@
 # Flutter FCM 푸시 알림 가이드
 
+> 2026-12-06 전체 푸시 계정 설정 FE 구현 완료: [FE 구현·인수 계획](PUSH_NOTIFICATION_SETTINGS_FRONTEND_IMPLEMENTATION_PLAN.md), [서버 요청 및 공통 계약](PUSH_NOTIFICATION_SETTINGS_BACKEND_IMPLEMENTATION_PLAN.md). BE develop `c9329f7`의 GET/PUT 계약을 반영했다. `push_permission_enabled`는 기기 OS 권한이고 `push_enabled`는 계정 전체 수신 선호다. 두 상태를 내부에서 분리하며 `전체 푸시 알림` 스위치 하나만 제공한다. 별도 OS/유형/기기별 설정·native bridge 없음. `PUSH_PREFERENCES_UI_ENABLED` 현재 기본 true(기존 작업 트리 값 유지), 명시 false로 비노출 가능하며 서버 선배포 인수 필요. 운영 적용 또는 실기기 FCM 전달을 주장하지 않는다.
+
 > 2026-11-21 Phone Auth 준비: 기존 FCM 설정을 보존하면서 추가로 필요한 Firebase/플랫폼/서버 운영 설정은 [FIREBASE_PHONE_AUTH_CONSOLE_SETUP.md](FIREBASE_PHONE_AUTH_CONSOLE_SETUP.md)를 따른다. 푸시 구성 존재만으로 Phone Auth 콘솔/앱 확인 준비 완료를 의미하지 않는다. 이번 추가는 문서 연결이며 푸시 코드·콘솔 설정은 변경하지 않았다.
 
 ## 1. 지원 범위와 의존성
@@ -67,6 +69,14 @@ main
 
 기기 동기화 실패는 로그인 성공을 되돌리지 않습니다.
 
+### 3.1 전체 푸시 계정 설정 (FE 구현)
+
+- `GET/PUT /api/v1/users/me/push-preferences`는 인증 완료 계정의 `push_enabled` 및 `updated_at`(UTC timestamp/null)을 반환한다. 수정 body는 `{ "push_enabled": false }` 또는 true 하나다. 가입 완료/설정 진입/복귀 시 정상 GET. ADR-0132에 따라 탭하면 화면 값 즉시 갱신, PUT 응답/실패는 UI에 반영하지 않는다. 저장 로딩/잠금/원복/결과용 GET 없음. 별도 GET 404/405 미지원 또는 조회 오류만 재시도. 쓰기 대기 중 GET 생략 및 이전 GET 무효화. 다음 정상 조회에서 실제 서버값이 반영될 수 있다.
+- `PushPreferenceController`는 계정 단위 Riverpod state와 백그라운드 FIFO 전송을 관리한다. `AccountRequestScope` cancel/저장 JWT `user_id` 검사를 포함하며 화면 pop에도 저장을 완료할 수 있으나 계정 변경에서는 늦은 응답·다른 계정 JWT 재시도를 차단한다.
+- `PushCoordinator`는 신규 조회와 독립적으로 listener/device sync를 유지한다. 로컬 OFF/최초 미확인에는 자동 OS prompt 없음; GET 또는 낙관적 탭의 ON이면 최초 요청 가능 여부 확인/강제 기기 sync. Android 13+ 거부/미결정 구분 한계 때문에 설치에 `push_permission_requested` 이력만 저장한다. FCM 설정이 없는 개발 환경도 계정 API는 독립 동작한다.
+- 기존 기기 PUT은 실측 권한과 FCM token만 보낸다. resume 시 권한을 확인하여 5분 안에 바뀌었어도 동기화하고 여러 sync의 늦은 값이 권한을 덮지 않도록 직렬화/계정 취소한다. foreground OFF는 local banner만 차단, 미읽음 fetch/알림 탭 유지. background/종료 발송은 서버 gate로 차단하며 이미 제출된 메시지는 회수 불가.
+- 전체 푸시 기능 노출은 `--dart-define=PUSH_PREFERENCES_UI_ENABLED=true`를 사용한다(현재 기본 true, false로 비활성화 가능). [README 실행 예](../README.md#전체-푸시-알림-설정-qa). 실제 BE 배포/인수 전 운영 빌드 활성화 금지.
+
 ## 4. 설치 UUID와 기기 API
 
 `InstallationIdService`는 RFC 4122 UUID를 secure storage에 생성·보관합니다. 손상된 값은 새 UUID로 교체하며 로그아웃 뒤에도 유지합니다.
@@ -86,7 +96,7 @@ Authorization: Bearer <access_token>
 }
 ```
 
-권한 거부나 token 미발급도 `null/false`로 동기화합니다. 로그아웃은 기존 body에 `installation_id`를 함께 보내며, 설치 UUID 자체는 삭제하지 않습니다.
+권한 거부는 `provider_target=null, push_permission_enabled=false`, OS 권한 허용 상태에서 token 미발급은 `provider_target=null, push_permission_enabled=true`로 동기화합니다. 두 경우 모두 서버는 비활성 기기로 취급합니다. 계정 OFF 자체는 기기 권한/token에 반영하지 않습니다. 로그아웃은 기존 body에 `installation_id`를 함께 보내며, 설치 UUID 자체는 삭제하지 않습니다.
 
 ## 5. 수신과 UI 상태
 
@@ -134,7 +144,9 @@ Authorization: Bearer <access_token>
 - `lib/core/push/push_coordinator.dart`: 권한/token/lifecycle/수신/local banner/중복 제거
 - `lib/core/push/push_providers.dart`: coordinator와 pending navigation Riverpod 연결
 - `lib/main.dart`: Firebase 초기화, background handler, 인증·lifecycle·root navigation 조정
-- `test/core/push/**`: 설치 UUID와 payload/중복 제거 단위 테스트
+- `lib/core/push/push_preferences.dart`, `push_preference_remote_datasource.dart`, `push_preference_controller.dart`: strict 서버 DTO, 인증 read/write와 failure 분류, 계정별 Riverpod 상태/직렬화/재조회. `ref.read(pushPreferenceControllerProvider.notifier).setEnabled(false)` 사용 예.
+- `lib/core/network/account_request_scope.dart`: 계정 scope+cancel 및 JWT 사용자 일치 검사, Dio interceptor opt-in guard. `scope.options`/`scope.cancel_token`을 해당 요청에 전달한다.
+- `test/core/push/**`: 설치 UUID/payload/중복 제거, `push_preferences_test.dart`(mock Dio/auth storage/계정/저장 경합), `push_lifecycle_test.dart`(mock FCM/local banner/기기 등록).
 
 ## 8. 테스트와 실기기 인수
 

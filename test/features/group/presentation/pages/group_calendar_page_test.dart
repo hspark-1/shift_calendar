@@ -166,6 +166,143 @@ class _DeniedEventRepository extends _FakeGroupRepository {
   }
 }
 
+class _TimedWorkersRepository extends _FakeGroupRepository {
+  _TimedWorkersRepository({required this.all_working});
+
+  final bool all_working;
+
+  @override
+  Future<GroupCalendarRange> getGroupCalendarRange({
+    required String group_id,
+    required DateTime start_date,
+    required DateTime end_date,
+  }) async {
+    final base = await super.getGroupCalendarRange(
+      group_id: group_id,
+      start_date: start_date,
+      end_date: end_date,
+    );
+    GroupCalendarWorkShift shiftFor(int index, {String? id}) =>
+        GroupCalendarWorkShift(
+          owner_user_id: 'member-$index',
+          work_shift_id: id ?? 'shift-$index',
+          work_date: '2026-08-02',
+          shift_type_code: 'D',
+          shift_type_name: '데이',
+          // 색상이 없어도 근무 시간은 존재할 수 있다.
+          shift_type_color: index == 0 ? null : 0xFFFF9500,
+          start_time: !all_working && index == 1 ? null : '07:00:00',
+          end_time: !all_working && (index == 1 || index == 2)
+              ? null
+              : '15:00:00',
+          created_at: DateTime.utc(2026, 8, 1),
+          updated_at: DateTime.utc(2026, 8, 1),
+        );
+    return GroupCalendarRange(
+      group: base.group,
+      start_date: base.start_date,
+      end_date: base.end_date,
+      members: [
+        for (var index = 0; index < 20; index++)
+          GroupCalendarMember(
+            user_id: 'member-$index',
+            name: '구성원 $index',
+            role: index == 0 ? GroupRole.owner : GroupRole.member,
+            joined_at: DateTime.utc(2026, 8, 1),
+            calendar_access: index == 0
+                ? CalendarAccess.self
+                : !all_working && index == 18
+                ? CalendarAccess.denied
+                : !all_working && index == 19
+                ? CalendarAccess.unknown
+                : CalendarAccess.visible,
+          ),
+      ],
+      work_shifts: [
+        for (var index = 0; index < 20; index++) shiftFor(index),
+        // 멤버별 한 명을 세므로 중복 응답도 인원을 늘리지 않는다.
+        if (!all_working) shiftFor(3, id: 'duplicate-3'),
+      ],
+      events: const [],
+    );
+  }
+}
+
+class _EightWorkersRepository extends _FakeGroupRepository {
+  final members = [
+    for (var index = 0; index < 8; index++)
+      GroupCalendarMember(
+        user_id: 'member-$index',
+        name: '구성원 $index',
+        role: index == 0 ? GroupRole.owner : GroupRole.member,
+        joined_at: DateTime.utc(2026, 12),
+        calendar_access: index == 0
+            ? CalendarAccess.self
+            : CalendarAccess.visible,
+      ),
+  ];
+
+  @override
+  Future<GroupDetail> getGroupDetail(String group_id) async => GroupDetail(
+    group_id: group_id,
+    name: '우리 병동',
+    timezone: 'Asia/Seoul',
+    my_role: GroupRole.owner,
+    member_count: members.length,
+    members: members,
+    created_by_user_id: members.first.user_id,
+    created_at: DateTime.utc(2026, 12),
+    updated_at: DateTime.utc(2026, 12),
+  );
+
+  @override
+  Future<GroupCalendarRange> getGroupCalendarRange({
+    required String group_id,
+    required DateTime start_date,
+    required DateTime end_date,
+  }) async => GroupCalendarRange(
+    group: GroupCalendarHeader(
+      group_id: group_id,
+      name: '우리 병동',
+      timezone: 'Asia/Seoul',
+    ),
+    start_date: '2026-11-01',
+    end_date: '2027-01-31',
+    members: members,
+    work_shifts: [
+      for (var day = 1; day <= 31; day++)
+        for (var index = 0; index < members.length; index++)
+          GroupCalendarWorkShift(
+            owner_user_id: members[index].user_id,
+            work_shift_id: 'shift-$day-$index',
+            work_date: '2026-12-${day.toString().padLeft(2, '0')}',
+            shift_type_code: 'D',
+            shift_type_name: '데이',
+            shift_type_color: const [
+              0xFFFF9500,
+              0xFFE85F80,
+              0xFF4355B8,
+            ][index % 3],
+            start_time: '07:00:00',
+            end_time: '15:00:00',
+            created_at: DateTime.utc(2026, 12),
+            updated_at: DateTime.utc(2026, 12),
+          ),
+    ],
+    events: [
+      GroupCalendarEvent(
+        owner_user_id: members.first.user_id,
+        event_id: 'december-event',
+        title: '개인 일정',
+        all_day: false,
+        start_at: DateTime.utc(2026, 12, 14, 4),
+        end_at: DateTime.utc(2026, 12, 16, 5),
+        visibility_level: 1,
+      ),
+    ],
+  );
+}
+
 void main() {
   setUpAll(() async {
     timezone_data.initializeTimeZones();
@@ -236,6 +373,15 @@ void main() {
       tester.getRect(bar).left,
       closeTo(tester.getRect(sunday).left + 2, 0.1),
     );
+    expect(findCalendarEventDots(), findsNothing);
+    await openCalendarDetails(tester);
+    expect(findCalendarEventDots(), findsNothing);
+    expect(
+      find.byKey(const ValueKey('group-shift-dot-2026-08-02-0')),
+      findsOneWidget,
+    );
+    expect(find.text('00:30 서울 일정'), findsOneWidget);
+    expect(find.textContaining('숨겨야 하는 제목'), findsNothing);
   });
 
   testWidgets('구성원 목록 스크롤이 그룹 이름 헤더의 배경을 바꾸지 않는다', (tester) async {
@@ -305,7 +451,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('시간 없는 근무는 상세에 표시하되 날짜 셀 점은 그리지 않는다', (tester) async {
+  testWidgets('시간 없는 근무는 상세에 남기고 근무 인원 및 날짜 점에서 제외한다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -340,10 +486,169 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('group-day-2026-08-03')));
     await tester.pumpAndSettle();
 
-    expect(find.text('근무 1명'), findsOneWidget);
+    expect(find.text('근무 0명'), findsOneWidget);
     expect(find.text('플렉스 · 시간 없음'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final all_working in [true, false]) {
+    testWidgets('작은 화면에서도 공개된 시간 지정 근무 인원과 점 개수가 일치한다 ($all_working)', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            groupRepositoryProvider.overrideWithValue(
+              _TimedWorkersRepository(all_working: all_working),
+            ),
+          ],
+          child: CupertinoApp(
+            theme: AppTheme.lightTheme,
+            home: MediaQuery(
+              data: const MediaQueryData(size: Size(320, 740)),
+              child: GroupCalendarPage(
+                group_id: 'group-1',
+                initial_date: DateTime(2026, 8, 2),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final count = all_working ? 20 : 16;
+      final dots = find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'group-shift-dot-2026-08-02-',
+            ),
+      );
+      expect(dots, findsNWidgets(count));
+      await openCalendarDetails(tester);
+      expect(find.text('근무 $count명'), findsOneWidget);
+      expect(dots, findsNWidgets(count));
+      final cell = tester.getRect(
+        find.byKey(const ValueKey('group-day-2026-08-02')),
+      );
+      final dot_rects = [
+        for (var index = 0; index < count; index++)
+          tester.getRect(
+            find.byKey(ValueKey('group-shift-dot-2026-08-02-$index')),
+          ),
+      ];
+      for (var index = 0; index < dot_rects.length; index++) {
+        final rect = dot_rects[index];
+        expect(rect.width, greaterThanOrEqualTo(3));
+        expect(cell.inflate(0.1).contains(rect.topLeft), isTrue);
+        expect(cell.inflate(0.1).contains(rect.bottomRight), isTrue);
+        for (final other in dot_rects.skip(index + 1)) {
+          expect(rect.overlaps(other), isFalse);
+        }
+      }
+      expect(
+        (tester
+                    .widget<Container>(
+                      find.byKey(
+                        const ValueKey('group-shift-dot-2026-08-02-0'),
+                      ),
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color,
+        AppTheme.outline_color,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final screen in [const Size(402, 874), const Size(320, 740)]) {
+    testWidgets('그룹 ${screen.width}dp의 8명은 개요·상세에서 7dp 두 줄이며 일정과 겹치지 않는다', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = screen;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            groupRepositoryProvider.overrideWithValue(
+              _EightWorkersRepository(),
+            ),
+          ],
+          child: CupertinoApp(
+            theme: AppTheme.lightTheme,
+            home: GroupCalendarPage(
+              group_id: 'group-1',
+              initial_date: DateTime(2026, 12, 14),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      List<Rect> verifyDots(int day, {required bool overview}) {
+        final date = '2026-12-${day.toString().padLeft(2, '0')}';
+        final cell = tester.getRect(find.byKey(ValueKey('group-day-$date')));
+        final slot = tester.getRect(
+          find.byKey(ValueKey('group-shift-dots-$date')),
+        );
+        final dots = [
+          for (var index = 0; index < 8; index++)
+            tester.getRect(
+              find.byKey(ValueKey('group-shift-dot-$date-$index')),
+            ),
+        ];
+        expect(slot.height, closeTo(15, 0.01));
+        expect(
+          slot.top - cell.top,
+          closeTo(overview ? 38 : (cell.height - 36) / 2 + 28, 0.01),
+        );
+        for (var index = 0; index < dots.length; index++) {
+          final dot = dots[index];
+          expect(dot.top, closeTo(slot.top + (index < 4 ? 0 : 8), 0.01));
+          expect(dot.width, closeTo(7, 0.01));
+          expect(dot.height, closeTo(7, 0.01));
+          expect(slot.inflate(0.01).contains(dot.topLeft), isTrue);
+          expect(slot.inflate(0.01).contains(dot.bottomRight), isTrue);
+          expect(cell.inflate(0.01).contains(dot.topLeft), isTrue);
+          expect(cell.inflate(0.01).contains(dot.bottomRight), isTrue);
+        }
+        return dots;
+      }
+
+      final checked_days = screen.width == 402
+          ? List.generate(31, (i) => i + 1)
+          : [14, 15, 16];
+      for (final day in checked_days) {
+        verifyDots(day, overview: true);
+      }
+      final event_bar = find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'calendar-event-bar-member-0:december-event-',
+            ),
+      );
+      expect(event_bar, findsOneWidget);
+      for (final day in [14, 15, 16]) {
+        expect(
+          tester.getRect(event_bar).top -
+              verifyDots(day, overview: true).last.bottom,
+          closeTo(4, 0.01),
+        );
+      }
+      await tester.tap(find.byKey(const ValueKey('group-day-2026-12-14')));
+      await tester.pumpAndSettle();
+      expect(find.text('근무 8명'), findsOneWidget);
+      expect(event_bar, findsNothing);
+      for (final day in checked_days) {
+        verifyDots(day, overview: false);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('작은 화면에서 긴 선택일과 요약이 잘리거나 겹치지 않는다', (tester) async {
     for (final entry in {

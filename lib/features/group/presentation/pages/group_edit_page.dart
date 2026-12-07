@@ -3,6 +3,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../application/group_providers.dart';
@@ -88,37 +89,39 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
                           color: AppTheme.accent_red_color,
                         ),
                       ),
-                    const SizedBox(height: 24),
-                    Text('시간대', style: AppTheme.body_medium),
-                    const SizedBox(height: 8),
-                    CupertinoButton(
-                      key: const ValueKey('group-edit-timezone-field'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      color: AppTheme.surface_container_low_color,
-                      borderRadius: AppTheme.input_border_radius,
-                      onPressed: _is_saving ? null : _selectTimezone,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              groupTimezoneLabel(_selected_timezone),
-                              style: AppTheme.body_large,
+                    if (AppConstants.group_edit_timezone_enabled) ...[
+                      const SizedBox(height: 24),
+                      Text('시간대', style: AppTheme.body_medium),
+                      const SizedBox(height: 8),
+                      CupertinoButton(
+                        key: const ValueKey('group-edit-timezone-field'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        color: AppTheme.surface_container_low_color,
+                        borderRadius: AppTheme.input_border_radius,
+                        onPressed: _is_saving ? null : _selectTimezone,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                groupTimezoneLabel(_selected_timezone),
+                                style: AppTheme.body_large,
+                              ),
                             ),
-                          ),
-                          const Icon(CupertinoIcons.chevron_right, size: 18),
-                        ],
+                            const Icon(CupertinoIcons.chevron_right, size: 18),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '캘린더 날짜와 이벤트 시간은 이 시간대를 기준으로 표시됩니다.',
-                      style: AppTheme.body_medium.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      const SizedBox(height: 8),
+                      Text(
+                        '캘린더 날짜와 이벤트 시간은 이 시간대를 기준으로 표시됩니다.',
+                        style: AppTheme.body_medium.copyWith(
+                          color: AppTheme.on_surface_variant_color,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -144,8 +147,10 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
   Future<void> _submit() async {
     if (_is_saving) return;
     final name = _name_controller.text.trim();
-    final timezone = _selected_timezone;
-    if (name.isEmpty || timezone.isEmpty) {
+    final timezone = AppConstants.group_edit_timezone_enabled
+        ? _selected_timezone
+        : null;
+    if (name.isEmpty || (timezone != null && timezone.isEmpty)) {
       setState(() => _name_error = '그룹 이름을 입력해주세요.');
       return;
     }

@@ -29,8 +29,21 @@ flutter build apk --release --flavor direct --dart-define-from-file=.env --build
 
 직접 배포 업데이트 계약/인수는 [Android APK 업데이트 구현 계획](_docs/ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md)을 참고하세요. 현재 Debug 서명 Release APK는 제한된 QA용이며 정식 키 전환·서버 정책 활성화는 별도 작업입니다.
 
-Android 구버전 강제 업데이트 QA용 호환1 빌드6은 아래 플래그를 **이 테스트 명령에만** 추가합니다. 기본 Release는 호환2입니다.
+Android 구버전 강제 업데이트 QA용 호환1 빌드6은 아래 플래그를 **이 테스트 명령에만** 추가합니다. 현재 1.3.0의 기본 Release는 호환3입니다. 이전 QA 빌드 재현은 해당 시점 소스를 사용합니다.
 
 ```bash
 flutter build apk --release --no-pub --flavor direct --dart-define-from-file=.env --dart-define=ANDROID_DIRECT_QA_BUILD6_COMPATIBILITY_V1=true --build-name=1.2.0 --build-number=6
 ```
+
+## 전체 푸시 알림 설정 QA
+
+계정 전체 푸시 스위치는 서버 `GET/PUT /api/v1/users/me/push-preferences`와 연결합니다. 현재 작업 트리 기본값은 `true`이며 서버 migration/API/worker 선배포 확인이 필요합니다. 미인수 환경은 `--dart-define=PUSH_PREFERENCES_UI_ENABLED=false`로 비활성화할 수 있습니다.
+
+```bash
+# iOS Debug (Stage)
+flutter run --dart-define-from-file=.env --dart-define=PUSH_PREFERENCES_UI_ENABLED=true -d <iOS-device-id>
+# Android Debug (Stage)
+flutter run --flavor direct --dart-define-from-file=.env --dart-define=PUSH_PREFERENCES_UI_ENABLED=true -d <Android-device-id>
+```
+
+로컬 개발 서버를 사용하려면 기존 `--dart-define=USE_LOCAL_API=true`를 함께 지정합니다. 최초 조회 미지원/장애는 확인 실패/재시도로 표시합니다. 스위치 조작은 낙관적으로 즉시 적용하고 PUT 응답은 무시하며 다음 정상 조회에서 서버 원본을 확인합니다. [프론트 구현 및 인수 계획](_docs/PUSH_NOTIFICATION_SETTINGS_FRONTEND_IMPLEMENTATION_PLAN.md)과 [서버 계약](_docs/PUSH_NOTIFICATION_SETTINGS_BACKEND_IMPLEMENTATION_PLAN.md)을 참고하세요.

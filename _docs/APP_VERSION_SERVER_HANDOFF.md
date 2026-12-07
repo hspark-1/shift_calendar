@@ -1,5 +1,9 @@
 # 서버 담당자 전달: 앱 API 호환 버전 정책
 
+## 2026-12-07 호환3 빌드 준비 전달값 (배포 전)
+
+로컬 신규 앱 1.3.0(1), API 호환3. Android direct APK는 실제 versionCode9/표시1이며 공식 URL은 파일명에 내부 번호9를 사용한다. [1.3.0 출시 기록](releases/1.3.0.md)과 `build/android/releases/1.3.0-9/android-apk-policy-candidate.json`을 참고한다. 기존 최소2/최신8 정책은 변경하지 않았다. 새 APK를 공식 경로에 공개하여 전체 GET/해시/서명 검증 후 direct 최소3·최신호환3·최신9/표시1을 함께 적용한다. iOS는 App Store에서 1.3.0(1)/호환3 다운로드 가능 확인 후 최소3을 적용한다. Play Store는 이번 빌드 대상이 아니므로 현행 최소값 유지. 운영 적용/배포의 승인 및 실행은 별도다.
+
 ## 2026-12-06 Android 자체 APK 업데이트 신규 요청
 
 향후 Android 인앱 다운로드/설치 작업은 [ANDROID_APK_UPDATE_SERVER_REQUEST.md](ANDROID_APK_UPDATE_SERVER_REQUEST.md)를 전달 정본으로 사용한다. 기존 v1 정책을 보존하는 신규 채널 API 요청이다. FE 빌드4는 로컬 생성·QA 인수를 진행했고 서버 v2 로컬 구현 커밋 08ace92과 정상 NONE/min0 응답을 확인했다. Stage/운영 활성화는 별도다. 현재 서버 정책의 정본은 `src/config/appVersionPolicy.ts`, 양 플랫폼 최소값은 2(소스 및 12-06 조회 이력)이다. 기존 APP_UPDATE_* 환경변수 설정 방식은 더 이상 사용하지 않으며 아래 내용은 기존 기능의 과거 전달 이력이다.

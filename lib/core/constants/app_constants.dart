@@ -11,12 +11,12 @@ class AppConstants {
   static const String app_name = 'ShiftMate';
 
   /// 앱 버전
-  static const String app_version = '1.2.0';
+  static const String app_version = '1.3.0';
 
   /// 서버 API 호환 규격. 스토어 버전·빌드 번호와 독립적으로 관리한다.
-  /// 일반 Release/Profile은 2이며, 직접 배포 Android Release의
+  /// 일반 Release/Profile은 3이며, 직접 배포 Android Release의
   /// 구버전 QA APK에만 명시적으로 호환 번호 1을 허용한다.
-  static const int _current_api_compatibility_version = 2;
+  static const int _current_api_compatibility_version = 3;
   static const int _debug_api_compatibility_version = int.fromEnvironment(
     'DEBUG_API_COMPATIBILITY_VERSION',
     defaultValue: _current_api_compatibility_version,
@@ -101,6 +101,18 @@ class AppConstants {
   static const bool group_p1_enabled = bool.fromEnvironment(
     'GROUP_P1_ENABLED',
     defaultValue: false,
+  );
+
+  /// 그룹 수정의 시간대 입력만 임시로 숨긴다.
+  static const bool group_edit_timezone_enabled = bool.fromEnvironment(
+    'GROUP_EDIT_TIMEZONE_ENABLED',
+    defaultValue: false,
+  );
+
+  /// 서버 계정 전체 푸시 수신 설정. 서버 선배포 후 명시 활성화한다.
+  static const bool push_preferences_ui_enabled = bool.fromEnvironment(
+    'PUSH_PREFERENCES_UI_ENABLED',
+    defaultValue: true,
   );
 
   /// 게시판 신고, 작성자 숨기기 및 차단 관리의 앱 노출을 제어한다.

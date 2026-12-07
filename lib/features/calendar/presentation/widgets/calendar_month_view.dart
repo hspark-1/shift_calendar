@@ -125,6 +125,7 @@ class CalendarMonthView<T> extends StatelessWidget {
   const CalendarMonthView({
     super.key,
     required this.calendar_key,
+    this.calendar_state_key,
     required this.focused_day,
     required this.selected_day,
     required this.calendar_format,
@@ -145,11 +146,15 @@ class CalendarMonthView<T> extends StatelessWidget {
     this.selection_key_prefix,
     this.days_of_week_height = 32,
     this.is_month_overview = false,
+    this.show_detail_event_markers = true,
     this.focus_revision = 0,
   });
 
   final DateTime focused_day;
   final Key calendar_key;
+
+  /// 개요/상세 배치가 달라져도 페이지 이동 컨트롤러의 수명을 유지한다.
+  final GlobalKey? calendar_state_key;
   final DateTime? selected_day;
   final CalendarFormat calendar_format;
   final double row_height;
@@ -165,7 +170,18 @@ class CalendarMonthView<T> extends StatelessWidget {
   final String? selection_key_prefix;
   final double days_of_week_height;
   final bool is_month_overview;
+  final bool show_detail_event_markers;
   final int focus_revision;
+
+  double get _dateSlotHeight => 28;
+  double get _singleDotRowHeight => 8;
+  double get _dotsOverviewTop => 10;
+  double get _indicatorHeight => switch (cell_layout) {
+    CalendarCellLayout.badge => 16,
+    CalendarCellLayout.dots => 15,
+    CalendarCellLayout.compact => _singleDotRowHeight,
+  };
+  double get _indicatorGap => cell_layout == CalendarCellLayout.badge ? 2 : 0;
 
   @override
   Widget build(BuildContext context) {
@@ -213,11 +229,16 @@ class CalendarMonthView<T> extends StatelessWidget {
     ValueChanged<DateTime> onUserPageChanged,
   ) {
     final week_segments = <DateTime, List<CalendarEventSegment>>{};
+    final day_presentations = <DateTime, CalendarDayPresentation>{};
+    CalendarDayPresentation presentationFor(DateTime date) => day_presentations
+        .putIfAbsent(date, () => day_presentation_builder(date));
+    final today = DateTime.now();
     final calendar = TableCalendar<T>(
       key: calendar_key,
       firstDay: CalendarLayoutPolicy.first_calendar_day,
       lastDay: DateTime.utc(2050, 12, 31),
       focusedDay: focused_day,
+      currentDay: today,
       calendarFormat: calendar_format,
       locale: 'ko_KR',
       headerVisible: false,
@@ -264,7 +285,14 @@ class CalendarMonthView<T> extends StatelessWidget {
       ),
       calendarBuilders: CalendarBuilders<T>(
         markerBuilder: (context, date, _) {
-          if (!is_month_overview) return null;
+          if (!is_month_overview) {
+            return show_detail_event_markers
+                ? _buildDetailEventMarker(
+                    date,
+                    presentationFor(date).events.length,
+                  )
+                : null;
+          }
           final week_start = DateTime(
             date.year,
             date.month,
@@ -272,10 +300,7 @@ class CalendarMonthView<T> extends StatelessWidget {
           );
           final segments = week_segments.putIfAbsent(
             week_start,
-            () => calendarEventSegmentsForWeek(
-              week_start,
-              day_presentation_builder,
-            ),
+            () => calendarEventSegmentsForWeek(week_start, presentationFor),
           );
           return _buildEventMarkers(context, date, actual_row_height, segments);
         },
@@ -299,29 +324,27 @@ class CalendarMonthView<T> extends StatelessWidget {
             ? null
             : (context, date, focused_day) => _buildDayCell(
                 date: date,
-                presentation: day_presentation_builder(date),
+                presentation: presentationFor(date),
                 is_outside:
                     date.year != focused_day.year ||
                     date.month != focused_day.month,
               ),
-        defaultBuilder: (context, date, focused_day) => _buildDayCell(
-          date: date,
-          presentation: day_presentation_builder(date),
-        ),
+        defaultBuilder: (context, date, focused_day) =>
+            _buildDayCell(date: date, presentation: presentationFor(date)),
         outsideBuilder: (context, date, focused_day) => _buildDayCell(
           date: date,
-          presentation: day_presentation_builder(date),
+          presentation: presentationFor(date),
           is_outside: true,
         ),
         todayBuilder: (context, date, focused_day) => _buildDayCell(
           date: date,
-          presentation: day_presentation_builder(date),
+          presentation: presentationFor(date),
           is_today: true,
         ),
         selectedBuilder: (context, date, focused_day) => _buildDayCell(
           date: date,
-          presentation: day_presentation_builder(date),
-          is_today: isSameDay(date, DateTime.now()),
+          presentation: presentationFor(date),
+          is_today: isSameDay(date, today),
           is_selected: true,
           is_outside:
               date.year != focused_day.year || date.month != focused_day.month,
@@ -330,12 +353,15 @@ class CalendarMonthView<T> extends StatelessWidget {
     );
     // AnimatedSize의 0초 전환은 자체 layout 중 listener를 호출하므로
     // 동작 줄이기에서 치수가 바뀌면 해당 subtree를 새 치수로 바로 구성한다.
-    return MediaQuery.disableAnimationsOf(context)
+    final rendered_calendar = MediaQuery.disableAnimationsOf(context)
         ? KeyedSubtree(
             key: ValueKey((calendar_format, actual_row_height, weekday_height)),
             child: calendar,
           )
         : calendar;
+    return calendar_state_key == null
+        ? rendered_calendar
+        : KeyedSubtree(key: calendar_state_key, child: rendered_calendar);
   }
 
   Widget _buildDayCell({
@@ -347,13 +373,23 @@ class CalendarMonthView<T> extends StatelessWidget {
   }) {
     final layout = _CellLayoutMetrics.from(cell_layout);
     final outside_alpha = is_outside ? 0.4 : 1.0;
+    final today_color = presentation.date_color == AppTheme.accent_red_color
+        ? AppTheme.calendar_today_holiday_color
+        : presentation.date_color;
+    final today_highlight_color =
+        presentation.date_color == AppTheme.accent_red_color
+        ? AppTheme.accent_red_color
+        : AppTheme.primary_color;
     final date_text = Text(
       '${date.day}',
       maxLines: 1,
       softWrap: false,
       style: TextStyle(
-        color: presentation.date_color.withValues(alpha: outside_alpha),
-        fontSize: 14,
+        color: is_today
+            ? today_color
+            : presentation.date_color.withValues(alpha: outside_alpha),
+        fontFamily: is_today ? AppTheme.default_font_family : null,
+        fontSize: is_today ? 16 : 14,
         fontWeight: is_selected || is_today
             ? FontWeight.w700
             : FontWeight.normal,
@@ -361,24 +397,23 @@ class CalendarMonthView<T> extends StatelessWidget {
     );
     final date_indicator = is_today
         ? SizedBox(
-            width: 28,
-            height: 28,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
+            width: 34,
+            height: 26,
+            child: DecoratedBox(
+              key: _dateKey('calendar-today-indicator', date),
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(
+                  today_highlight_color.withValues(alpha: 0.18),
+                  AppTheme.background_color,
+                ),
+                borderRadius: BorderRadius.circular(AppTheme.chip_radius),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Center(
                   child: FittedBox(fit: BoxFit.scaleDown, child: date_text),
                 ),
-                const SizedBox(height: 1),
-                Container(
-                  width: 12,
-                  height: 2,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary_color,
-                    borderRadius: BorderRadius.circular(AppTheme.radius_sm),
-                  ),
-                ),
-              ],
+              ),
             ),
           )
         : FittedBox(fit: BoxFit.scaleDown, child: date_text);
@@ -417,7 +452,10 @@ class CalendarMonthView<T> extends StatelessWidget {
             ),
             Positioned.fill(
               child: Padding(
-                padding: const EdgeInsets.all(2),
+                // 그룹 점은 기존 날짜 위치에서 아래쪽 여유를 사용한다.
+                padding: cell_layout == CalendarCellLayout.dots
+                    ? const EdgeInsets.symmetric(horizontal: 2)
+                    : const EdgeInsets.all(2),
                 child: cell_content,
               ),
             ),
@@ -459,29 +497,93 @@ class CalendarMonthView<T> extends StatelessWidget {
       );
     }
 
-    final indicator_height = cell_layout == CalendarCellLayout.badge
-        ? 16.0
-        : 8.0;
-    final vertical_gap = cell_layout == CalendarCellLayout.badge ? 2.0 : 0.0;
+    final slots = [
+      SizedBox(
+        height: _dateSlotHeight,
+        child: Center(child: date_indicator),
+      ),
+      SizedBox(height: _indicatorGap),
+      SizedBox(
+        key: indicator is CalendarDotsIndicator
+            ? _dateKey('${indicator.key_prefix}-dots', date)
+            : null,
+        height: _indicatorHeight,
+        child: indicator == null
+            ? null
+            : _buildIndicator(date, indicator, outside_alpha),
+      ),
+    ];
+    if (cell_layout == CalendarCellLayout.dots) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          // 기존 8dp 한 줄 슬롯 기준 날짜 위치는 유지하고 아래로만 확장한다.
+          final original_top = is_month_overview
+              ? _dotsOverviewTop
+              : (constraints.maxHeight -
+                        _dateSlotHeight -
+                        _singleDotRowHeight) /
+                    2;
+          final max_top = math.max(
+            0.0,
+            constraints.maxHeight - _dateSlotHeight - _indicatorHeight,
+          );
+          final top = original_top.clamp(0.0, max_top);
+          return Padding(
+            padding: EdgeInsets.only(top: top),
+            child: Column(mainAxisSize: MainAxisSize.min, children: slots),
+          );
+        },
+      );
+    }
     return Column(
       mainAxisAlignment: is_month_overview
           ? MainAxisAlignment.start
           : MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
-      children: [
-        if (is_month_overview) const SizedBox(height: 8),
-        SizedBox(height: 28, child: Center(child: date_indicator)),
-        SizedBox(height: vertical_gap),
-        SizedBox(
-          key: indicator is CalendarDotsIndicator
-              ? _dateKey('${indicator.key_prefix}-dots', date)
-              : null,
-          height: indicator_height,
-          child: indicator == null
-              ? null
-              : _buildIndicator(date, indicator, outside_alpha),
+      children: [if (is_month_overview) const SizedBox(height: 8), ...slots],
+    );
+  }
+
+  /// 상세 달력에서는 일정 제목 대신 날짜 오른쪽 위에 유무만 표시한다.
+  /// 날짜/근무 영역과 별도 overlay여서 셀의 위치나 탭 영역을 바꾸지 않는다.
+  Widget? _buildDetailEventMarker(DateTime date, int event_count) {
+    if (event_count == 0) return null;
+    final content_height = switch (cell_layout) {
+      CalendarCellLayout.compact => _dateSlotHeight,
+      CalendarCellLayout.dots => _dateSlotHeight + _singleDotRowHeight,
+      CalendarCellLayout.badge =>
+        _dateSlotHeight + _indicatorGap + _indicatorHeight,
+    };
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: LayoutBuilder(
+          builder: (context, constraints) => Stack(
+            children: [
+              Positioned(
+                top:
+                    math.max(
+                      2.0,
+                      (constraints.maxHeight - content_height) / 2,
+                    ) +
+                    4,
+                right: math.max(2.0, (constraints.maxWidth - 38) / 2),
+                child: Semantics(
+                  label: '개인 일정 $event_count개',
+                  child: Container(
+                    key: _dateKey('calendar-event-dot', date),
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.primary_color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 
@@ -491,7 +593,10 @@ class CalendarMonthView<T> extends StatelessWidget {
     double actual_row_height,
     List<CalendarEventSegment> segments,
   ) {
-    final area_top = cell_layout == CalendarCellLayout.dots ? 50.0 : 58.0;
+    // 그룹 근무 점 두 줄의 하단과 개인 일정 막대 사이에 4dp 간격을 둔다.
+    final area_top = cell_layout == CalendarCellLayout.dots
+        ? _dotsOverviewTop + _dateSlotHeight + _indicatorHeight + 4
+        : 58.0;
     final lane_height = math.max(
       16.0,
       MediaQuery.textScalerOf(context).scale(10) * 1.1 + 4,
@@ -573,25 +678,94 @@ class CalendarMonthView<T> extends StatelessWidget {
         badge: indicator,
         opacity: opacity,
       ),
-      CalendarDotsIndicator() => Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var index = 0; index < indicator.colors.length; index++) ...[
-            if (index > 0) SizedBox(width: indicator.spacing),
-            Container(
-              key: _dateIndexKey('${indicator.key_prefix}-dot', date, index),
-              width: indicator.dot_size,
-              height: indicator.dot_size,
-              decoration: BoxDecoration(
-                color: indicator.colors[index].withValues(alpha: opacity),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ],
-        ],
-      ),
+      CalendarDotsIndicator() => _buildDotsIndicator(date, indicator, opacity),
     };
+  }
+
+  /// 기존 날짜/행 치수를 유지하면서 실제 근무자 전원의 점을 표시한다.
+  /// 한 줄이 좁아지면 간격을 줄이고, 다 들어가지 않으면 두 줄로 배치한다.
+  Widget _buildDotsIndicator(
+    DateTime date,
+    CalendarDotsIndicator indicator,
+    double opacity,
+  ) {
+    if (indicator.colors.isEmpty) return const SizedBox.shrink();
+    Widget row(int start, int end, double dot_size, double spacing) => Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var index = start; index < end; index++) ...[
+          if (index > start) SizedBox(width: spacing),
+          Container(
+            key: _dateIndexKey('${indicator.key_prefix}-dot', date, index),
+            width: dot_size,
+            height: dot_size,
+            decoration: BoxDecoration(
+              color: indicator.colors[index].withValues(alpha: opacity),
+              shape: BoxShape.circle,
+            ),
+          ),
+        ],
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final count = indicator.colors.length;
+        final available_width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : count * indicator.dot_size + (count - 1) * indicator.spacing;
+        final available_height = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : indicator.dot_size;
+        final single_row_height = cell_layout == CalendarCellLayout.dots
+            ? math.min(_singleDotRowHeight, available_height)
+            : available_height;
+        final single_dot_size = math.min(indicator.dot_size, single_row_height);
+        final min_spacing = math.min(1.0, indicator.spacing);
+        Widget singleRow(double dot_size, double spacing) {
+          final dots = row(0, count, dot_size, spacing);
+          return cell_layout == CalendarCellLayout.dots
+              ? Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(height: single_row_height, child: dots),
+                )
+              : dots;
+        }
+
+        if (count == 1) {
+          return singleRow(math.min(single_dot_size, available_width), 0);
+        }
+        if (count * single_dot_size + (count - 1) * min_spacing <=
+            available_width) {
+          final spacing = math.min(
+            indicator.spacing,
+            (available_width - count * single_dot_size) / (count - 1),
+          );
+          return singleRow(single_dot_size, spacing);
+        }
+        final columns = (count + 1) ~/ 2;
+        final spacing = math.min(
+          min_spacing,
+          math.min(available_height / 3, available_width / (columns * 2)),
+        );
+        final dot_size = math.min(
+          indicator.dot_size,
+          math.min(
+            (available_height - spacing) / 2,
+            (available_width - (columns - 1) * spacing) / columns,
+          ),
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            row(0, columns, dot_size, spacing),
+            SizedBox(height: spacing),
+            row(columns, count, dot_size, spacing),
+          ],
+        );
+      },
+    );
   }
 
   Key? _dateKey(String? prefix, DateTime date) {

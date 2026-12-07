@@ -1,0 +1,78 @@
+{
+  "normal": [
+    {
+      "member_count": 1,
+      "avatar_count": 1,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 34,
+      "adjacent_overlap": 12
+    },
+    {
+      "member_count": 2,
+      "avatar_count": 2,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 56,
+      "adjacent_overlap": 12
+    },
+    {
+      "member_count": 4,
+      "avatar_count": 4,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 100,
+      "adjacent_overlap": 12
+    },
+    {
+      "member_count": 5,
+      "avatar_count": 4,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 100,
+      "adjacent_overlap": 12
+    },
+    {
+      "member_count": 8,
+      "avatar_count": 4,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 100,
+      "adjacent_overlap": 12
+    },
+    {
+      "member_count": 20,
+      "avatar_count": 4,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 100,
+      "adjacent_overlap": 12
+    }
+  ],
+  "small": [
+    {
+      "member_count": 4,
+      "avatar_count": 4,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 100,
+      "adjacent_overlap": 12
+    },
+    {
+      "member_count": 8,
+      "avatar_count": 4,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 100,
+      "adjacent_overlap": 12
+    },
+    {
+      "member_count": 20,
+      "avatar_count": 4,
+      "avatar_diameter": 34,
+      "image_diameter": 30.0,
+      "avatar_stack_width": 100,
+      "adjacent_overlap": 12
+    }
+  ]
+}

@@ -1,9 +1,15 @@
 // ignore_for_file: non_constant_identifier_names
 
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
+import 'package:shift_mate/core/push/push_preference_remote_datasource.dart';
+import 'package:shift_mate/core/push/push_providers.dart';
+import 'package:shift_mate/core/network/account_request_scope.dart';
 import 'package:shift_mate/core/utils/privacy_policy.dart';
 import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:shift_mate/features/auth/domain/entities/user.dart';
@@ -22,6 +28,7 @@ class _SettingsAuthRepository implements AuthRepository {
   Object? delete_account_error;
   int delete_account_count = 0;
   int update_count = 0;
+  User current_user = user;
 
   static const user = User(
     id: 'user-id',
@@ -36,7 +43,7 @@ class _SettingsAuthRepository implements AuthRepository {
   Future<bool> isLoggedIn() async => true;
 
   @override
-  Future<User> getProfile() async => user;
+  Future<User> getProfile() async => current_user;
 
   @override
   Future<void> deleteAccount(User user) async {
@@ -101,7 +108,10 @@ Future<void> _pumpSettings(
   PrivacyPolicyLauncher launch_privacy_policy = launchPrivacyPolicy,
 }) async {
   final container = ProviderContainer(
-    overrides: [authRepositoryProvider.overrideWithValue(repository)],
+    overrides: [
+      authRepositoryProvider.overrideWithValue(repository),
+      pushPreferencesEnabledProvider.overrideWithValue(false),
+    ],
   );
   addTearDown(container.dispose);
   await container.read(authProvider.notifier).checkAuthStatus();
@@ -131,10 +141,315 @@ Future<void> _scrollToDeleteAccount(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<ProviderContainer> _pumpPushSettings(
+  WidgetTester tester,
+  Dio dio, {
+  bool feature_enabled = true,
+  bool? permission_allowed,
+  double text_scale = 1,
+}) async {
+  final container = ProviderContainer(
+    overrides: [
+      authRepositoryProvider.overrideWithValue(_SettingsAuthRepository()),
+      pushPreferencesEnabledProvider.overrideWithValue(feature_enabled),
+      pushPreferenceRemoteDataSourceProvider.overrideWithValue(
+        PushPreferenceRemoteDataSource(dio),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  await container.read(authProvider.notifier).checkAuthStatus();
+  container.read(pushPermissionAllowedProvider.notifier).state =
+      permission_allowed;
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: CupertinoApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(text_scale)),
+          child: child!,
+        ),
+        home: const SettingsPage(),
+      ),
+    ),
+  );
+  return container;
+}
+
+void _respondPreference(
+  RequestOptions options,
+  RequestInterceptorHandler handler,
+  bool enabled,
+) {
+  handler.resolve(
+    Response(
+      requestOptions: options,
+      statusCode: 200,
+      data: {
+        'success': true,
+        'data': {'push_enabled': enabled, 'updated_at': null},
+      },
+    ),
+  );
+}
+
 void main() {
-  testWidgets('직접 배포 Android 설정에 표시용 번호를 표시하고 업데이트 확인 화면을 연다', (tester) async {
+  testWidgets('전체 푸시 알림은 서버 응답 전 즉시 바뀌고 연속 조작 가능하다', (tester) async {
+    final dio = Dio();
+    addTearDown(dio.close);
+    var enabled = true;
+    final requests = <RequestOptions>[];
+    final pending = Completer<void>();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          requests.add(options);
+          if (options.method == 'PUT') {
+            await pending.future;
+            enabled = options.data['push_enabled'] as bool;
+          }
+          _respondPreference(options, handler, enabled);
+        },
+      ),
+    );
+    await _pumpPushSettings(tester, dio, permission_allowed: false);
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('push-preference-switch'));
+    await tester.scrollUntilVisible(
+      toggle,
+      150,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('푸시 알림'), findsOneWidget);
+    expect(find.text('기기 알림 권한'), findsNothing);
+    expect(find.text('휴대폰 설정에서 ShiftMate 알림을 허용해주세요.'), findsOneWidget);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('저장 중'), findsNothing);
+    expect(tester.widget<CupertinoSwitch>(toggle).onChanged, isNotNull);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+    expect(find.text('휴대폰 설정에서 ShiftMate 알림을 허용해주세요.'), findsNothing);
+    expect(requests.map((r) => r.method), ['GET', 'PUT']);
+    expect(requests.last.data, {'push_enabled': false});
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+    expect(tester.widget<CupertinoSwitch>(toggle).onChanged, isNotNull);
+    expect(find.text('휴대폰 설정에서 ShiftMate 알림을 허용해주세요.'), findsOneWidget);
+    expect(requests.length, 2); // first transport still pending
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+    expect(requests.map((r) => r.method), ['GET', 'PUT', 'PUT']);
+    expect(requests.last.data, {'push_enabled': true});
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('미배포 API와 기능 비활성은 임의 스위치 값을 만들지 않고 재시도를 허용한다', (tester) async {
+    final dio = Dio();
+    addTearDown(dio.close);
+    var supported = false;
+    var get_count = 0;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          get_count++;
+          if (supported) {
+            _respondPreference(options, handler, false);
+          } else {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                response: Response(requestOptions: options, statusCode: 404),
+                type: DioExceptionType.badResponse,
+              ),
+            );
+          }
+        },
+      ),
+    );
+    await _pumpPushSettings(tester, dio, feature_enabled: false);
+    await tester.pumpAndSettle();
+    expect(find.text('푸시 알림'), findsNothing);
+    expect(get_count, 0);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _pumpPushSettings(tester, dio);
+    await tester.pumpAndSettle();
+    final retry = find.byKey(const ValueKey('push-preference-retry'));
+    await tester.scrollUntilVisible(
+      retry,
+      150,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('현재 서버에서 지원하지 않아요.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('push-preference-switch')), findsNothing);
+    supported = true;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CupertinoSwitch>(
+            find.byKey(const ValueKey('push-preference-switch')),
+          )
+          .value,
+      isFalse,
+    );
+    expect(get_count, 2);
+  });
+
+  testWidgets('320dp 글자 200%에서도 단일 스위치의 권한 안내 및 조회 실패 재시도가 넘치지 않는다', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final dio = Dio();
+    addTearDown(dio.close);
+    var get_should_fail = false;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.method == 'PUT' || get_should_fail) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                response: Response(requestOptions: options, statusCode: 400),
+                type: DioExceptionType.badResponse,
+              ),
+            );
+          } else {
+            _respondPreference(options, handler, true);
+          }
+        },
+      ),
+    );
+    final container = await _pumpPushSettings(
+      tester,
+      dio,
+      permission_allowed: false,
+      text_scale: 2,
+    );
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('push-preference-switch'));
+    await tester.scrollUntilVisible(
+      toggle,
+      120,
+      scrollable: find.byType(Scrollable),
+    );
+    await Scrollable.ensureVisible(tester.element(toggle), alignment: 0.5);
+    await tester.pumpAndSettle();
+    expect(toggle.hitTestable(), findsOneWidget);
+    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final retry = find.byKey(const ValueKey('push-preference-retry'));
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+    expect(tester.widget<CupertinoSwitch>(toggle).onChanged, isNotNull);
+    expect(retry, findsNothing); // PUT error is ignored
+    get_should_fail = true;
+    unawaited(
+      container.read(pushPreferenceControllerProvider.notifier).refresh(),
+    );
+    await tester.pumpAndSettle();
+    expect(retry, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      retry,
+      120,
+      scrollable: find.byType(Scrollable),
+    );
+    await Scrollable.ensureVisible(tester.element(retry), alignment: 0.5);
+    await tester.pumpAndSettle();
+    expect(retry.hitTestable(), findsOneWidget);
+    get_should_fail = false;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('계정 변경으로 preference provider는 이전 요청을 취소하고 새 GET만 반영한다', () async {
+    final repository = _SettingsAuthRepository();
+    final dio = Dio();
+    addTearDown(dio.close);
+    final entered = Completer<AccountRequestScope>();
+    final release = Completer<void>();
+    var old_put_count = 0;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final scope =
+              options.extra[AccountRequestScope.extra_key]
+                  as AccountRequestScope;
+          if (scope.user_id == 'user-id' && options.method == 'PUT') {
+            old_put_count++;
+            if (!entered.isCompleted) entered.complete(scope);
+            await release.future;
+          }
+          _respondPreference(options, handler, scope.user_id == 'user-id');
+        },
+      ),
+    );
     final container = ProviderContainer(
       overrides: [
+        authRepositoryProvider.overrideWithValue(repository),
+        pushPreferencesEnabledProvider.overrideWithValue(true),
+        pushPreferenceRemoteDataSourceProvider.overrideWithValue(
+          PushPreferenceRemoteDataSource(dio),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(authProvider.notifier).checkAuthStatus();
+    final old_controller = container.read(
+      pushPreferenceControllerProvider.notifier,
+    );
+    await old_controller.refresh();
+    expect(
+      container.read(pushPreferenceControllerProvider).preference?.push_enabled,
+      isTrue,
+    );
+    final old = old_controller.setEnabled(false);
+    final scope = await entered.future;
+    final queued = old_controller.setEnabled(true);
+    repository.current_user = _SettingsAuthRepository.user.copyWith(
+      id: 'user-b',
+    );
+    await container.read(authProvider.notifier).checkAuthStatus();
+    final fresh = container.read(pushPreferenceControllerProvider.notifier);
+    expect(fresh, isNot(same(old_controller)));
+    expect(scope.cancel_token.isCancelled, isTrue);
+    await fresh.refresh();
+    release.complete();
+    await Future.wait([old, queued]);
+    expect(old_put_count, 1);
+    expect(
+      container.read(pushPreferenceControllerProvider).preference?.push_enabled,
+      isFalse,
+    );
+  });
+
+  testWidgets('직접 배포 Android 설정에 표시용 번호를 표시하고 업데이트 확인 화면을 연다', (tester) async {
+    final dio = Dio();
+    addTearDown(dio.close);
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          _respondPreference(options, handler, true);
+        },
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        pushPreferenceRemoteDataSourceProvider.overrideWithValue(
+          PushPreferenceRemoteDataSource(dio),
+        ),
         authRepositoryProvider.overrideWithValue(_SettingsAuthRepository()),
         directApkChannelProvider.overrideWithValue(true),
         installedApkInfoProvider.overrideWith(
@@ -166,6 +481,12 @@ void main() {
       scrollable: find.byType(Scrollable),
     );
     expect(find.text('v1.3.0 (1)'), findsOneWidget);
+    await Scrollable.ensureVisible(
+      tester.element(find.text('버전 정보')),
+      alignment: 0.5,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('버전 정보').hitTestable(), findsOneWidget);
     await tester.tap(find.text('버전 정보'));
     await tester.pumpAndSettle();
     expect(find.byType(ApkUpdatePage), findsOneWidget);

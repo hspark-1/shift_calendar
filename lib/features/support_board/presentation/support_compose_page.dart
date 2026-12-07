@@ -369,7 +369,7 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Flexible(child: Text('웹 고객 지원')),
+                        Flexible(child: Text('고객지원')),
                         SizedBox(width: 6),
                         ExcludeSemantics(
                           child: Icon(CupertinoIcons.arrow_up_right, size: 14),

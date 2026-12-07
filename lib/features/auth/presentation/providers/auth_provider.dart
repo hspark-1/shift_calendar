@@ -336,8 +336,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     ProfileImageUpload? profile_image,
     String? job_type,
     String? workplace,
+    Future<void> Function()? on_already_completed,
   }) async {
-    state = state.copyWith(is_loading: true, error: null);
+    final submitting_state = state.copyWith(is_loading: true);
+    state = submitting_state;
 
     try {
       if (phone_verification_token.trim().isEmpty) {
@@ -346,22 +348,42 @@ class AuthNotifier extends StateNotifier<AuthState> {
           message: '휴대폰 인증을 완료해주세요.',
         );
       }
-      final updated_user = await _repository.completeProfile(
-        name: name,
-        timezone: timezone,
-        phone: phone,
-        phone_verification_token: phone_verification_token,
-        idempotency_key: idempotency_key,
-        profile_image: profile_image,
-        job_type: job_type,
-        workplace: workplace,
-      );
+      User updated_user;
+      var already_completed = false;
+      try {
+        updated_user = await _repository.completeProfile(
+          name: name,
+          timezone: timezone,
+          phone: phone,
+          phone_verification_token: phone_verification_token,
+          idempotency_key: idempotency_key,
+          profile_image: profile_image,
+          job_type: job_type,
+          workplace: workplace,
+        );
+      } on ApiException catch (error) {
+        if (error.code != 'PROFILE_ALREADY_COMPLETED' ||
+            submitting_state.status != AuthStatus.authenticated ||
+            !submitting_state.requires_profile_setup ||
+            submitting_state.user == null) {
+          rethrow;
+        }
+        if (!mounted || !identical(state, submitting_state)) return false;
+        updated_user = await _repository.getProfile();
+        already_completed = true;
+      }
 
-      if (updated_user.requires_profile_setup != false) {
+      if (!mounted || !identical(state, submitting_state)) return false;
+      if (updated_user.requires_profile_setup != false ||
+          (already_completed && updated_user.id != submitting_state.user?.id)) {
         throw ApiException(
           code: 'PROFILE_SETUP_INCOMPLETE',
           message: '가입 완료 결과를 확인하지 못했어요. 다시 시도해주세요.',
         );
+      }
+      if (already_completed && on_already_completed != null) {
+        await on_already_completed();
+        if (!mounted || !identical(state, submitting_state)) return false;
       }
       state = state.copyWith(
         user: updated_user,
@@ -370,6 +392,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (error) {
+      if (!mounted || !identical(state, submitting_state)) return false;
       final error_message = error is ApiException
           ? error.message
           : error.toString().replaceAll('Exception: ', '');

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/profile_image.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../friend/data/models/friend_model.dart';
 import '../../../friend/presentation/providers/friend_provider.dart';
@@ -148,12 +149,20 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
           Container(
             width: 36,
             height: 36,
-            alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: AppTheme.surface_container_color,
               shape: BoxShape.circle,
             ),
-            child: Text(friend.name.isEmpty ? '?' : friend.name[0]),
+            child: ExcludeSemantics(
+              child: ClipOval(
+                child: ProfileImage(
+                  image_url: friend.profileImageUrl ?? '',
+                  fallback: Center(
+                    child: Text(friend.name.isEmpty ? '?' : friend.name[0]),
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -484,6 +484,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
         profile_image: _selected_profile_image,
         job_type: job_type.isEmpty ? null : job_type,
         workplace: workplace.isEmpty ? null : workplace,
+        on_already_completed: _showAlreadyCompletedDialog,
       );
     }
 
@@ -533,6 +534,24 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       return;
     }
     // 가입 완료 화면 전환은 AuthWrapper가 인증 상태로 결정한다.
+  }
+
+  Future<void> _showAlreadyCompletedDialog() {
+    if (!mounted) return Future<void>.value();
+    return showCupertinoDialog<void>(
+      context: context,
+      builder: (dialog_context) => CupertinoAlertDialog(
+        title: const Text('이미 가입이 완료됐어요'),
+        content: const Text('메인 캘린더로 이동할게요.'),
+        actions: [
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(dialog_context).pop(),
+            child: const Text('확인'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showErrorDialog(String message) {

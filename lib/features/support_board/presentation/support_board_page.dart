@@ -209,7 +209,7 @@ class _SupportBoardHomeState extends ConsumerState<_SupportBoardHome> {
     ];
 
     return SupportScaffold(
-      title: compact ? '문의 게시판' : '고객 지원',
+      title: '문의 게시판',
       trailing: compact && header_actions.isNotEmpty
           ? Row(mainAxisSize: MainAxisSize.min, children: header_actions)
           : null,

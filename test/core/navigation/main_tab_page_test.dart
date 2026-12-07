@@ -29,8 +29,12 @@ import 'package:shift_mate/features/group/presentation/pages/group_calendar_page
 import 'package:shift_mate/core/navigation/app_navigation.dart';
 import 'package:shift_mate/core/navigation/main_tab_page.dart';
 import 'package:shift_mate/core/push/push_providers.dart';
+import 'package:shift_mate/core/push/push_preference_remote_datasource.dart';
+import 'package:shift_mate/core/network/account_request_scope.dart';
+import 'package:shift_mate/core/network/api_exception.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
 import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:shift_mate/features/auth/domain/entities/profile_image_upload.dart';
 import 'package:shift_mate/features/auth/domain/entities/user.dart';
 import 'package:shift_mate/features/auth/presentation/providers/auth_provider.dart';
 import 'package:shift_mate/features/calendar/data/models/event_api_model.dart';
@@ -43,6 +47,8 @@ import 'package:shift_mate/features/friend/data/services/notification_service.da
 import 'package:shift_mate/features/friend/presentation/providers/friend_provider.dart';
 import 'package:shift_mate/features/friend/presentation/providers/notification_provider.dart';
 import 'package:shift_mate/features/friend/presentation/widgets/add_friend_modal.dart';
+
+import '../../helpers/phone_auth_fakes.dart';
 
 class _AuthRepository implements AuthRepository {
   @override
@@ -87,6 +93,36 @@ class _LoginRepository extends _AuthRepository {
   @override
   Future<void> logout() async {
     logged_in = false;
+  }
+}
+
+class _SignupConflictRepository extends _LoginRepository {
+  int profile_reads = 0;
+  int signup_requests = 0;
+
+  @override
+  Future<User> getProfile() async {
+    profile_reads++;
+    return user;
+  }
+
+  @override
+  Future<User> completeProfile({
+    required String name,
+    required String timezone,
+    required String phone,
+    required String phone_verification_token,
+    required String idempotency_key,
+    ProfileImageUpload? profile_image,
+    String? job_type,
+    String? workplace,
+  }) async {
+    signup_requests++;
+    throw ApiException(
+      code: 'PROFILE_ALREADY_COMPLETED',
+      message: '이미 가입 프로필을 완료했습니다.',
+      statusCode: 409,
+    );
   }
 }
 
@@ -1136,11 +1172,117 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('로그인·가입 상태 변경·로그아웃은 인증 게이트와 한 개 탭 컨테이너를 유지한다', (tester) async {
-    final repository = _LoginRepository();
+  testWidgets('다른 기기에서 완료한 가입은 안내 확인 후 메인 캘린더를 연다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    // ignore: constant_identifier_names
+    const timezone_channel = MethodChannel('flutter_timezone');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      timezone_channel,
+      (_) async => 'Asia/Seoul',
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(timezone_channel, null),
+    );
+    final repository = _SignupConflictRepository()..logged_in = true;
+    repository.user = repository.user.copyWith(requires_profile_setup: true);
     final container = ProviderContainer(
       overrides: [
         authRepositoryProvider.overrideWithValue(repository),
+        ...phoneAuthOverrides(),
+        pushPreferencesEnabledProvider.overrideWithValue(false),
+        calendarServiceProvider.overrideWithValue(_CalendarService()),
+        shiftTypesProvider.overrideWith((ref) async => []),
+        notificationProvider.overrideWith((ref) => _NotificationNotifier()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: CupertinoApp(
+          navigatorKey: app_main.rootNavigatorKey,
+          theme: AppTheme.lightTheme,
+          home: const app_main.AuthWrapper(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileSetupPage), findsOneWidget);
+
+    final send = find.byKey(const Key('phone_send_button'));
+    await tester.ensureVisible(send);
+    await tester.pumpAndSettle();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('phone_code_field')), '000123');
+    final verify = find.byKey(const Key('phone_verify_button'));
+    await tester.ensureVisible(verify);
+    await tester.pumpAndSettle();
+    await tester.tap(verify);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('phone_verification_success')), findsOneWidget);
+
+    // 첫 기기의 가입 완료가 서버에 반영됐지만 두 번째 기기는 가입 폼을 보고 있다.
+    repository.user = repository.user.copyWith(
+      name: '첫 기기에서 저장한 이름',
+      requires_profile_setup: false,
+    );
+    await tester.tap(find.byKey(const Key('profile_setup_submit_button')));
+    await tester.pump();
+    // 가입 화면의 저장 스피너는 안내를 닫기 전까지 동작한다.
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(repository.signup_requests, 1);
+    expect(repository.profile_reads, 2);
+    expect(find.text('이미 가입이 완료됐어요'), findsOneWidget);
+    expect(find.byType(MainTabPage), findsNothing);
+    expect(container.read(authProvider).requires_profile_setup, isTrue);
+
+    await tester.tap(find.text('확인'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileSetupPage), findsNothing);
+    expect(find.byType(MainTabPage), findsOneWidget);
+    expect(container.read(authProvider).user, repository.user);
+    expect(app_main.rootNavigatorKey.currentState!.canPop(), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('로그인·가입·로그아웃과 resume에서 탭 컨테이너 및 계정 푸시 설정을 유지한다', (tester) async {
+    final repository = _LoginRepository();
+    final dio = Dio();
+    final preference_owners = <String>[];
+    addTearDown(dio.close);
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final scope =
+              options.extra[AccountRequestScope.extra_key]
+                  as AccountRequestScope;
+          preference_owners.add(scope.user_id);
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'success': true,
+                'data': {
+                  'push_enabled': scope.user_id == 'first',
+                  'updated_at': null,
+                },
+              },
+            ),
+          );
+        },
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(repository),
+        pushPreferencesEnabledProvider.overrideWithValue(true),
+        pushPreferenceRemoteDataSourceProvider.overrideWithValue(
+          PushPreferenceRemoteDataSource(dio),
+        ),
         calendarServiceProvider.overrideWithValue(_CalendarService()),
         friendServiceProvider.overrideWithValue(_FriendService()),
         groupRepositoryProvider.overrideWithValue(_GroupRepository()),
@@ -1167,6 +1309,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MainTabPage), findsOneWidget);
     expect(find.byType(app_main.AuthWrapper), findsOneWidget);
+    expect(preference_owners, ['first']);
+    expect(
+      container.read(pushPreferenceControllerProvider).preference?.push_enabled,
+      isTrue,
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(preference_owners, ['first', 'first']);
     expect(app_main.rootNavigatorKey.currentState!.canPop(), isFalse);
     app_main.rootNavigatorKey.currentState!.push(
       CupertinoPageRoute<void>(
@@ -1179,6 +1330,7 @@ void main() {
     expect(find.byType(LoginPage), findsOneWidget);
     expect(find.byType(MainTabPage), findsNothing);
     expect(find.text('열린 설정'), findsNothing);
+    expect(container.read(pushPreferenceControllerProvider).preference, isNull);
     repository.user = repository.user.copyWith(
       id: 'second',
       requires_profile_setup: true,
@@ -1187,11 +1339,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ProfileSetupPage), findsOneWidget);
     expect(find.byType(MainTabPage), findsNothing);
+    expect(preference_owners, ['first', 'first']);
     repository.user = repository.user.copyWith(requires_profile_setup: false);
     await container.read(authProvider.notifier).checkAuthStatus();
     await tester.pumpAndSettle();
     expect(find.byType(MainTabPage), findsOneWidget);
     expect(find.byType(ProfileSetupPage), findsNothing);
+    expect(preference_owners, ['first', 'first', 'second']);
+    expect(
+      container.read(pushPreferenceControllerProvider).preference?.push_enabled,
+      isFalse,
+    );
     expect(app_main.rootNavigatorKey.currentState!.canPop(), isFalse);
     expect(tester.takeException(), isNull);
   });

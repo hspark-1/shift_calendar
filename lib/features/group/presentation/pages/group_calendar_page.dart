@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/navigation/app_navigation.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/profile_image.dart';
 import '../../../calendar/presentation/controllers/calendar_viewport_controller.dart';
 import '../../../calendar/presentation/models/calendar_day_presentation.dart';
 import '../../../calendar/presentation/models/calendar_layout_policy.dart';
@@ -38,6 +39,7 @@ class GroupCalendarPage extends ConsumerStatefulWidget {
 
 class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
   static const _viewport_controller = CalendarViewportController();
+  final _calendar_state_key = GlobalKey();
 
   late DateTime _focused_day;
   DateTime? _selected_day;
@@ -186,16 +188,18 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
       month_view: CalendarMonthView<void>(
         focus_revision: _overview_focus_revision,
         calendar_key: const ValueKey('group-calendar'),
+        calendar_state_key: _calendar_state_key,
         focused_day: _focused_day,
         selected_day: _selected_day,
         calendar_format: _calendar_format,
         row_height: _calendar_row_height,
         cell_layout: CalendarCellLayout.dots,
         is_month_overview: _selected_day == null,
+        show_detail_event_markers: false,
         day_key_prefix: 'group-day',
         selection_key_prefix: 'group-selection',
         day_presentation_builder: (date) {
-          final shifts = state.shiftsFor(date);
+          final working_shifts = state.workingShiftsFor(date);
           final events = state
               .eventsFor(date)
               .where((event) {
@@ -204,15 +208,12 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
                     member.calendar_access != CalendarAccess.denied;
               })
               .toList(growable: false);
-          final visible_colors = shifts
-              .where(
-                (shift) => shift.start_time != null && shift.end_time != null,
-              )
-              .map((shift) => shift.shift_type_color)
-              .whereType<int>()
-              .take(4)
-              .map(Color.new)
-              .toList(growable: false);
+          final visible_colors = [
+            for (final shift in working_shifts)
+              shift.shift_type_color == null
+                  ? AppTheme.outline_color
+                  : Color(shift.shift_type_color!),
+          ];
           final date_color = date.weekday == DateTime.sunday
               ? AppTheme.accent_red_color
               : date.weekday == DateTime.saturday
@@ -238,7 +239,7 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
             ],
             semantic_label:
                 '${date.month}월 ${date.day}일, '
-                '${shifts.length}명 근무, 일정 ${events.length}개',
+                '${working_shifts.length}명 근무, 일정 ${events.length}개',
             indicator: visible_colors.isEmpty
                 ? null
                 : CalendarDotsIndicator(
@@ -271,6 +272,7 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
   Widget _buildSelectedDayDetail(GroupCalendarRangeState state) {
     final selected_day = _selected_day!;
     final shifts = state.shiftsFor(selected_day);
+    final working_count = state.workingShiftsFor(selected_day).length;
     final events = state.eventsFor(selected_day);
     final is_loaded = state.loaded_months.contains(
       groupCalendarMonthKey(selected_day),
@@ -293,7 +295,7 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
               summary_chips: [
                 if (is_loaded) ...[
                   CalendarScheduleSummaryChip(
-                    label: '근무 ${shifts.length}명',
+                    label: '근무 $working_count명',
                     is_primary: true,
                   ),
                   CalendarScheduleSummaryChip(label: '일정 ${events.length}개'),
@@ -645,15 +647,23 @@ class _MemberDayCard extends StatelessWidget {
     return Container(
       width: 44,
       height: 44,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         shape: BoxShape.circle,
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
-      child: Text(
-        member.name.isEmpty ? '?' : member.name[0],
-        style: TextStyle(color: color, fontWeight: FontWeight.w700),
+      child: ExcludeSemantics(
+        child: ClipOval(
+          child: ProfileImage(
+            image_url: member.profile_image_url ?? '',
+            fallback: Center(
+              child: Text(
+                member.name.isEmpty ? '?' : member.name[0],
+                style: TextStyle(color: color, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -7,6 +7,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/navigation/app_navigation.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/profile_image.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../friend/data/models/friend_model.dart';
 import '../../../friend/presentation/providers/friend_provider.dart';
@@ -198,12 +199,20 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
           Container(
             width: 38,
             height: 38,
-            alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: AppTheme.surface_container_color,
               shape: BoxShape.circle,
             ),
-            child: Text(member.name.isEmpty ? '?' : member.name[0]),
+            child: ExcludeSemantics(
+              child: ClipOval(
+                child: ProfileImage(
+                  image_url: member.profile_image_url ?? '',
+                  fallback: Center(
+                    child: Text(member.name.isEmpty ? '?' : member.name[0]),
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(

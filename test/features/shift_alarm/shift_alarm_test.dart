@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shift_mate/core/network/api_client.dart';
+import 'package:shift_mate/core/push/push_providers.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
 import 'package:shift_mate/features/app_update/application/app_update_controller.dart';
 import 'package:shift_mate/features/calendar/data/models/shift_type_api_model.dart';
@@ -209,6 +210,8 @@ class _Harness {
   }) {
     app = ProviderContainer(
       overrides: [
+        // Alarm tests do not exercise the account push preference API.
+        pushPreferencesEnabledProvider.overrideWithValue(false),
         if (app_update != null)
           appUpdateControllerProvider.overrideWith((_) => app_update),
         authRepositoryProvider.overrideWithValue(
