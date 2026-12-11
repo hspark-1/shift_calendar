@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/network/account_request_scope.dart';
 import '../../../core/network/api_exception.dart';
 import '../data/models/phone_verification_models.dart';
 import '../data/repositories/phone_verification_repository.dart';
@@ -30,6 +31,7 @@ final phone_verification_controller_provider = StateNotifierProvider.autoDispose
         ref.watch(firebase_phone_auth_service_provider),
         scope.purpose,
         initial_phone: scope.initial_phone,
+        account_scope: AccountRequestScope(scope.user_id),
       ),
     );
 
@@ -38,6 +40,8 @@ class PhoneVerificationController
   final PhoneVerificationRepository _repository;
   final FirebasePhoneAuthService _firebase;
   final PhoneVerificationPurpose purpose;
+  AccountRequestScope? _account_scope;
+  final Map<String, ApiException> _phone_conflicts = {};
   final Duration Function() _elapsed;
   final bool _use_timer;
   final Stopwatch _clock;
@@ -61,9 +65,11 @@ class PhoneVerificationController
     this._firebase,
     this.purpose, {
     String initial_phone = '',
+    AccountRequestScope? account_scope,
     Duration Function()? elapsed,
     bool use_timer = true,
-  }) : _clock = Stopwatch()..start(),
+  }) : _account_scope = account_scope,
+       _clock = Stopwatch()..start(),
        _elapsed = elapsed ?? (() => Duration.zero),
        _use_timer = use_timer,
        super(PhoneVerificationState(phone: initial_phone)) {
@@ -83,6 +89,22 @@ class PhoneVerificationController
     state = PhoneVerificationState(
       phone: phone,
       resend_seconds: _seconds(_resend_deadline),
+      error: _phone_conflicts[phone],
+    );
+  }
+
+  void cancelPending() {
+    final phone = state.phone;
+    final previous_scope = _account_scope;
+    previous_scope?.cancel();
+    _account_scope = previous_scope == null
+        ? null
+        : AccountRequestScope(previous_scope.user_id);
+    _reset();
+    state = PhoneVerificationState(
+      phone: phone,
+      resend_seconds: _seconds(_resend_deadline),
+      error: _phone_conflicts[phone],
     );
   }
 
@@ -109,12 +131,25 @@ class PhoneVerificationController
     _completing = false;
   }
 
+  void _rememberPhoneConflict(String phone, ApiException error) {
+    if (!mounted ||
+        error.code != 'PHONE_ALREADY_EXISTS' ||
+        !isKoreanMobilePhone(phone)) {
+      return;
+    }
+    _phone_conflicts[phone] = error;
+    if (state.phone == phone && state.stage == PhoneVerificationStage.idle) {
+      state = state.copyWith(error: error);
+    }
+  }
+
   void invalidateProof(ApiException error) {
+    _rememberPhoneConflict(state.phone, error);
     _reset();
     state = PhoneVerificationState(
       phone: state.phone,
       resend_seconds: _seconds(_resend_deadline),
-      error: error,
+      error: _phone_conflicts[state.phone] ?? error,
     );
   }
 
@@ -130,6 +165,17 @@ class PhoneVerificationController
   void _startTicker() {
     if (!_use_timer || _ticker != null) return;
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => refreshTime());
+  }
+
+  bool _extendResendDeadline(Duration wait) {
+    final deadline = _now + wait;
+    final previous_deadline = _resend_deadline;
+    if (previous_deadline != null && deadline <= previous_deadline) {
+      return false;
+    }
+    _resend_deadline = deadline;
+    _startTicker();
+    return true;
   }
 
   void refreshTime() {
@@ -167,8 +213,15 @@ class PhoneVerificationController
   }
 
   Future<void> sendCode() async {
+    if (!mounted) return;
     refreshTime();
-    if (state.is_busy || state.resend_seconds > 0 || state.is_verified) return;
+    if (state.is_busy ||
+        state.resend_seconds > 0 ||
+        state.is_verified ||
+        state.is_phone_conflict ||
+        _phone_conflicts.containsKey(state.phone)) {
+      return;
+    }
     final phone = state.phone;
     if (!isKoreanMobilePhone(phone)) {
       state = state.copyWith(
@@ -196,11 +249,13 @@ class PhoneVerificationController
     );
     final request_started = _now;
     _send_key ??= const Uuid().v4();
+    final request_scope = _account_scope;
     try {
       final challenge = await _repository.createChallenge(
         phone: phone,
         purpose: purpose,
         idempotency_key: _send_key!,
+        account_scope: request_scope,
       );
       if (!_current(generation)) return;
       if (challenge.phone != phone ||
@@ -242,9 +297,8 @@ class PhoneVerificationController
         return;
       }
       _session = session;
-      _resend_deadline = _now + const Duration(seconds: 60);
-      _startTicker();
-      state = state.copyWith(resend_seconds: 60);
+      _extendResendDeadline(const Duration(seconds: 60));
+      state = state.copyWith(resend_seconds: _seconds(_resend_deadline));
       await _firebase.requestCode(
         session: session,
         phone_e164: challenge.phone_e164,
@@ -272,7 +326,28 @@ class PhoneVerificationController
         onError: (error) => _sendFailed(generation, error),
       );
     } catch (error) {
-      _sendFailed(generation, phoneAuthError(error));
+      final failure = phoneAuthError(error);
+      _rememberPhoneConflict(phone, failure);
+      if (_current(generation)) {
+        _sendFailed(generation, failure);
+        return;
+      }
+
+      // 챌린지 제한은 번호를 바꾼 뒤에도 같은 인증 흐름에 적용된다.
+      final retry = failure.retry_after_seconds;
+      if (!mounted ||
+          request_scope?.cancel_token.isCancelled == true ||
+          failure.statusCode != 429 ||
+          retry == null ||
+          retry <= 0) {
+        return;
+      }
+      if (_extendResendDeadline(Duration(seconds: retry))) {
+        state = state.copyWith(
+          resend_seconds: _seconds(_resend_deadline),
+          error: state.error,
+        );
+      }
     }
   }
 
@@ -297,14 +372,13 @@ class PhoneVerificationController
       _send_key = null;
     }
     final retry = error.retry_after_seconds;
-    if (retry != null) {
-      _resend_deadline = _now + Duration(seconds: retry);
-      _startTicker();
+    if (retry != null && retry > 0) {
+      _extendResendDeadline(Duration(seconds: retry));
     }
     state = state.copyWith(
       stage: PhoneVerificationStage.idle,
       resend_seconds: _seconds(_resend_deadline),
-      error: error,
+      error: _phone_conflicts[state.phone] ?? error,
     );
   }
 
@@ -336,6 +410,7 @@ class PhoneVerificationController
       return;
     }
     _completing = true;
+    final phone = state.phone;
     _send_timeout?.cancel();
     state = state.copyWith(stage: PhoneVerificationStage.verifying);
     try {
@@ -352,6 +427,7 @@ class PhoneVerificationController
         challenge_id: _challenge!.challenge_id,
         firebase_id_token: _firebase_id_token!,
         idempotency_key: _verify_key!,
+        account_scope: _account_scope,
       );
       if (!_current(generation)) return;
       if (proof.phone != state.phone || proof.purpose != purpose) {
@@ -378,8 +454,11 @@ class PhoneVerificationController
       );
       _closeSession();
     } catch (error) {
-      if (!_current(generation)) return;
       final failure = phoneAuthError(error);
+      if (!_current(generation)) {
+        _rememberPhoneConflict(phone, failure);
+        return;
+      }
       final retryable =
           failure.statusCode == null || (failure.statusCode ?? 0) >= 500;
       if ((_firebase_id_token != null && !retryable) ||
@@ -402,6 +481,8 @@ class PhoneVerificationController
 
   @override
   void dispose() {
+    _account_scope?.cancel();
+    _phone_conflicts.clear();
     _reset();
     _ticker?.cancel();
     _clock.stop();

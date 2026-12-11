@@ -22,6 +22,7 @@ import 'features/auth/presentation/providers/auth_provider.dart';
 import 'core/navigation/main_tab_page.dart';
 import 'core/navigation/app_navigation.dart';
 import 'core/push/push_coordinator.dart';
+import 'core/push/push_preferences.dart';
 import 'core/push/push_providers.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/data/services/firebase_phone_auth_service.dart';
@@ -198,6 +199,7 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
     if (!mounted) return;
     final current = ref.read(authProvider);
     if (current.status == AuthStatus.authenticated &&
+        !current.requires_profile_setup &&
         current.user?.id == user_id) {
       await ref
           .read(pushCoordinatorProvider)
@@ -208,6 +210,21 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    final push_preferences_enabled = ref.watch(pushPreferencesEnabledProvider);
+    if (push_preferences_enabled) {
+      ref.listen(pushPreferenceControllerProvider, (previous, next) {
+        // Keep the subscription here so logout can read the coordinator
+        // without a dependency back to authProvider.
+        if ((next.mode == PushPreferenceMode.enabled &&
+                previous?.preference?.push_enabled != true) ||
+            (next.mode == PushPreferenceMode.legacy &&
+                previous?.mode != PushPreferenceMode.legacy)) {
+          unawaited(
+            ref.read(pushCoordinatorProvider).requestPermissionAndSync(),
+          );
+        }
+      });
+    }
     ref.listen<AuthState>(authProvider, (previous, next) {
       if (next.status != previous?.status ||
           next.user?.id != previous?.user?.id ||
@@ -239,15 +256,21 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
       final next_id = next.status == AuthStatus.authenticated
           ? next.user?.id
           : null;
-      if (previous_id != next_id) {
-        if (previous_id != null) {
-          ref.read(pendingPushNotificationNavigationProvider.notifier).state =
-              false;
-          unawaited(coordinator.stopAuthenticated());
-        }
-        if (next_id != null) unawaited(_startAuthenticatedPush(next_id));
+      final previous_ready_id = previous?.requires_profile_setup == false
+          ? previous_id
+          : null;
+      final next_ready_id = next.requires_profile_setup ? null : next_id;
+      if (previous_id != null &&
+          (previous_id != next_id ||
+              (previous_ready_id != null && next_ready_id == null))) {
+        ref.read(pendingPushNotificationNavigationProvider.notifier).state =
+            false;
+        unawaited(coordinator.stopAuthenticated());
       }
-      if (ref.read(pushPreferencesEnabledProvider) &&
+      if (next_ready_id != null && previous_ready_id != next_ready_id) {
+        unawaited(_startAuthenticatedPush(next_ready_id));
+      }
+      if (push_preferences_enabled &&
           next_id != null &&
           !next.requires_profile_setup &&
           (previous_id != next_id ||

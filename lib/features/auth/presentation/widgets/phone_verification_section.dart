@@ -399,6 +399,7 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
     final can_send =
         widget.enabled &&
         !state.is_busy &&
+        !state.is_phone_conflict &&
         !state.awaiting_server &&
         isKoreanMobilePhone(state.phone) &&
         state.resend_seconds == 0;

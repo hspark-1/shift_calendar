@@ -1,5 +1,45 @@
 # 작업 로그
 
+## 2026-12-12 일반 로그아웃 오류 수정
+
+- [DONE] (FE/Auth) 푸시 설정이 활성화된 기기의 일반 로그아웃을 수정했다.
+  - 목적/변경 — debug-live로 `AuthNotifier.logout()`의 coordinator 조회에서 Riverpod `CircularDependencyError`를 재현했다. 푸시 설정 구독을 `AuthWrapper`로 옮겨 서버 로그아웃 전 푸시 세션 종료가 가능하게 했다.
+  - 영향 범위 — `lib/main.dart`, `lib/core/push/push_providers.dart`, 인증 provider 및 탭 수명주기 테스트, PROJECT_CONTEXT·ADR-0151.
+  - 검증 — 푸시 설정 활성 상태에서 repository 로그아웃 호출과 인증 상태 전환 확인, 앱 재개 시 동일 ON 값으로 권한 동기화를 반복하지 않는 회귀 확인. Flutter 전체 868건 통과·기존 skip 1건, 변경 Dart 4개 정적 분석 및 포맷 검사 통과.
+  - 롤백 — 구독 이동과 해당 테스트·문서 변경을 함께 되돌린다.
+
+## 2026-12-12 회원가입 중단에 공통 로그아웃 적용
+
+- [DONE] (FE/Auth) 회원가입 중단을 현재 기기 로그아웃으로 처리한다.
+  - 목적/변경: 가입과 설정이 공통 로그아웃을 사용한다. 현재 리프레시 토큰과 설치 UUID를 기존 서버 API로 보내며, 만료된 액세스 토큰의 선행 갱신을 건너뛴다. 서버 오류에도 로컬 정리를 시도하고 삭제 실패는 각 화면에서 안내한다.
+  - 영향 범위: AuthNotifier, 프로필과 설정 페이지, AuthRepositoryImpl의 로컬 정리 재사용, Dio 인증 인터셉터, 인증 테스트 및 ADR-0150과 관련 문서.
+  - 테스트: Flutter 집중 회귀 187건 통과, 변경 Dart 8개 포맷 및 정적 분석 통과. 백엔드 TypeScript 빌드 후 격리 PostgreSQL에서 미완료 계정 로그아웃 200, 기존 refresh token 사용 401, 현재 기기 연결 해제 및 다른 세션 유지 확인.
+  - 롤백: 이번 공통 로그아웃 연결과 관련 검증 변경만 되돌린다.
+
+## 2026-12-12 휴대폰 인증의 지연된 429 대기 적용
+
+- [DONE] (FE/Auth) 번호 변경 중 늦게 도착한 챌린지 429도 동일 인증 화면의 재요청 대기에 반영한다.
+  - 목적/변경: 유효한 Retry-After는 현재 인증 단계나 오류를 덮어쓰지 않고 발송 대기에 반영한다. 짧은 429 또는 SDK 발송으로 기존 대기를 줄이지 않으며 취소된 요청의 응답은 제외한다.
+  - 영향 범위: phone_verification_controller.dart, 기존 Controller 회귀 테스트, PROJECT_CONTEXT·PHONE_VERIFICATION_FLUTTER_PLAN·ADR-0149.
+  - 테스트: 변경 전 새 회귀 2건 실패를 재현했다. 변경 후 42초 동안 새 번호 요청 차단 및 만료 후 재요청, 120초 대기 보존, 취소된 요청의 지연 응답 제외를 포함해 Flutter 집중 회귀 143건 통과. 변경 Dart 2개 분석 진단 0건 및 포맷 검사 통과.
+  - 롤백: 이번 429 대기 관련 Controller·테스트·문서 변경만 되돌린다.
+
+## 2026-12-12 휴대폰 인증·가입 중단 리뷰 후속
+
+- [DONE] (FE/BE Auth) 중단 실패의 번호 불일치, 늦은 토큰 갱신/409, 공통 429 관측 및 미완료 가입의 푸시 발송을 수정했다.
+  - 목적/변경: 전화 인증 취소/리셋 시 번호와 충돌 이력을 유지하고 발송 시 재대조. 세션 세대·토큰 원본 확인 및 저장/삭제 직렬화로 종료/새 로그인 이후 이전 갱신을 거절. 늦은 409는 실제 요청 번호에 귀속. 가입 완료 후에만 푸시를 시작하고 백엔드 등록/워커에서도 적용. 공통 429는 request_body 없이 코드와 Retry-After를 수집한다.
+  - 파일/영향: profile_setup_page, auth_provider, phone_verification_controller, api_client, token_service, auth_repository_impl, main, 기존 Flutter 테스트 및 인증 문서. 인접 백엔드의 인증 제한/기기 API/워커·문서도 수정. 기존 계정/프로필, API 429 응답, DB/env/버전, 기존 staged 다크모드·릴리스 작업 불변.
+  - 검증: Flutter 전체 862건 통과/기존 skip 1, 토큰 삭제 오류 후 입력 번호와 API 번호 일치, 이전 갱신 응답의 종료/재로그인 경합, 늦은 409, 가입 완료 후 푸시 시작 회귀 포함. 변경 Dart 10개 포맷 변경 0/정적 분석 진단 0. TypeScript 및 백엔드 관련 23건, 격리 PostgreSQL 푸시 19건 통과. 실제 문자·Loki·FCM은 미수행.
+  - 롤백/다음: 양쪽 저장소에서 이번 리뷰 후속 diff만 원복한다. Stage/실기기 인수 및 신규 앱/백엔드 배포는 별도. 커밋/푸시/배포 없음.
+
+## 2026-12-12 휴대폰 인증 중복·입력 UX 및 가입 중단
+
+- [DONE] (FE/Auth) 운영 재현의 동일 번호 409 반복 요청 차단, 편집 중 전화번호 입력 포커스/검증 UX, 가입 중단/로그인 복귀를 개선했다.
+  - 목적/변경 (Behavior change): `PHONE_ALREADY_EXISTS` 번호를 현재 폼 수명에만 기억하여 UI 및 Controller에서 재요청 차단, 다른 유효 번호로 변경 시 활성화(기존 서버 대기시간은 유지), 동일 번호 복귀 시 차단 유지. 버튼 슬롯이 바뀌어도 동일 입력/FocusNode 유지, 번호 형식·필수 오류는 포커스 해제 후 표시. 가입 화면 나가기 확인/로그인 복귀, 로컬 토큰 및 phone scope/SDK 세션 정리, 중단 후 늦은 콜백 무시. 최종 가입 저장 중에는 나가기 비활성화. 기존 서버 중복 정책, 응답 DTO, 가입 저장·기존 계정 데이터, 429 제한과 다른 멱등 복구 정책은 변경하지 않는다.
+  - 파일/영향: phone_verification_controller/state/repository, phone_verification_section.dart, profile_setup_page.dart, auth_provider.dart, 관련 controller·repo·page·root AuthWrapper 회귀와 phone_auth_fakes.dart, PROJECT_CONTEXT/DECISIONS ADR-0147/PHONE_VERIFICATION_FLUTTER_PLAN/WORKLOG. 제품 신규 파일과 API/DB/env 변경 없음.
+  - 테스트: 임시 SDK 사본에서 Flutter 전체 858 pass/기존 skip1/fail0, 인증 전체+메인 탭 집중 227 pass. 동일 번호 반복/복귀/다른 번호 새 요청(실제 fake repository 호출 수), 기존 429, 기존 입력 EditableTextState와 포커스·모의 키패드 유지/blur 오류, 계정 scope 취소, 나가기 확인 취소/확정·입력 폐기·로그인 복귀·로컬 토큰 삭제·서버 logout/가입 저장0회·늦은 응답에서 Firebase 호출0회 확인. 변경 Dart11개 format 변경0/정적 분석 진단0/diff check 통과. 실제 기기·문자·운영 요청은 수행하지 않았다.
+  - 롤백/다음: 이번 인증 관련 diff·테스트·문서만 되돌리고 기존 staged/미커밋 작업을 보존한다. 실기기 키패드 및 Stage 연동 확인/신규 앱 출시 후 운영 적용, 서버 payload 추적은 별도 BE 배포. 이번에는 빌드 버전·운영 데이터/배포·서버 설정 변경이나 커밋/푸시를 하지 않았다.
+
 ## 2026-12-08 1.3.1 (1) Android APK·iOS IPA 생성
 
 - [DONE] (FE/출시 산출물) 사용자 요청의 누적 변경을 1.3.1로 정리하고 Android direct 및 App Store IPA를 빌드했다.

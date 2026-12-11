@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/network/account_request_scope.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_error_handler.dart';
 import '../../../../core/network/api_exception.dart';
@@ -19,12 +20,14 @@ abstract class PhoneVerificationRepository {
     required String phone,
     required PhoneVerificationPurpose purpose,
     required String idempotency_key,
+    AccountRequestScope? account_scope,
   });
 
   Future<PhoneVerificationProof> verifyFirebasePhone({
     required String challenge_id,
     required String firebase_id_token,
     required String idempotency_key,
+    AccountRequestScope? account_scope,
   });
 }
 
@@ -36,12 +39,16 @@ class RemotePhoneVerificationRepository implements PhoneVerificationRepository {
     String path,
     Map<String, dynamic> body,
     String idempotency_key,
+    AccountRequestScope? account_scope,
   ) async {
     try {
       final response = await _dio.post<Object?>(
         path,
         data: body,
-        options: Options(headers: {'Idempotency-Key': idempotency_key}),
+        options: (account_scope?.options ?? Options()).copyWith(
+          headers: {'Idempotency-Key': idempotency_key},
+        ),
+        cancelToken: account_scope?.cancel_token,
       );
       final wrapper = response.data;
       if (wrapper is! Map<String, dynamic> ||
@@ -68,13 +75,16 @@ class RemotePhoneVerificationRepository implements PhoneVerificationRepository {
     required String phone,
     required PhoneVerificationPurpose purpose,
     required String idempotency_key,
+    AccountRequestScope? account_scope,
   }) async {
     try {
       return PhoneChallenge.fromJson(
-        await _post(ApiConstants.auth_phone_challenges, {
-          'phone': phone,
-          'purpose': purpose.api_value,
-        }, idempotency_key),
+        await _post(
+          ApiConstants.auth_phone_challenges,
+          {'phone': phone, 'purpose': purpose.api_value},
+          idempotency_key,
+          account_scope,
+        ),
       );
     } on FormatException {
       throw _invalidResponse();
@@ -86,13 +96,19 @@ class RemotePhoneVerificationRepository implements PhoneVerificationRepository {
     required String challenge_id,
     required String firebase_id_token,
     required String idempotency_key,
+    AccountRequestScope? account_scope,
   }) async {
     try {
       return PhoneVerificationProof.fromJson(
-        await _post(ApiConstants.auth_phone_verify, {
-          'challenge_id': challenge_id,
-          'firebase_id_token': firebase_id_token,
-        }, idempotency_key),
+        await _post(
+          ApiConstants.auth_phone_verify,
+          {
+            'challenge_id': challenge_id,
+            'firebase_id_token': firebase_id_token,
+          },
+          idempotency_key,
+          account_scope,
+        ),
       );
     } on FormatException {
       throw _invalidResponse();

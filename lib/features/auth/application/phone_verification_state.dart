@@ -33,6 +33,8 @@ class PhoneVerificationState {
     this.proof,
   });
 
+  bool get is_phone_conflict => error?.code == 'PHONE_ALREADY_EXISTS';
+
   bool get is_busy =>
       stage == PhoneVerificationStage.checking ||
       stage == PhoneVerificationStage.sending ||

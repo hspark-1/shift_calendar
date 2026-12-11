@@ -1,9 +1,10 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, constant_identifier_names
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
     show OAuthToken;
+import 'package:shift_mate/core/push/installation_id_service.dart';
 import 'package:shift_mate/core/services/token_service.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
 import 'package:shift_mate/features/auth/data/datasources/auth_remote_datasource.dart';
@@ -24,6 +25,8 @@ class _FakeAuthRemoteDataSource extends AuthRemoteDataSource {
   Object? google_login_error;
   String? kakao_access_token;
   int kakao_logout_count = 0;
+  final logout_requests = <(String, String)>[];
+  Object? logout_error;
   int delete_account_count = 0;
   Object? delete_account_error;
 
@@ -91,6 +94,13 @@ class _FakeAuthRemoteDataSource extends AuthRemoteDataSource {
   }
 
   @override
+  Future<void> logout(String refresh_token, String installation_id) async {
+    logout_requests.add((refresh_token, installation_id));
+    final error = logout_error;
+    if (error != null) throw error;
+  }
+
+  @override
   Future<void> logoutKakao() async {
     kakao_logout_count += 1;
   }
@@ -126,6 +136,13 @@ class _FakeAppleLoginService extends AppleLoginService {
   }
 }
 
+class _FakeInstallationIdService extends InstallationIdService {
+  static const installation_id = '00000000-0000-4000-8000-000000000001';
+
+  @override
+  Future<String> getOrCreate() async => installation_id;
+}
+
 class _FakeTokenService extends TokenService {
   String? access_token;
   String? refresh_token;
@@ -146,7 +163,7 @@ class _FakeTokenService extends TokenService {
   }
 
   @override
-  Future<String?> getRefreshToken() async => null;
+  Future<String?> getRefreshToken() async => refresh_token;
 
   @override
   Future<void> clearTokens() async {
@@ -292,25 +309,38 @@ void main() {
     expect(google_login_service.logout_count, 1);
   });
 
-  test('앱 로그아웃은 Google 로컬 세션과 앱 JWT를 함께 정리한다', () async {
-    final remote_data_source = _FakeAuthRemoteDataSource();
-    final google_login_service = _FakeGoogleLoginService();
-    final naver_login_service = _FakeNaverLoginService();
-    final token_service = _FakeTokenService();
-    final repository = AuthRepositoryImpl(
-      remote_data_source,
-      token_service,
-      google_login_service: google_login_service,
-      naver_login_service: naver_login_service,
+  for (final server_error in [false, true]) {
+    test(
+      '로그아웃은 현재 기기의 서버 토큰 폐기를 요청하고 로컬도 정리한다 (서버 오류: $server_error)',
+      () async {
+        final remote_data_source = _FakeAuthRemoteDataSource();
+        if (server_error) {
+          remote_data_source.logout_error = StateError('logout request failed');
+        }
+        final google_login_service = _FakeGoogleLoginService();
+        final naver_login_service = _FakeNaverLoginService();
+        final token_service = _FakeTokenService()
+          ..refresh_token = 'current-refresh';
+        final repository = AuthRepositoryImpl(
+          remote_data_source,
+          token_service,
+          google_login_service: google_login_service,
+          naver_login_service: naver_login_service,
+          installation_id_service: _FakeInstallationIdService(),
+        );
+
+        await repository.logout();
+
+        expect(remote_data_source.logout_requests, [
+          ('current-refresh', _FakeInstallationIdService.installation_id),
+        ]);
+        expect(remote_data_source.kakao_logout_count, 1);
+        expect(naver_login_service.logout_count, 1);
+        expect(google_login_service.logout_count, 1);
+        expect(token_service.clear_count, 1);
+      },
     );
-
-    await repository.logout();
-
-    expect(remote_data_source.kakao_logout_count, 1);
-    expect(naver_login_service.logout_count, 1);
-    expect(google_login_service.logout_count, 1);
-    expect(token_service.clear_count, 1);
-  });
+  }
 
   test('Google·Naver 연결 해제 후 탈퇴 API를 접수하고 로컬 세션을 정리한다', () async {
     final remote_data_source = _FakeAuthRemoteDataSource();

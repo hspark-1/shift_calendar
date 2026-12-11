@@ -198,19 +198,25 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<AuthToken> refreshToken() async {
+    final generation = _token_service.session_generation;
     final refreshToken = await _token_service.getRefreshToken();
-    if (refreshToken == null) {
+    if (refreshToken == null || !_token_service.isCurrentSession(generation)) {
       throw Exception('Refresh token이 없습니다.');
     }
 
     final newToken = await _remote_datasource.refreshToken(refreshToken);
 
     // 새 토큰 저장
-    await _token_service.saveTokens(
+    final saved = await _token_service.saveRefreshedTokens(
+      generation: generation,
+      previous_refresh_token: refreshToken,
       access_token: newToken.access_token,
       refresh_token: newToken.refresh_token,
       expires_at: newToken.expires_at,
     );
+    if (!saved) {
+      throw ApiException(code: 'AUTH_SESSION_CHANGED', message: '다시 로그인해주세요.');
+    }
 
     return newToken;
   }
@@ -297,29 +303,7 @@ class AuthRepositoryImpl implements AuthRepository {
       // 서버 오류가 발생해도 로컬 토큰은 삭제
     }
 
-    try {
-      // 카카오 SDK 로그아웃
-      await _remote_datasource.logoutKakao();
-    } catch (e) {
-      // 소셜 SDK 오류가 발생해도 로컬 토큰은 삭제
-    }
-
-    try {
-      // 네이버 SDK 로그아웃
-      await _naver_login_service.logout();
-    } catch (e) {
-      // 소셜 SDK 오류가 발생해도 로컬 토큰은 삭제
-    }
-
-    try {
-      // Google SDK 로그아웃
-      await _google_login_service.logout();
-    } catch (e) {
-      // 소셜 SDK 오류가 발생해도 로컬 토큰은 삭제
-    }
-
-    // 저장된 토큰 삭제
-    await _token_service.clearTokens();
+    await _clearLocalSession();
   }
 
   @override
@@ -349,7 +333,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _remote_datasource.logoutKakao();
     } catch (_) {
-      // 서버 접수 후 SDK 정리 실패가 로컬 JWT 삭제를 막지 않는다.
+      // SDK 정리에 실패해도 기기의 앱 토큰은 삭제한다.
     }
     try {
       await _naver_login_service.logout();
@@ -362,6 +346,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<bool> isLoggedIn() async {
+    final generation = _token_service.session_generation;
     // 토큰이 있고 유효한지 확인
     final hasTokens = await _token_service.hasTokens();
     if (!hasTokens) return false;
@@ -375,7 +360,7 @@ class AuthRepositoryImpl implements AuthRepository {
       return true;
     } catch (e) {
       // 갱신 실패 시 로그아웃 상태
-      await _token_service.clearTokens();
+      await _token_service.clearTokensForSession(generation);
       return false;
     }
   }

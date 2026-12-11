@@ -1,5 +1,7 @@
 // ignore_for_file: constant_identifier_names, non_constant_identifier_names
 
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,6 +146,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   bool _has_submitted = false;
   bool _is_loading = false;
   bool _is_picking_image = false;
+  bool _signup_exit_confirming = false;
   final FocusNode _name_focus = FocusNode();
   final FocusNode _phone_focus = FocusNode();
   final FocusNode _phone_code_focus = FocusNode();
@@ -322,6 +325,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   }
 
   String? get _phone_error {
+    if (_phone_focus.hasFocus) return null;
     if (!_has_submitted && !_phone_blurred) return null;
     if (widget.is_editing && !_has_phone_changed) return null;
     if (_phone_digits.isEmpty) return '휴대폰 번호를 입력해주세요.';
@@ -363,9 +367,57 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     });
   }
 
-  void _requestLeave() {
+  Future<void> _requestLeave() async {
+    if (_is_busy || _signup_exit_confirming) return;
+    if (widget.is_editing) {
+      await Navigator.of(context).maybePop();
+      return;
+    }
+    _signup_exit_confirming = true;
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialog_context) => CupertinoAlertDialog(
+        title: const Text('회원가입을 중단할까요?'),
+        content: const Text('지금 입력한 내용은 저장되지 않으며 로그인 화면으로 돌아가요.'),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(dialog_context).pop(false),
+            child: const Text('계속 가입하기'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(dialog_context).pop(true),
+            child: const Text('나가기'),
+          ),
+        ],
+      ),
+    );
+    _signup_exit_confirming = false;
+    if (!mounted || confirmed != true) return;
+    // 가입 저장이 진행 중이면 사용자가 저장 결과를 확인할 때까지 기다린다.
     if (_is_busy) return;
-    Navigator.of(context).maybePop();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _is_loading = true);
+    ref
+        .read(phone_verification_controller_provider(_phone_scope).notifier)
+        .cancelPending();
+    final notifier = ref.read(authProvider.notifier);
+    final cancelled = await notifier.cancelProfileSetup();
+    if (!mounted || cancelled) return;
+    setState(() => _is_loading = false);
+    _showErrorDialog(
+      ref.read(authProvider).error ?? '잠시 후 다시 시도해주세요.',
+      title: '회원가입을 중단하지 못했어요',
+    );
+  }
+
+  Future<void> _sendPhoneCode() async {
+    if (_is_busy || !_requires_phone_verification) return;
+    final controller = ref.read(
+      phone_verification_controller_provider(_phone_scope).notifier,
+    );
+    controller.setPhone(_phone_digits);
+    await controller.sendCode();
   }
 
   Future<void> _loadDeviceTimezone() async {
@@ -554,11 +606,11 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     );
   }
 
-  void _showErrorDialog(String message) {
+  void _showErrorDialog(String message, {String title = '저장하지 못했어요'}) {
     showCupertinoDialog<void>(
       context: context,
       builder: (context) => CupertinoAlertDialog(
-        title: const Text('저장하지 못했어요'),
+        title: Text(title),
         content: Text(message),
         actions: [
           CupertinoDialogAction(
@@ -582,13 +634,16 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       },
     );
     return PopScope<void>(
-      canPop: !_is_busy,
+      canPop: widget.is_editing && !_is_busy,
+      onPopInvokedWithResult: (did_pop, _) {
+        if (!did_pop && !widget.is_editing) unawaited(_requestLeave());
+      },
       child: CupertinoPageScaffold(
         backgroundColor: AppTheme.of(context).surface_color,
         navigationBar: CupertinoNavigationBar(
           backgroundColor: AppTheme.of(context).surface_color,
           border: null,
-          automaticallyImplyLeading: !widget.is_editing && !_is_busy,
+          automaticallyImplyLeading: false,
           leading: widget.is_editing
               ? CupertinoButton(
                   key: const Key('profile_edit_back_button'),
@@ -604,7 +659,13 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                     ),
                   ),
                 )
-              : null,
+              : CupertinoButton(
+                  key: const Key('profile_setup_cancel_button'),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(44, 44),
+                  onPressed: _is_busy ? null : _requestLeave,
+                  child: const Text('나가기'),
+                ),
           middle: Text(
             widget.is_editing ? '프로필 수정' : '회원가입',
             style: const TextStyle(fontSize: 18),
@@ -713,6 +774,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                                     ),
                                                     label: '휴대폰 번호',
                                                     trailing: action,
+                                                    keep_trailing_layout: true,
                                                     required_field: true,
                                                     controller:
                                                         _phone_controller,
@@ -741,13 +803,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                             required_verification:
                                                 _requires_phone_verification,
                                             enabled: !_is_busy,
-                                            onSend: () => ref
-                                                .read(
-                                                  phone_verification_controller_provider(
-                                                    _phone_scope,
-                                                  ).notifier,
-                                                )
-                                                .sendCode(),
+                                            onSend: _sendPhoneCode,
                                             onVerify: (code) => ref
                                                 .read(
                                                   phone_verification_controller_provider(
@@ -1174,6 +1230,7 @@ class _ProfileField extends StatelessWidget {
   final Key field_key;
   final String label;
   final Widget? trailing;
+  final bool keep_trailing_layout;
   final bool required_field;
   final TextEditingController controller;
   final FocusNode focus_node;
@@ -1191,6 +1248,7 @@ class _ProfileField extends StatelessWidget {
     required this.field_key,
     required this.label,
     this.trailing,
+    this.keep_trailing_layout = false,
     this.required_field = false,
     required this.controller,
     required this.focus_node,
@@ -1269,7 +1327,7 @@ class _ProfileField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        if (trailing == null)
+        if (trailing == null && !keep_trailing_layout)
           input
         else
           LayoutBuilder(
@@ -1278,20 +1336,28 @@ class _ProfileField extends StatelessWidget {
                   MediaQuery.textScalerOf(context).scale(14) > 18) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [input, const SizedBox(height: 8), trailing!],
+                  children: [
+                    input,
+                    if (trailing != null) ...[
+                      const SizedBox(height: 8),
+                      trailing!,
+                    ],
+                  ],
                 );
               }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(child: input),
-                  const SizedBox(width: 8),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth * 0.45,
+                  if (trailing != null) ...[
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: constraints.maxWidth * 0.45,
+                      ),
+                      child: trailing!,
                     ),
-                    child: trailing!,
-                  ),
+                  ],
                 ],
               );
             },

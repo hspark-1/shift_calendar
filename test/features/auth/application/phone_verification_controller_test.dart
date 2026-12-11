@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shift_mate/core/network/account_request_scope.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
 import 'package:shift_mate/features/auth/application/phone_verification_controller.dart';
 import 'package:shift_mate/features/auth/application/phone_verification_state.dart';
@@ -27,6 +28,7 @@ void main() {
       repository,
       firebase,
       PhoneVerificationPurpose.signup,
+      account_scope: AccountRequestScope('user-id'),
       elapsed: () => elapsed,
       use_timer: false,
     );
@@ -80,6 +82,161 @@ void main() {
     expect(controller.state.error?.code, 'PHONE_ALREADY_EXISTS');
     expect(firebase.start_count, 0);
     expect(firebase.request_count, 0);
+  });
+
+  test('중복 번호는 수동 재요청을 막으며 다른 번호에서만 새 시도를 허용한다', () async {
+    repository.create_error = ApiException(
+      code: 'PHONE_ALREADY_EXISTS',
+      message: '이미 사용 중인 전화번호입니다.',
+      statusCode: 409,
+    );
+    await controller.sendCode();
+    final first_key = repository.last_challenge_key;
+    expect(controller.state.is_phone_conflict, isTrue);
+    for (var index = 0; index < 3; index++) {
+      await controller.sendCode();
+    }
+    expect(repository.create_count, 1);
+    expect(firebase.request_count, 0);
+
+    controller.setPhone('01099998888');
+    expect(controller.state.is_phone_conflict, isFalse);
+    expect(controller.state.error, isNull);
+    controller.setPhone('01012345678');
+    expect(controller.state.is_phone_conflict, isTrue);
+    await controller.sendCode();
+    expect(repository.create_count, 1);
+
+    controller.setPhone('01099998888');
+    repository.create_error = null;
+    await controller.sendCode();
+    expect(repository.create_count, 2);
+    expect(repository.last_challenge_key, isNot(first_key));
+    expect(firebase.request_count, 1);
+    expect(controller.state.stage, PhoneVerificationStage.code_sent);
+  });
+
+  test('입력 변경 뒤의 늦은 409는 요청한 번호에만 기억한다', () async {
+    final response = Completer<PhoneChallenge>();
+    repository.pending_challenge = response;
+    final pending = controller.sendCode();
+    controller.setPhone('01099998888');
+    response.completeError(
+      ApiException(
+        code: 'PHONE_ALREADY_EXISTS',
+        message: '중복',
+        statusCode: 409,
+      ),
+    );
+    await pending;
+    expect(controller.state.phone, '01099998888');
+    expect(controller.state.error, isNull);
+
+    controller.setPhone('01012345678');
+    expect(controller.state.is_phone_conflict, isTrue);
+    controller.cancelPending();
+    expect(controller.state.is_phone_conflict, isTrue);
+    await controller.sendCode();
+    expect(repository.create_count, 1);
+
+    controller.setPhone('01099998888');
+    repository.pending_challenge = null;
+    await controller.sendCode();
+    expect(repository.create_count, 2);
+    expect(firebase.request_count, 1);
+  });
+
+  test('번호 변경 뒤 도착한 429는 새 번호 재요청에도 적용된다', () async {
+    final response = Completer<PhoneChallenge>();
+    repository.pending_challenge = response;
+    final pending = controller.sendCode();
+    controller.setPhone('01099998888');
+    response.completeError(
+      ApiException(
+        code: 'PHONE_VERIFICATION_RATE_LIMITED',
+        message: '대기',
+        statusCode: 429,
+        retry_after_seconds: 42,
+      ),
+    );
+    await pending;
+
+    expect(controller.state.phone, '01099998888');
+    expect(controller.state.stage, PhoneVerificationStage.idle);
+    expect(controller.state.error, isNull);
+    expect(controller.state.resend_seconds, 42);
+    repository.pending_challenge = null;
+    elapsed = const Duration(seconds: 41);
+    await controller.sendCode();
+    expect(controller.state.resend_seconds, 1);
+    expect(repository.create_count, 1);
+    expect(firebase.request_count, 0);
+
+    elapsed = const Duration(seconds: 42);
+    await controller.sendCode();
+    expect(repository.create_count, 2);
+    expect(repository.last_phone, '01099998888');
+    expect(firebase.request_count, 1);
+  });
+
+  test('인증 진행 중 도착한 429는 기존보다 긴 대기를 보존한다', () async {
+    final responses = [
+      Completer<PhoneChallenge>(),
+      Completer<PhoneChallenge>(),
+    ];
+    final pending = <Future<void>>[];
+    for (final (index, phone) in ['01012345678', '01099998888'].indexed) {
+      controller.setPhone(phone);
+      repository.pending_challenge = responses[index];
+      pending.add(controller.sendCode());
+    }
+
+    controller.setPhone('01098765432');
+    repository.pending_challenge = null;
+    firebase.pending_start = Completer<void>();
+    final current = controller.sendCode();
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.state.stage, PhoneVerificationStage.sending);
+
+    for (final (index, seconds) in [120, 42].indexed) {
+      responses[index].completeError(
+        ApiException(
+          code: 'AUTH_RATE_LIMIT_EXCEEDED',
+          message: '대기',
+          statusCode: 429,
+          retry_after_seconds: seconds,
+        ),
+      );
+      await pending[index];
+      expect(controller.state.resend_seconds, 120);
+      expect(controller.state.stage, PhoneVerificationStage.sending);
+    }
+
+    firebase.pending_start!.complete();
+    await current;
+    expect(controller.state.stage, PhoneVerificationStage.code_sent);
+    expect(controller.state.resend_seconds, 120);
+    expect(firebase.request_count, 1);
+    expect(firebase.last_e164, '+821098765432');
+  });
+
+  test('취소한 인증 요청의 늦은 429는 대기 시간을 바꾸지 않는다', () async {
+    final response = Completer<PhoneChallenge>();
+    repository.pending_challenge = response;
+    final pending = controller.sendCode();
+    controller.cancelPending();
+    response.completeError(
+      ApiException(
+        code: 'PHONE_VERIFICATION_RATE_LIMITED',
+        message: '대기',
+        statusCode: 429,
+        retry_after_seconds: 42,
+      ),
+    );
+    await pending;
+
+    expect(controller.state.resend_seconds, 0);
+    expect(controller.state.error, isNull);
   });
 
   test('선표시 후 SDK 준비 실패는 인증을 완료하지 않고 idle로 복귀한다', () async {

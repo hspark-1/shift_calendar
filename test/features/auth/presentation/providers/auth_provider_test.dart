@@ -10,6 +10,7 @@ import 'package:shift_mate/features/auth/domain/entities/user.dart';
 import 'package:shift_mate/features/auth/domain/entities/profile_image_upload.dart';
 import 'package:shift_mate/features/auth/presentation/providers/auth_provider.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
+import 'package:shift_mate/core/push/push_providers.dart';
 import 'package:shift_mate/core/widgets/profile_image.dart';
 import 'package:shift_mate/features/calendar/data/models/event_api_model.dart';
 import 'package:shift_mate/features/calendar/domain/entities/shift_type_info.dart';
@@ -40,6 +41,7 @@ class _FakeAuthRepository implements AuthRepository {
   AuthResponse? google_login_response;
   Object? delete_account_error;
   int delete_account_count = 0;
+  int logout_count = 0;
   bool is_logged_in = false;
   User? profile;
   User? completed_profile;
@@ -86,7 +88,9 @@ class _FakeAuthRepository implements AuthRepository {
   Future<AuthToken> refreshToken() => throw UnimplementedError();
 
   @override
-  Future<void> logout() async {}
+  Future<void> logout() async {
+    logout_count++;
+  }
 
   @override
   Future<void> deleteAccount(User user) async {
@@ -459,6 +463,32 @@ void main() {
     expect(container.read(authProvider).user, repository.profile);
     expect(container.read(authProvider).requires_profile_setup, isFalse);
     expect(notices, 1);
+  });
+
+  test('푸시 설정을 사용 중인 완료 계정도 정상 로그아웃한다', () async {
+    final repository = _FakeAuthRepository()
+      ..is_logged_in = true
+      ..profile = const User(
+        id: 'user-id',
+        email: 'user@example.com',
+        name: '사용자',
+        requires_profile_setup: false,
+      );
+    final container = ProviderContainer(
+      overrides: [
+        ..._overrides(repository),
+        pushPreferencesEnabledProvider.overrideWithValue(true),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(authProvider.notifier);
+    await notifier.checkAuthStatus();
+    container.read(pushCoordinatorProvider);
+
+    expect(await notifier.logout(), isTrue);
+    expect(repository.logout_count, 1);
+    expect(container.read(authProvider).status, AuthStatus.unauthenticated);
+    expect(container.read(authProvider).error, isNull);
   });
 
   test('탈퇴 접수 성공 시 계정 상태를 비인증으로 전환한다', () async {

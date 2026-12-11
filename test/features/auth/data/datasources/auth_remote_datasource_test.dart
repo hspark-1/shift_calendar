@@ -1,5 +1,6 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, constant_identifier_names
 
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:convert';
 
@@ -7,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shift_mate/core/network/api_client.dart';
+import 'package:shift_mate/core/services/token_service.dart';
 import 'package:shift_mate/core/constants/api_constants.dart';
 import 'package:shift_mate/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:shift_mate/features/auth/data/models/apple_auth_models.dart';
@@ -17,6 +19,7 @@ import 'package:shift_mate/core/network/api_exception.dart';
 class _ProfileUploadAdapter implements HttpClientAdapter {
   final bool require_refresh;
   final bool reject_after_refresh;
+  final Future<void> Function()? before_refresh_response;
   final requests =
       <
         ({
@@ -32,6 +35,7 @@ class _ProfileUploadAdapter implements HttpClientAdapter {
   _ProfileUploadAdapter({
     this.require_refresh = false,
     this.reject_after_refresh = false,
+    this.before_refresh_response,
   });
 
   @override
@@ -52,6 +56,7 @@ class _ProfileUploadAdapter implements HttpClientAdapter {
       body: utf8.decode(bytes, allowMalformed: true),
     ));
     if (options.path == ApiConstants.auth_refresh) {
+      await before_refresh_response?.call();
       return ResponseBody.fromString(
         jsonEncode({
           'success': true,
@@ -119,6 +124,87 @@ class _ProfileUploadAdapter implements HttpClientAdapter {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  for (final replace_session in [false, true]) {
+    test(
+      '늦은 일반 요청 갱신이 로컬 종료 후 토큰을 되살리지 않는다 (재로그인: $replace_session)',
+      () async {
+        FlutterSecureStorage.setMockInitialValues({});
+        final tokens = TokenService();
+        final expiry = DateTime.now().add(const Duration(hours: 1));
+        await tokens.saveTokens(
+          access_token: 'old-access',
+          refresh_token: 'old-refresh',
+          expires_at: expiry,
+        );
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        final adapter = _ProfileUploadAdapter(
+          require_refresh: true,
+          before_refresh_response: () {
+            entered.complete();
+            return release.future;
+          },
+        );
+        final dio = ApiClient.createDio(token_service: tokens)
+          ..httpClientAdapter = adapter;
+        addTearDown(dio.close);
+        final result = expectLater(
+          dio.post<Object?>(ApiConstants.auth_profile, data: {'name': '변경'}),
+          throwsA(
+            isA<DioException>().having(
+              (error) => error.type,
+              'type',
+              DioExceptionType.cancel,
+            ),
+          ),
+        );
+        await entered.future;
+        await tokens.clearTokens();
+        if (replace_session) {
+          await tokens.saveTokens(
+            access_token: 'current-access',
+            refresh_token: 'current-refresh',
+            expires_at: expiry,
+          );
+        }
+        release.complete();
+        await result;
+        expect(adapter.profile_request_count, 1);
+        expect(
+          await tokens.getAccessToken(),
+          replace_session ? 'current-access' : null,
+        );
+        expect(
+          await tokens.getRefreshToken(),
+          replace_session ? 'current-refresh' : null,
+        );
+        expect(await tokens.getExpiresAt(), replace_session ? expiry : null);
+      },
+    );
+  }
+
+  test('만료된 액세스 토큰이 있어도 서버 로그아웃 요청은 토큰을 갱신하지 않는다', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'access_token': 'expired-access',
+      'refresh_token': 'current-refresh',
+      'expires_at': DateTime.utc(2000).toIso8601String(),
+    });
+    final adapter = _ProfileUploadAdapter();
+    final dio = ApiClient.createDio()..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+    const installation_id = '00000000-0000-4000-8000-000000000001';
+
+    await AuthRemoteDataSource(dio).logout('current-refresh', installation_id);
+
+    final request = adapter.requests.single;
+    expect(request.path, ApiConstants.auth_logout);
+    expect(request.auth, isNull);
+    expect(jsonDecode(request.body), {
+      'refresh_token': 'current-refresh',
+      'installation_id': installation_id,
+    });
+  });
+
   group('AuthRemoteDataSource.deleteAccount', () {
     test('DELETE /auth/account에 boolean confirmation true를 전송한다', () async {
       final dio = Dio(

@@ -9,6 +9,9 @@ import 'package:shift_mate/main.dart' as app_main;
 import 'package:shift_mate/features/auth/presentation/pages/login_page.dart';
 import 'package:shift_mate/features/auth/presentation/pages/profile_setup_page.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shift_mate/core/services/token_service.dart';
+import 'package:shift_mate/features/auth/data/models/phone_verification_models.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -29,6 +32,9 @@ import 'package:shift_mate/features/group/presentation/pages/group_calendar_page
 import 'package:shift_mate/core/navigation/app_navigation.dart';
 import 'package:shift_mate/core/navigation/main_tab_page.dart';
 import 'package:shift_mate/core/push/push_providers.dart';
+import 'package:shift_mate/core/push/device_remote_datasource.dart';
+import 'package:shift_mate/core/push/installation_id_service.dart';
+import 'package:shift_mate/core/push/push_coordinator.dart';
 import 'package:shift_mate/core/push/push_preference_remote_datasource.dart';
 import 'package:shift_mate/core/network/account_request_scope.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
@@ -102,9 +108,47 @@ class _LoginRepository extends _AuthRepository {
   }
 }
 
+class _FailingClearTokenService extends TokenService {
+  @override
+  Future<void> clearTokens() async => throw StateError('test storage failure');
+}
+
+class _TrackingPushCoordinator extends PushCoordinator {
+  final started_owners = <String>[];
+  int permission_sync_requests = 0;
+
+  _TrackingPushCoordinator()
+    : super(
+        firebase_enabled: false,
+        device_remote_datasource: DeviceRemoteDataSource(Dio()),
+        installation_id_service: InstallationIdService(),
+        on_notification_tap: () async {},
+        on_foreground_message: () async {},
+      );
+
+  @override
+  Future<void> startAuthenticated({required String user_id}) async {
+    started_owners.add(user_id);
+  }
+
+  @override
+  Future<void> requestPermissionAndSync() async {
+    permission_sync_requests++;
+  }
+}
+
 class _SignupConflictRepository extends _LoginRepository {
+  TokenService? logout_token_service;
+  int logout_count = 0;
   int profile_reads = 0;
   int signup_requests = 0;
+
+  @override
+  Future<void> logout() async {
+    logout_count++;
+    await logout_token_service?.clearTokens();
+    await super.logout();
+  }
 
   @override
   Future<User> getProfile() async {
@@ -1421,6 +1465,160 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('회원가입 나가기는 공통 로그아웃으로 세션과 입력을 폐기한다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    FlutterSecureStorage.setMockInitialValues({
+      'access_token': 'test-access',
+      'refresh_token': 'test-refresh',
+      'expires_at': DateTime(2030).toIso8601String(),
+    });
+    final tokens = TokenService();
+    final repository = _SignupConflictRepository()
+      ..logged_in = true
+      ..logout_token_service = tokens;
+    repository.user = repository.user.copyWith(requires_profile_setup: true);
+    final phone_repository = FakePhoneRepository()
+      ..pending_challenge = Completer<PhoneChallenge>();
+    final firebase = FakeFirebasePhoneService();
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(repository),
+        tokenServiceProvider.overrideWithValue(tokens),
+        ...phoneAuthOverrides(repository: phone_repository, firebase: firebase),
+        pushPreferencesEnabledProvider.overrideWithValue(false),
+        shiftTypesProvider.overrideWith((ref) async => []),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: CupertinoApp(
+          navigatorKey: app_main.rootNavigatorKey,
+          theme: AppTheme.lightTheme,
+          home: const app_main.AuthWrapper(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileSetupPage), findsOneWidget);
+    final name = find.descendant(
+      of: find.byKey(const Key('profile_name_field')),
+      matching: find.byType(CupertinoTextField),
+    );
+    await tester.enterText(name, '저장하지 않은 이름');
+    final cancel = find.byKey(const Key('profile_setup_cancel_button'));
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(find.text('회원가입을 중단할까요?'), findsOneWidget);
+    await tester.tap(find.text('계속 가입하기'));
+    await tester.pumpAndSettle();
+    expect(repository.logout_count, 0);
+    expect(
+      tester.widget<CupertinoTextField>(name).controller!.text,
+      '저장하지 않은 이름',
+    );
+    final send = find.byKey(const Key('phone_send_button'));
+    await tester.ensureVisible(send);
+    await tester.tap(send);
+    await tester.pump();
+    expect(phone_repository.create_count, 1);
+    await tester.tap(cancel);
+    // A pending checking spinner intentionally does not settle until the dialog is confirmed.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(CupertinoDialogAction, '나가기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byType(ProfileSetupPage), findsNothing);
+    expect(repository.logged_in, isFalse);
+    expect(repository.logout_count, 1);
+    expect(repository.profile_reads, 1);
+    expect(repository.signup_requests, 0);
+    expect(await tokens.getAccessToken(), isNull);
+    expect(await tokens.getRefreshToken(), isNull);
+    expect(await tokens.getExpiresAt(), isNull);
+    phone_repository.pending_challenge!.complete(
+      PhoneChallenge(
+        challenge_id: 'late',
+        phone: '01012345678',
+        phone_e164: '+821012345678',
+        purpose: PhoneVerificationPurpose.signup,
+        server_now: DateTime.utc(2000),
+        expires_at: DateTime.utc(2000, 1, 1, 0, 10),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(firebase.request_count, 0);
+    expect(phone_repository.create_count, 1);
+    expect(tester.takeException(), isNull);
+    await container.read(authProvider.notifier).loginWithGoogle();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileSetupPage), findsOneWidget);
+    expect(
+      tester.widget<CupertinoTextField>(name).controller!.text,
+      repository.user.name,
+    );
+  });
+
+  testWidgets('가입 중단 실패 후에는 입력에 표시된 번호로만 인증을 요청한다', (tester) async {
+    final tokens = _FailingClearTokenService();
+    final repository = _SignupConflictRepository()
+      ..logged_in = true
+      ..logout_token_service = tokens;
+    repository.user = repository.user.copyWith(requires_profile_setup: true);
+    final phone_repository = FakePhoneRepository();
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(repository),
+        tokenServiceProvider.overrideWithValue(tokens),
+        ...phoneAuthOverrides(repository: phone_repository),
+        pushPreferencesEnabledProvider.overrideWithValue(false),
+      ],
+    );
+    var disposed = false;
+    addTearDown(() {
+      if (!disposed) container.dispose();
+    });
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: CupertinoApp(
+          navigatorKey: app_main.rootNavigatorKey,
+          theme: AppTheme.lightTheme,
+          home: const app_main.AuthWrapper(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final phone = find.descendant(
+      of: find.byKey(const Key('profile_phone_field')),
+      matching: find.byType(CupertinoTextField),
+    );
+    await tester.enterText(phone, '01099998888');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile_setup_cancel_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CupertinoDialogAction, '나가기'));
+    await tester.pumpAndSettle();
+    expect(find.text('회원가입을 중단하지 못했어요'), findsOneWidget);
+    await tester.tap(find.widgetWithText(CupertinoDialogAction, '확인'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<CupertinoTextField>(phone).controller!.text,
+      '010-9999-8888',
+    );
+    final send = find.byKey(const Key('phone_send_button'));
+    await tester.ensureVisible(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(phone_repository.last_phone, '01099998888');
+    expect(phone_repository.create_count, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    disposed = true;
+  });
+
   testWidgets('다른 기기에서 완료한 가입은 안내 확인 후 메인 캘린더를 연다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(375, 812));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1499,6 +1697,7 @@ void main() {
 
   testWidgets('로그인·가입·로그아웃과 resume에서 탭 컨테이너 및 계정 푸시 설정을 유지한다', (tester) async {
     final repository = _LoginRepository();
+    final push_coordinator = _TrackingPushCoordinator();
     final dio = Dio();
     final preference_owners = <String>[];
     addTearDown(dio.close);
@@ -1528,6 +1727,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         authRepositoryProvider.overrideWithValue(repository),
+        pushCoordinatorProvider.overrideWithValue(push_coordinator),
         pushPreferencesEnabledProvider.overrideWithValue(true),
         pushPreferenceRemoteDataSourceProvider.overrideWithValue(
           PushPreferenceRemoteDataSource(dio),
@@ -1559,6 +1759,8 @@ void main() {
     expect(find.byType(MainTabPage), findsOneWidget);
     expect(find.byType(app_main.AuthWrapper), findsOneWidget);
     expect(preference_owners, ['first']);
+    expect(push_coordinator.started_owners, ['first']);
+    expect(push_coordinator.permission_sync_requests, 1);
     expect(
       container.read(pushPreferenceControllerProvider).preference?.push_enabled,
       isTrue,
@@ -1567,6 +1769,7 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(preference_owners, ['first', 'first']);
+    expect(push_coordinator.permission_sync_requests, 1);
     expect(app_main.rootNavigatorKey.currentState!.canPop(), isFalse);
     app_main.rootNavigatorKey.currentState!.push(
       CupertinoPageRoute<void>(
@@ -1597,12 +1800,15 @@ void main() {
     expect(find.byType(ProfileSetupPage), findsOneWidget);
     expect(find.byType(MainTabPage), findsNothing);
     expect(preference_owners, ['first', 'first']);
+    expect(push_coordinator.started_owners, ['first']);
     repository.user = repository.user.copyWith(requires_profile_setup: false);
     await container.read(authProvider.notifier).checkAuthStatus();
     await tester.pumpAndSettle();
     expect(find.byType(MainTabPage), findsOneWidget);
     expect(find.byType(ProfileSetupPage), findsNothing);
     expect(preference_owners, ['first', 'first', 'second']);
+    expect(push_coordinator.started_owners, ['first', 'second']);
+    expect(push_coordinator.permission_sync_requests, 1);
     expect(
       container.read(pushPreferenceControllerProvider).preference?.push_enabled,
       isFalse,

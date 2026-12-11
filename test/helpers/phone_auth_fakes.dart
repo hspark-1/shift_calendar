@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shift_mate/core/network/account_request_scope.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
 import 'package:shift_mate/features/auth/data/models/phone_verification_models.dart';
 import 'package:shift_mate/features/auth/data/repositories/phone_verification_repository.dart';
@@ -26,6 +27,7 @@ class FakePhoneRepository implements PhoneVerificationRepository {
     required String phone,
     required PhoneVerificationPurpose purpose,
     required String idempotency_key,
+    AccountRequestScope? account_scope,
   }) async {
     create_count += 1;
     last_phone = phone;
@@ -47,6 +49,7 @@ class FakePhoneRepository implements PhoneVerificationRepository {
     required String challenge_id,
     required String firebase_id_token,
     required String idempotency_key,
+    AccountRequestScope? account_scope,
   }) async {
     verify_count += 1;
     last_verify_key = idempotency_key;

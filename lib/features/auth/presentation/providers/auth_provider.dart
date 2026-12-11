@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/api_exception.dart';
+import '../../../../core/push/push_providers.dart';
 import '../../../../core/widgets/profile_image.dart';
 import '../../../calendar/presentation/providers/calendar_range_provider.dart';
 import '../../../calendar/presentation/providers/shift_template_settings_provider.dart';
@@ -405,22 +406,41 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  /// 로그아웃
-  Future<void> logout() async {
-    _cancelPhoneVerification();
+  /// 미완료 가입은 현재 기기 로그아웃으로 종료한다.
+  Future<bool> cancelProfileSetup() async {
+    if (!state.requires_profile_setup) return false;
+    return logout();
+  }
+
+  /// 현재 기기의 로그인 세션을 종료한다.
+  Future<bool> logout() async {
+    if (state.status != AuthStatus.authenticated || state.is_loading) {
+      return false;
+    }
     state = state.copyWith(is_loading: true);
-    await _ref.read(shiftAlarmProvider.notifier).endSession();
-    await _ref.read(widgetSyncCoordinatorProvider).setSession();
+    if (!state.requires_profile_setup) _cancelPhoneVerification();
 
     try {
+      if (_ref.exists(pushCoordinatorProvider)) {
+        await _ref.read(pushCoordinatorProvider).stopAuthenticated();
+      }
+      await _ref.read(shiftAlarmProvider.notifier).endSession();
+      await _ref.read(widgetSyncCoordinatorProvider).setSession();
       await _repository.logout();
-    } catch (e) {
-      // 로그아웃 실패해도 로컬 상태는 초기화
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(
+          is_loading: false,
+          error: '기기 로그인 정보를 정리하지 못했어요. 다시 시도해주세요.',
+        );
+      }
+      return false;
     }
 
+    if (!mounted) return false;
     _invalidateAccountScopedProviders();
-
     state = const AuthState(status: AuthStatus.unauthenticated);
+    return true;
   }
 
   /// 소셜 연결 해제와 서버 탈퇴 접수를 순차적으로 실행한다.

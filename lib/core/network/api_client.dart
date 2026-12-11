@@ -10,7 +10,7 @@ import 'account_request_scope.dart';
 
 /// Dio 인스턴스 Provider
 final dioProvider = Provider<Dio>((ref) {
-  return ApiClient.createDio();
+  return ApiClient.createDio(token_service: ref.watch(tokenServiceProvider));
 });
 
 /// API 클라이언트 설정
@@ -18,7 +18,7 @@ class ApiClient {
   ApiClient._();
 
   /// Dio 인스턴스 생성
-  static Dio createDio() {
+  static Dio createDio({TokenService? token_service}) {
     final dio = Dio(
       BaseOptions(
         baseUrl: ApiConstants.base_url,
@@ -33,7 +33,9 @@ class ApiClient {
 
     // 인터셉터 추가
     dio.interceptors.add(_createLogInterceptor());
-    dio.interceptors.add(_createAuthInterceptor(dio));
+    dio.interceptors.add(
+      _createAuthInterceptor(dio, token_service ?? TokenService()),
+    );
 
     return dio;
   }
@@ -61,9 +63,14 @@ class ApiClient {
   }
 
   /// 인증 인터셉터
-  static Interceptor _createAuthInterceptor(Dio dio) {
-    final tokenService = TokenService();
+  static Interceptor _createAuthInterceptor(
+    Dio dio,
+    TokenService tokenService,
+  ) {
+    // ignore: constant_identifier_names
+    const generation_key = 'auth_session_generation';
     Future<bool>? refresh_future;
+    int? refresh_generation;
 
     Future<String?> readScopedAccessToken(AccountRequestScope scope) async {
       try {
@@ -75,10 +82,24 @@ class ApiClient {
       }
     }
 
-    Future<bool> performRefresh(AccountRequestScope? scope) async {
+    Future<void> clearCurrentTokens(int generation) async {
+      try {
+        await tokenService.clearTokensForSession(generation);
+      } catch (_) {
+        // Preserve the original HTTP error even if secure storage is unavailable.
+      }
+    }
+
+    Future<bool> performRefresh(
+      int generation,
+      AccountRequestScope? scope,
+    ) async {
       try {
         final refresh_token_value = await tokenService.getRefreshToken();
-        if (refresh_token_value == null) return false;
+        if (refresh_token_value == null ||
+            !tokenService.isCurrentSession(generation)) {
+          return false;
+        }
         if (scope != null &&
             (!scope.accepts(refresh_token_value) ||
                 !scope.accepts(await tokenService.getAccessToken()))) {
@@ -118,19 +139,19 @@ class ApiClient {
           if (scope != null &&
               (!scope.accepts(new_access_token) ||
                   !scope.accepts(new_refresh_token) ||
-                  !scope.accepts(await tokenService.getAccessToken()) ||
-                  await tokenService.getRefreshToken() != refresh_token_value ||
-                  scope.cancel_token.isCancelled)) {
+                  !scope.accepts(await tokenService.getAccessToken()))) {
             return false;
           }
-          // 새 토큰 저장
-          await tokenService.saveTokens(
+          return await tokenService.saveRefreshedTokens(
+            generation: generation,
+            previous_refresh_token: refresh_token_value,
             access_token: new_access_token,
             refresh_token: new_refresh_token,
             expires_at: expires_at,
+            can_save: scope == null
+                ? null
+                : () => !scope.cancel_token.isCancelled,
           );
-
-          return true;
         }
         return false;
       } catch (e) {
@@ -138,12 +159,18 @@ class ApiClient {
       }
     }
 
-    Future<bool> refreshToken([AccountRequestScope? scope]) {
+    Future<bool> refreshToken(int generation, AccountRequestScope? scope) {
+      if (!tokenService.isCurrentSession(generation)) {
+        return Future.value(false);
+      }
       final in_flight = refresh_future;
-      if (in_flight != null) return in_flight;
+      if (in_flight != null && refresh_generation == generation) {
+        return in_flight;
+      }
 
-      final future = performRefresh(scope);
+      final future = performRefresh(generation, scope);
       refresh_future = future;
+      refresh_generation = generation;
       future.whenComplete(() {
         if (identical(refresh_future, future)) refresh_future = null;
       });
@@ -160,6 +187,15 @@ class ApiClient {
         final scope =
             options.extra[AccountRequestScope.extra_key]
                 as AccountRequestScope?;
+        final generation =
+            options.extra.putIfAbsent(
+                  generation_key,
+                  () => tokenService.session_generation,
+                )
+                as int;
+        if (!tokenService.isCurrentSession(generation)) {
+          return handler.reject(_scopeMismatch(options));
+        }
         if (scope != null && await readScopedAccessToken(scope) == null) {
           return handler.reject(_scopeMismatch(options));
         }
@@ -167,24 +203,25 @@ class ApiClient {
         final skip_auth_refresh = options.extra['skip_auth_refresh'] == true;
         try {
           if (!skip_auth_refresh && await tokenService.isTokenExpired()) {
-            await refreshToken(scope);
+            await refreshToken(generation, scope);
           }
-        } catch (_) {
-          if (scope == null) rethrow;
-          return handler.reject(_scopeMismatch(options));
+          // 저장된 토큰을 헤더에 추가
+          final token = scope == null
+              ? await tokenService.getAccessToken()
+              : await readScopedAccessToken(scope);
+          if (!tokenService.isCurrentSession(generation) ||
+              (scope != null && !scope.accepts(token))) {
+            return handler.reject(_scopeMismatch(options));
+          }
+          if (token != null) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          return handler.next(options);
+        } catch (error) {
+          return handler.reject(
+            DioException(requestOptions: options, error: error),
+          );
         }
-
-        // 저장된 토큰을 헤더에 추가
-        final token = scope == null
-            ? await tokenService.getAccessToken()
-            : await readScopedAccessToken(scope);
-        if (scope != null && !scope.accepts(token)) {
-          return handler.reject(_scopeMismatch(options));
-        }
-        if (token != null) {
-          options.headers['Authorization'] = 'Bearer $token';
-        }
-        return handler.next(options);
       },
       onError: (error, handler) async {
         if (_isPublicEndpoint(error.requestOptions.path)) {
@@ -194,6 +231,11 @@ class ApiClient {
         final scope =
             error.requestOptions.extra[AccountRequestScope.extra_key]
                 as AccountRequestScope?;
+        final generation = error.requestOptions.extra[generation_key] as int?;
+        if (generation == null) return handler.next(error);
+        if (!tokenService.isCurrentSession(generation)) {
+          return handler.next(_scopeMismatch(error.requestOptions));
+        }
         if (scope != null && await readScopedAccessToken(scope) == null) {
           return handler.next(_scopeMismatch(error.requestOptions));
         }
@@ -201,18 +243,29 @@ class ApiClient {
         if (error.response?.statusCode == 401 &&
             error.requestOptions.extra['skip_auth_refresh'] != true) {
           if (error.requestOptions.extra['auth_retry_attempted'] == true) {
-            if (scope == null) await tokenService.clearTokens();
+            if (scope == null) {
+              await clearCurrentTokens(generation);
+            }
             return handler.next(error);
           }
-          final refreshed = await refreshToken(scope);
+          final refreshed = await refreshToken(generation, scope);
+          if (!tokenService.isCurrentSession(generation)) {
+            return handler.next(_scopeMismatch(error.requestOptions));
+          }
 
           if (refreshed) {
             // 원래 요청 재시도
             final options = error.requestOptions;
-            final new_token = scope == null
-                ? await tokenService.getAccessToken()
-                : await readScopedAccessToken(scope);
-            if (scope != null && !scope.accepts(new_token)) {
+            final String? new_token;
+            try {
+              new_token = scope == null
+                  ? await tokenService.getAccessToken()
+                  : await readScopedAccessToken(scope);
+            } catch (_) {
+              return handler.next(error);
+            }
+            if (!tokenService.isCurrentSession(generation) ||
+                (scope != null && !scope.accepts(new_token))) {
               return handler.next(_scopeMismatch(options));
             }
             if (new_token != null) {
@@ -232,7 +285,7 @@ class ApiClient {
             }
           } else if (scope == null) {
             // 갱신 실패 → 로그아웃 처리 (토큰 삭제)
-            await tokenService.clearTokens();
+            await clearCurrentTokens(generation);
           }
         }
         return handler.next(error);
@@ -259,6 +312,8 @@ class ApiClient {
       ApiConstants.auth_login,
       ApiConstants.auth_register,
       ApiConstants.auth_refresh,
+      // 전달할 리프레시 토큰은 로그아웃 요청 본문에 이미 들어 있다.
+      ApiConstants.auth_logout,
     ];
     return publicEndpoints.contains(path);
   }

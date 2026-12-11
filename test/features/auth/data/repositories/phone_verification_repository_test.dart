@@ -3,6 +3,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shift_mate/core/network/account_request_scope.dart';
 import 'package:shift_mate/core/network/api_client.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
 import 'package:shift_mate/features/auth/data/models/phone_verification_models.dart';
@@ -76,6 +77,46 @@ void main() {
       'firebase_id_token': 'firebase-token',
     });
     expect(proof.token, 'app-proof');
+  });
+
+  test('전화 인증 요청은 계정 scope와 취소 토큰을 공유한다', () async {
+    final dio = Dio();
+    final requests = <RequestOptions>[];
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requests.add(options);
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              data: {'success': true, 'data': _challenge()},
+            ),
+          );
+        },
+      ),
+    );
+    final repository = RemotePhoneVerificationRepository(dio);
+    final scope = AccountRequestScope('user-id');
+    await repository.createChallenge(
+      phone: '01012345678',
+      purpose: PhoneVerificationPurpose.signup,
+      idempotency_key: 'send-key',
+      account_scope: scope,
+    );
+    expect(requests.single.extra[AccountRequestScope.extra_key], same(scope));
+    expect(requests.single.cancelToken, same(scope.cancel_token));
+    expect(requests.single.headers['Idempotency-Key'], 'send-key');
+    scope.cancel();
+    await expectLater(
+      repository.createChallenge(
+        phone: '01012345678',
+        purpose: PhoneVerificationPurpose.signup,
+        idempotency_key: 'next-key',
+        account_scope: scope,
+      ),
+      throwsA(isA<ApiException>()),
+    );
+    expect(requests.length, 1);
   });
 
   for (final status in [404, 501]) {

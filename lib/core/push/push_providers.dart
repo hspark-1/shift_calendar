@@ -69,17 +69,6 @@ final pushCoordinatorProvider = Provider<PushCoordinator>((ref) {
       await ref.read(notificationProvider.notifier).fetchUnreadCount();
     },
   );
-  if (preferences_enabled) {
-    ref.listen(pushPreferenceControllerProvider, (previous, next) {
-      // A refresh of the same ON value must not repeat a permission prompt.
-      if ((next.mode == PushPreferenceMode.enabled &&
-              previous?.preference?.push_enabled != true) ||
-          (next.mode == PushPreferenceMode.legacy &&
-              previous?.mode != PushPreferenceMode.legacy)) {
-        unawaited(coordinator.requestPermissionAndSync());
-      }
-    });
-  }
   ref.onDispose(
     () => unawaited(coordinator.stopAuthenticated(notify_permission: false)),
   );

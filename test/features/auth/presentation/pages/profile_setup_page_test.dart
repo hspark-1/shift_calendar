@@ -342,10 +342,8 @@ void main() {
       phone_repository: phone_repository,
       firebase: firebase,
     );
-    await tester.enterText(
-      _textFieldInside(const Key('profile_phone_field')),
-      '01012345678',
-    );
+    final field = _textFieldInside(const Key('profile_phone_field'));
+    await tester.enterText(field, '01012345678');
     await tester.pumpAndSettle();
     final send = find.byKey(const Key('phone_send_button'));
     await tester.ensureVisible(send);
@@ -355,6 +353,87 @@ void main() {
     expect(find.byKey(const Key('phone_code_field')), findsNothing);
     expect(find.byKey(const Key('profile_phone_field')), findsOneWidget);
     expect(firebase.start_count, 0);
+    expect(tester.widget<CupertinoButton>(send).onPressed, isNull);
+    expect(phone_repository.create_count, 1);
+    // Edit away and back: previously rejected number remains blocked on this form.
+    await tester.enterText(field, '01099998888');
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoButton>(send).onPressed, isNotNull);
+    await tester.enterText(field, '01012345678');
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoButton>(send).onPressed, isNull);
+    expect(phone_repository.create_count, 1);
+    await tester.enterText(field, '01099998888');
+    await tester.pumpAndSettle();
+    phone_repository.create_error = null;
+    await tester.ensureVisible(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(phone_repository.create_count, 2);
+    expect(firebase.request_count, 1);
+  });
+
+  testWidgets('프로필 번호를 지울 때 포커스와 키패드를 유지하고 입력 종료 후에만 오류를 표시한다', (tester) async {
+    await _pumpEditPage(tester, _ProfileSetupAuthRepository());
+    final phone = _textFieldInside(const Key('profile_phone_field'));
+    await tester.ensureVisible(phone);
+    await tester.tap(phone);
+    await tester.pump();
+    final editable = find.descendant(
+      of: phone,
+      matching: find.byType(EditableText),
+    );
+    final before = tester.state<EditableTextState>(editable);
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '0101234567',
+        selection: TextSelection.collapsed(offset: 10),
+      ),
+    );
+    await tester.pump();
+    expect(tester.state<EditableTextState>(editable), same(before));
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(find.text('한국 휴대폰 번호 형식을 확인해주세요.'), findsNothing);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      ),
+    );
+    await tester.pump();
+    expect(tester.state<EditableTextState>(editable), same(before));
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(find.text('휴대폰 번호를 입력해주세요.'), findsNothing);
+    expect(
+      tester
+          .widget<CupertinoButton>(find.byKey(const Key('phone_send_button')))
+          .onPressed,
+      isNull,
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(find.text('휴대폰 번호를 입력해주세요.'), findsOneWidget);
+    await tester.tap(phone);
+    await tester.pump();
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '01099998888',
+        selection: TextSelection.collapsed(offset: 11),
+      ),
+    );
+    await tester.pump();
+    expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(
+      tester
+          .widget<CupertinoButton>(find.byKey(const Key('phone_send_button')))
+          .onPressed,
+      isNotNull,
+    );
   });
 
   testWidgets('선표시 중 발송 실패는 번호 입력으로 복귀하고 오류·재시도를 제공한다', (tester) async {

@@ -115,16 +115,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       _is_logging_out = true;
     });
 
-    await ref.read(authProvider.notifier).logout();
+    final logged_out = await ref.read(authProvider.notifier).logout();
 
     if (!mounted) return;
 
     setState(() {
       _is_logging_out = false;
     });
-
-    // 로그아웃 후 네비게이션 스택 초기화하고 로그인 페이지로 이동
-    _navigateToLogin();
+    if (logged_out) {
+      _navigateToLogin();
+    } else {
+      _showAuthError('로그아웃 실패');
+    }
   }
 
   void _navigateToLogin() {
@@ -179,7 +181,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         _showReauthenticationAlert();
         return;
       case AccountDeletionResult.failed:
-        _showAccountDeletionError();
+        _showAuthError('회원 탈퇴 실패');
         return;
     }
   }
@@ -200,10 +202,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
-            onPressed: () async {
+            onPressed: () {
               Navigator.of(dialog_context).pop();
-              await ref.read(authProvider.notifier).logout();
-              if (mounted) _navigateToLogin();
+              _handleLogout();
             },
             child: const Text('다시 로그인'),
           ),
@@ -212,12 +213,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  void _showAccountDeletionError() {
+  void _showAuthError(String title) {
     final message = ref.read(authProvider).error ?? '잠시 후 다시 시도해주세요.';
     showCupertinoDialog<void>(
       context: context,
       builder: (dialog_context) => CupertinoAlertDialog(
-        title: const Text('회원 탈퇴 실패'),
+        title: Text(title),
         content: Text(message),
         actions: [
           CupertinoDialogAction(
