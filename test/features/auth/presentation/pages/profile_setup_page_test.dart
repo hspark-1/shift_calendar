@@ -287,6 +287,7 @@ void main() {
     await tester.pump();
     expect(find.text('번호 확인 중'), findsOneWidget);
     expect(find.byKey(const Key('phone_code_field')), findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse);
     expect(firebase.start_count, 0);
     phone_repository.pending_challenge!.complete(
       PhoneChallenge(
@@ -308,6 +309,7 @@ void main() {
     expect(find.text('인증번호 전송 중'), findsOneWidget);
     expect(tester.widget<CupertinoTextField>(code).enabled, isTrue);
     expect(tester.widget<CupertinoTextField>(code).focusNode!.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
     expect(
       tester.getTopLeft(find.byKey(const Key('phone_destination_summary'))).dy,
       greaterThan(tester.getBottomLeft(code).dy),
@@ -327,13 +329,10 @@ void main() {
     expect(firebase.sign_in_count, 0);
   });
 
-  testWidgets('중복 번호는 코드 입력으로 넘어가지 않고 오류를 표시한다', (tester) async {
+  testWidgets('번호 확인 시 키패드를 닫고 중복 번호의 오류를 표시한다', (tester) async {
+    final challenge = Completer<PhoneChallenge>();
     final phone_repository = FakePhoneRepository()
-      ..create_error = ApiException(
-        code: 'PHONE_ALREADY_EXISTS',
-        message: '이미 사용 중인 전화번호입니다.',
-        statusCode: 409,
-      );
+      ..pending_challenge = challenge;
     final firebase = FakeFirebasePhoneService();
     await _pumpPage(
       tester,
@@ -345,11 +344,23 @@ void main() {
     final field = _textFieldInside(const Key('profile_phone_field'));
     await tester.enterText(field, '01012345678');
     await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
     final send = find.byKey(const Key('phone_send_button'));
     await tester.ensureVisible(send);
     await tester.tap(send);
+    await tester.pump();
+    expect(find.text('번호 확인 중'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+    challenge.completeError(
+      ApiException(
+        code: 'PHONE_ALREADY_EXISTS',
+        message: '이미 사용 중인 전화번호입니다.',
+        statusCode: 409,
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('이미 사용 중인 전화번호입니다.'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
     expect(find.byKey(const Key('phone_code_field')), findsNothing);
     expect(find.byKey(const Key('profile_phone_field')), findsOneWidget);
     expect(firebase.start_count, 0);
@@ -365,7 +376,7 @@ void main() {
     expect(phone_repository.create_count, 1);
     await tester.enterText(field, '01099998888');
     await tester.pumpAndSettle();
-    phone_repository.create_error = null;
+    phone_repository.pending_challenge = null;
     await tester.ensureVisible(send);
     await tester.tap(send);
     await tester.pumpAndSettle();
@@ -613,6 +624,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(firebase.request_count, 2);
     expect(tester.widget<CupertinoTextField>(code).controller!.text, isEmpty);
+    expect(tester.widget<CupertinoTextField>(code).focusNode!.hasFocus, isTrue);
     expect(
       tester
           .widget<CupertinoButton>(find.byKey(const Key('phone_verify_button')))

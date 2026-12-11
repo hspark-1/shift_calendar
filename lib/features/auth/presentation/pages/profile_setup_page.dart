@@ -413,6 +413,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
 
   Future<void> _sendPhoneCode() async {
     if (_is_busy || !_requires_phone_verification) return;
+    if (!_phone_code_focus.hasFocus) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     final controller = ref.read(
       phone_verification_controller_provider(_phone_scope).notifier,
     );
