@@ -9,6 +9,16 @@ import 'package:shift_mate/core/constants/api_constants.dart';
 import 'package:shift_mate/features/app_update/domain/app_update_policy.dart';
 
 void main() {
+  test('공용 pubspec 표시 버전과 앱 설정 버전이 일치한다', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final version = RegExp(
+      r'^version:\s*(\d+\.\d+\.\d+)\+\d+\s*$',
+      multiLine: true,
+    ).firstMatch(pubspec);
+    expect(version, isNotNull);
+    expect(AppConstants.app_version, version!.group(1));
+  });
+
   test('Android 업데이트 v0 실행은 direct flavor 및 Debug 로컬 정책을 명시한다', () {
     final config =
         jsonDecode(File('.vscode/launch.json').readAsStringSync())

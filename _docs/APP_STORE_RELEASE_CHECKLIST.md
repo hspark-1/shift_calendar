@@ -1,6 +1,15 @@
 # ShiftMate App Store 심사 준비 및 진행 기록
 
-## 1.3.0 (1) 로컬 제출 파일 — 2026-12-07
+## 1.3.1 (1) 로컬 제출 파일 — 2026-12-08
+
+- [x] 앱·위젯1.3.1(1), 표시1.3.1, API 호환3 유지. 다크모드/가입 복구 포함.
+- [x] 운영 설정으로 Archive/IPA 생성·NidCore dSYM 보강 재내보내기. Apple Distribution/profile, 앱/위젯 버전·App Groups/production push·운영 API/Firebase·ZIP/dSYM·다크 런치 asset 검증 완료. `build/ios/releases/1.3.1-1/ipa/ShiftMate.ipa` (27,091,796 bytes, SHA-256 `3123b4a88a98f46d759f043358c956262db2e288a17a33bdbd78d2ea2138e75d`), 표준 경로 동일. 기존 1.3.0(1) 보존본 해시 동일. 기존 LaunchImage 안내1건 유지.
+- [x] [1.3.1 릴리스 문구/Android·iOS 산출물](releases/1.3.1.md), 전체 Flutter854 pass/기존 skip1 및 운영 플래그103 pass/변경 Dart 분석0.
+- [ ] App Store Connect 업로드·처리 완료/1.3.1 빌드1 선택/심사·실기기 인수 및 출시. iOS 최소3은 현재 정책 그대로 유지(인접 서버 12-07 공개9/1.3.0 운영 기록). 서버·공개·업로드 변경 없음.
+
+## 1.3.0 (1) 로컬 제출 파일 — 2026-12-07 (당시 빌드 기록)
+
+- 12-08 확인: 인접 서버 운영/Stage 배포 기록(12-07 19:14 KST)에서 iOS 1.3.0 공개·IOS 최소3 적용 확인.
 
 - [x] 앱·위젯1.3.0(1), 표시1.3.0, 소스 API 호환3(기존2→3). 기존 최소2/3 허용·최소4 차단과 기존 호환2의 최소3 차단 회귀.
 - [x] 운영 설정의 App Store Archive/IPA 생성. NidCore dSYM UUID 대조/재내보내기 후 Apple Distribution·프로비저닝·앱/위젯 버전·App Groups·production push·운영 API/Firebase·ZIP/dSYM 확인. `build/ios/releases/1.3.0-1/ipa/ShiftMate.ipa`와 표준 경로에 동일 최종 IPA 보존. 기존1.2.0(2) 보존본 해시 일치.

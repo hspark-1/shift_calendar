@@ -1,6 +1,13 @@
 # 서버 담당자 전달: 앱 API 호환 버전 정책
 
-## 2026-12-07 호환3 빌드 준비 전달값 (배포 전)
+## 2026-12-08 1.3.1(1) / 호환3 유지 — 출시 전 인계 값
+
+- Android direct 새 로컬 APK 1.3.1/실제 내부10/표시1, 호환3. 파일 `build/android/releases/1.3.1-10/ShiftMate-1.3.1-10-android.apk`; [출시 증빙/후보](releases/1.3.1.md).
+- 현재 정책 정본/12-07 19:14 KST 운영 배포 기록: IOS 최소3, Android Store 최소2, direct 최소3/최신3/최신1.3.0 내부9/표시1. 이 작업에서 실제 운영값 변경하지 않았다.
+- 새 APK 공개 및 전체 원본 검증/설치 가능 확인 후 direct `android-apk-policy-candidate.json`의 최신 버전/메타데이터 일괄 교체. URL `https://www.shiftmate.co.kr/download/ShiftMate-1.3.1-10-android.apk`, size 65954710, SHA-256 `087bf2750a99d8387bad7422db2624f863fe585d9dfc33f1363340b7b406dcc3`, 기존 패키지 및 signer 그대로. 최소/최신 호환3 유지. 이전 1.3.0 호환3 앱도 이용 가능(선택 업데이트).
+- iOS 1.3.1(1) IPA 생성 완료; App Store 최소3/URL 변경 없음. 업로드·공개·서버 정책 변경은 별도 작업이다.
+
+## 2026-12-07 호환3 빌드 준비 전달값 (당시 배포 전 기록)
 
 로컬 신규 앱 1.3.0(1), API 호환3. Android direct APK는 실제 versionCode9/표시1이며 공식 URL은 파일명에 내부 번호9를 사용한다. [1.3.0 출시 기록](releases/1.3.0.md)과 `build/android/releases/1.3.0-9/android-apk-policy-candidate.json`을 참고한다. 기존 최소2/최신8 정책은 변경하지 않았다. 새 APK를 공식 경로에 공개하여 전체 GET/해시/서명 검증 후 direct 최소3·최신호환3·최신9/표시1을 함께 적용한다. iOS는 App Store에서 1.3.0(1)/호환3 다운로드 가능 확인 후 최소3을 적용한다. Play Store는 이번 빌드 대상이 아니므로 현행 최소값 유지. 운영 적용/배포의 승인 및 실행은 별도다.
 

@@ -162,7 +162,9 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
-      const ProviderScope(child: CupertinoApp(home: LoginPage())),
+      const ProviderScope(
+        child: CupertinoApp(home: LoginPage(apple_login_enabled: false)),
+      ),
     );
     await tester.pumpAndSettle();
 

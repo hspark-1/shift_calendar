@@ -1,5 +1,13 @@
 # 프로젝트 컨텍스트
 
+## 1.3.1(1) Android/iOS 배포 파일 준비 (2026-12-08, ADR-0146)
+
+- 공용 pubspec 1.3.1+1, AppConstants 표시1.3.1, API 호환3 유지. Android direct 실제 versionCode10/표시1, iOS 앱·위젯 1.3.1(1). 1.3.0 바이너리 이후 가입 완료 복구(ADR-0144), 앱 전체 다크모드와 설정 메뉴 간소화(ADR-0145) 포함. 기존 운영 .env(그룹 API/P1·Apple 활성)·서명/계정·DB/API/기존 운영 정책 유지.
+- Android [APK](../build/android/releases/1.3.1-10/ShiftMate-1.3.1-10-android.apk) 65,954,710 bytes, SHA-256 `087bf2750a99d8387bad7422db2624f863fe585d9dfc33f1363340b7b406dcc3`, 기존 공개9와 동일 signer SHA, 실제 package/내부10/비-debuggable/3ABI·운영 API/Firebase 및 이전 Naver 리소스·다크 런치 리소스 확인. 해당 디렉터리 `apk-metadata.json`(실제 증빙), `android-apk-policy-candidate.json`(공개 확인 이후 direct 최신 내부10/표시1/해시·크기·서명/호환3 후보). 발급10 재사용 금지.
+- iOS [IPA](../build/ios/releases/1.3.1-1/ipa/ShiftMate.ipa) 27,091,796 bytes, SHA-256 `3123b4a88a98f46d759f043358c956262db2e288a17a33bdbd78d2ea2138e75d`; 표준 경로 동일. Archive/dSYM 및 Apple Distribution/App Store profile·앱/위젯·App Groups/production push·운영 설정 검증 완료. `ipa-metadata.json` 실제 증빙, `ios-app-policy-candidate.json` 최소3 유지 참조; Archive/ExportOptions/Packaging log는 기존 Xcode 빌드에 의존. 기존 1.3.0(1) APK9/IPA 보존 및 해시 일치.
+- 검증: 전체 Flutter854 pass/기존 skip1, 운영 그룹 API/P1·Apple 플래그 집중103 pass, 변경 Dart68개 정적 분석0/포맷 변경0. 버전 일치 테스트 및 기존 3버튼 전용 로그인 fixture Apple=false 명시(운영 flag 활성에도 독립·별도 4버튼 검증 유지). 공개 APK9/호환3 및 IOS3/Store2/Direct3은 인접 서버 12-07 19:14 KST 실제 배포 기록 확인. 새 APK 공개·전체 검증 이후 direct 최신 메타데이터 갱신, 호환 번호/최소값 추가 인상 없음. iOS 스토어 업로드·실제 기기 설치/공개/서버 변경 미수행.
+- 파일 역할/의존성/사용 예: 신규 [1.3.1 출시 기록](releases/1.3.1.md)은 사용자용 릴리스 문구, 실제 배포 파일·검사 및 두 JSON 역할·업로드 이후 인계 절차 정본; 기존 버전 정책/서버 정본 및 실제 산출물에 의존. 롤백: 버전 상수/pubspec·이번 테스트/문서만 원복, 기존 보존본 사용(내부10 새 APK로 재사용 금지). [버전 관리](APP_VERSION_POLICY.md), [서버 전달](APP_VERSION_SERVER_HANDOFF.md), WORKLOG 참조.
+
 ## 앱 전체 다크모드 및 기기별 화면 모드 (2026-12-08, ADR-0145)
 
 - **Behavior change(UI):** `APP_DARK_MODE_ENABLED` 기본 true. 최초/미등록/잘못된 저장값에서는 시스템 밝기를 따르며 설정 → 화면 → 다크 모드 설정의 팝업에서 시스템 설정 따르기·라이트·다크 선택. 목록 행에는 메뉴 이름만 표시하고 현재 선택값 보조 문구는 숨긴다. 이전 라이트 고정은 `--dart-define=APP_DARK_MODE_ENABLED=false`로 복원하고 행을 숨긴다. 로컬 SharedPreferences 문자열 `app_appearance_v1`은 계정과 독립되어 로그아웃 및 재실행에도 유지한다. 모드 저장 실패 시 이전 모드 복원 및 오류 안내, 저장 중 중복 선택 방지.
@@ -15,6 +23,8 @@
 - 번호 인증과 실제 가입 완료 조건, API·DB 계약은 그대로 적용한다. 코드·테스트·문서의 이번 변경만 원복할 수 있다. 인증/탭 집중 회귀46 pass·전체846 pass/기존 skip1로 확인했다. 12-07 생성한 APK/IPA 이후 추가된 소스 변경으로, 기존 산출물은 재빌드하지 않았다.
 
 ## 1.3.0(1) Android/iOS 배포 파일 및 API 호환3 (2026-12-07, ADR-0143)
+
+- 12-08 확인: 아래는 12-07 로컬 빌드 당시 기록이며 인접 서버 12-07 19:14 KST 운영/Stage 배포 기록 기준 iOS/direct 실제 공개·최소3 및 direct 최신9 적용 완료. 1.3.1의 최신 로컬 산출물과 정책은 상단 출시 절을 따른다.
 
 - 사용자 요청으로 공용 pubspec1.3.0+1/AppConstants 표시1.3.0·API 호환3으로 변경했다. Android direct는 표시용1/실제 versionCode9, iOS 앱/위젯은 빌드1이다. Debug override/직접 배포 구형 QA 호환1·기존 운영 env 및 그룹/계정 푸시/기타 기능 값은 유지한다.
 - Android 파일 [APK](../build/android/releases/1.3.0-9/ShiftMate-1.3.0-9-android.apk), 65,594,098bytes SHA-256 `728492a7d42f2d76c56844251100c77eabd92d7ec7b6efac995cbf775f2cbb8f`, 실제 내부9 발급(공개 전), 이전 공개8과 동일 서명·manifest·APK 무결성 확인. 신규 APK는 9보다 큰 내부 번호를 사용한다. 해당 폴더 `apk-metadata.json`(실제 증빙), `android-apk-policy-candidate.json`(공개 후 서버 direct 최소3/최신호환3/내부9/표시1+실제 해시/크기/서명) 역할과 사용 예는 출시 기록에 있다.
@@ -80,7 +90,7 @@
 ## Android 내부 versionCode와 표시용 빌드 번호 관리 (2026-12-06)
 
 - 최신 버전 출시 시 표시 버전(`versionName`), 버전별 표시용 빌드 번호, Android 내부 `versionCode`, API 호환 번호의 역할을 구분한다. 표시용 빌드는 다른 표시 버전으로 변경할 때 1부터 시작할 수 있지만 실제 `versionCode`는 이전 출시 번호보다 반드시 증가해야 한다.
-- 공개 Android 1.2.0(7)/실제 versionCode7 및 최신 공개 1.2.0(8)/실제 versionCode8 이후 1.3.0(1)/실제 versionCode9는 12-07 로컬 발급 완료(공개 전)다. 신규 발급 전 전체 배포 이력을 확인하며 기존 schema 2 `latest_build_number`와 APK URL의 번호는 내부 versionCode로 계속 관리한다. iOS 및 최소 API 호환 번호는 독립이다.
+- 공개 Android 1.2.0(7)/실제 versionCode7 및 1.2.0(8)/실제 versionCode8 이후 1.3.0(1)/실제 versionCode9는 12-07 공개·정책 배포 완료(인접 서버 운영 기록). 1.3.1(1)/실제 versionCode10은 12-08 로컬 발급(공개 전)이다. 신규 발급 전 전체 배포 이력을 확인하며 기존 schema 2 `latest_build_number`와 APK URL의 번호는 내부 versionCode로 계속 관리한다. iOS 및 최소 API 호환 번호는 독립이다.
 - [Android versionCode 관리 가이드](APP_VERSION_POLICY.md#android-versioncode-관리) 및 [ADR-0130](DECISIONS.md#adr-0130-android-versioncode와-표시용-빌드-번호를-분리한다)를 신규 빌드/출시 및 서버 정책 변경 전에 확인한다. FE·BE 코드는 구현되었다. 새 Android direct 빌드에는 `--build-number=<내부 versionCode>`와 `--dart-define=ANDROID_RELEASE_BUILD_NUMBER=<표시 번호>`를 별도로 지정한다. 서버 선택 필드 `latest_release_build_number`는 동일한 표시 번호를 제공하고 생략/null 시 기존 번호로 표시한다.
 
 ## Android 1.2.0(6) 호환1 / (7) 호환2 강제 업데이트 QA (2026-12-06)

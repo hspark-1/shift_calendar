@@ -1,5 +1,15 @@
 # 작업 로그
 
+## 2026-12-08 1.3.1 (1) Android APK·iOS IPA 생성
+
+- [DONE] (FE/출시 산출물) 사용자 요청의 누적 변경을 1.3.1로 정리하고 Android direct 및 App Store IPA를 빌드했다.
+  - 목적/변경(Behavior change): 다크모드·설정 표시 후속 변경 및 이전 1.3.0 바이너리 이후 가입 복구를 포함. 공용 pubspec1.3.1+1/AppConstants1.3.1·Android 실제 versionCode10/표시1·iOS 앱/위젯1.3.1(1), API 호환3 유지. 동일 패키지 로컬 APK 최대9 및 인접 서버 운영/Stage 12-07 공개9·iOS/direct 최소3/Store2 확인.
+  - 산출물: [APK](../build/android/releases/1.3.1-10/ShiftMate-1.3.1-10-android.apk) 65,954,710 bytes, SHA-256 `087bf2750a99d8387bad7422db2624f863fe585d9dfc33f1363340b7b406dcc3`; [IPA](../build/ios/releases/1.3.1-1/ipa/ShiftMate.ipa) 27,091,796 bytes, SHA-256 `3123b4a88a98f46d759f043358c956262db2e288a17a33bdbd78d2ea2138e75d`. 각 표준 경로 동일. Archive/dSYM·각 apk/ipa metadata JSON·direct/iOS 정책 후보, ExportOptions/Packaging log 및 [1.3.1 출시 기록](releases/1.3.1.md). 신규 파일 역할/의존성/사용 예는 출시 기록 및 PROJECT_CONTEXT.
+  - 테스트: 전체 Flutter854 pass/기존 skip1/fail0, 운영 그룹 API/P1·Apple 활성 집중103 pass. 운영 Apple flag 활성 중 기존 3버튼 테스트가 4버튼을 렌더하는 fixture 조건 실패를 Apple=false 명시로 바로 수정(실제품 변경 없음·Apple=true 별도 테스트 통과). pubspec/AppConstants 버전 일치 신규 테스트. 변경 Dart68개 정적 분석0건/포맷 변경0건/diff check 통과.
+  - 빌드/검증: Android Gradle84.0초/동일 signer v2·단일 signer·3ABI·비-debuggable·versionCode10/CRC/운영 API/Firebase/이전 Naver·다크 launch day/night. iOS Archive59.3초/최초 export78.6초, NidCore dSYM UUID 대조·보강 및 최종 재내보내기 성공. 앱/위젯 Apple Distribution strict·App Store profile/production APNs/App Groups·1.3.1(1)/운영 API/Firebase/다크 asset·5개 바이너리 dSYM UUID/CRC. 이전 APK9/IPA1.3.0(1) 해시 보존. iOS 기존 LaunchImage placeholder 안내1건 유지.
+  - 파일/영향/롤백: pubspec.yaml, AppConstants, app_constants_test.dart, login_page_test.dart, README·출시/버전정책/인계/체크리스트/ADR-0146·PROJECT_CONTEXT·WORKLOG 및 새 로컬 산출물만 변경. 다크모드 누적 소스/기존 미커밋 작업 보존. 버전/관련 테스트·문서만 되돌리고 이전 보존본 사용, 발급 내부10 재사용 금지. 서버/API/DB/운영 설정/공개·업로드·실기기 설치/커밋·푸시 없음.
+  - 다음: 공식 APK URL 공개·전체 GET/해시/서명·설치 확인 후 direct 최신 메타데이터(1.3.1/내부10/표시1)만 갱신; iOS 1.3.1(1) Connect 업로드·심사·실기기 확인. 최소값 유지.
+
 ## 2026-12-08 다크 모드 설정 메뉴 표시 간소화
 
 - [DONE] (FE/UI) 화면 섹션·다크 모드 설정 행의 명칭 및 보조값 표시를 수정했다.

@@ -1,6 +1,10 @@
 # 앱 API 호환 버전과 강제 업데이트
 
-## 2026-12-07 1.3.0(1) / API 호환3 출시 준비
+## 2026-12-08 1.3.1(1) / API 호환3 출시 준비
+
+다크모드 UI 및 가입 복구는 API 계약 변경이 아니므로 호환3 유지. 표시 버전 1.3.1/공용 빌드1, Android direct 실제 versionCode10/표시1, iOS 1.3.1(1)이다. 인접 서버 정본 및 12-07 19:14 KST Stage·운영 배포 기록 기준 iOS 최소3/Store 최소2/direct 최소3·최신호환3 및 APK 1.3.0/내부9/표시1을 유지한다. 새 APK 공개 및 전체 검증 후 direct 최신 메타데이터만 교체하고 최소값을 올리지 않는다. iOS도 동일 호환3이므로 기존 1.3.0을 차단하지 않는다. [1.3.1 출시 기록](releases/1.3.1.md).
+
+## 2026-12-07 1.3.0(1) / API 호환3 출시 준비(당시 기록)
 
 사용자 요청에 따라 앱의 내부 호환 번호를 2→3, 표시 버전을 1.3.0으로 올린다. Android 직접 배포는 실제 versionCode9/표시1, iOS는 빌드1로 준비한다. 서버 최소 호환 번호는 현재 인접 서버 소스 및 12-06 배포 기록의 2를 유지하며, Android APK 공개 URL 전체 검증 및 iOS App Store 제공 확인 뒤 각 해당 채널의 최소3 적용을 인계한다. Android Play Store는 별도 새 앱 배포 전 최소값을 올리지 않는다. 실제 파일 및 서버 후보값은 [1.3.0 출시 기록](releases/1.3.0.md) 참조.
 
@@ -24,26 +28,26 @@ Android OS는 낮은 `versionCode`의 덮어쓰기를 다운그레이드로 거�
 | 사용자 표시 | 표시용 빌드 번호 | 실제 Android versionCode | API 호환 번호 (예시) |
 |---|---:|---:|---:|
 | 1.2.0 (7) — 이전 공개 APK | 7 | 7 | 2 |
-| 1.2.0 (8) — 최신 공개 APK | 8 | 8 | 2 |
-| 1.3.0 (1) — 로컬 발급, 공개 전 | 1 | 9 | 3 |
-| 1.3.0 (2) | 2 | 10 | 3 |
-| 1.3.1 (1) | 1 | 11 | 3 |
+| 1.2.0 (8) — 이전 공개 APK | 8 | 8 | 2 |
+| 1.3.0 (1) — 최신 공개 APK | 1 | 9 | 3 |
+| 1.3.1 (1) — 새 로컬 발급 | 1 | 10 | 3 |
+| 1.3.1 (2) — 향후 예시 | 2 | 11 | 3 |
 | 2.0.0 (1) | 1 | 12 | 3 |
 
-1.2.0(7)은 이전 공개 APK, [1.2.0(8)](releases/1.2.0.md#android-빌드-8-2026-12-06)은 실제 발급 및 공개 완료된 APK다. 1.3.0(1)/내부9는 로컬 발급 완료(공개 미수행)이며 그 이후 값은 향후 예시다. 인접 서버 저장소의 2026-12-06 [운영 배포 기록](../../shift_calendar_server/_docs/APP_VERSION_POLICY.md) 및 소스 정본은 Stage·운영 실제 versionCode8/표시8/최신·최소 API 호환 번호2와 로컬 APK의 SHA-256 일치 검증을 기록한다. 서버 선택 필드 계약은 20:26, 최신8 등록은 20:45 KST에 배포 완료. 로컬 산출물 및 확인된 공개 이력의 최고 실제 번호8을 대조해 9를 발급했다. 앞으로 신규 APK는 동일 applicationId의 발급/배포 이력을 확인해 9보다 큰 번호를 사용한다.
+1.2.0(7)·[1.2.0(8)](releases/1.2.0.md#android-빌드-8-2026-12-06)은 이전 공개 APK다. 1.3.0(1)/내부9는 12-07 공개 및 운영 정책 배포 완료(인접 서버 기록), 1.3.1(1)/내부10은 12-08 로컬 신규 발급이며 이후 값은 향후 예시다. 인접 서버 저장소의 2026-12-06 [운영 배포 기록](../../shift_calendar_server/_docs/APP_VERSION_POLICY.md) 및 소스 정본은 Stage·운영 실제 versionCode8/표시8/최신·최소 API 호환 번호2와 로컬 APK의 SHA-256 일치 검증을 기록한다. 서버 선택 필드 계약은 20:26, 최신8 등록은 20:45 KST에 배포 완료. 로컬 산출물 및 확인된 공개 이력의 최고 실제 번호8을 대조해 9를 발급했다. 앞으로 신규 APK는 동일 applicationId의 발급/배포 이력을 확인해 10보다 큰 번호를 사용한다.
 
 ### 빌드와 배포
 
 1. 릴리스마다 `_docs/releases/`의 해당 출시 기록에 표시 버전, 표시용 빌드 번호, Android 내부 versionCode, API 호환 번호, 배포 채널, 실제 APK 파일명·SHA-256·서명 증빙을 함께 기록한다. 번호를 중복 발급하거나 한번 배포한 번호로 다른 바이너리를 덮어쓰지 않는다.
-2. Android 빌드 시 `--build-name`은 표시 버전, **`--build-number`는 내부 versionCode**를 전달한다. `pubspec.yaml`의 표시용 빌드 번호나 iOS 빌드 번호 때문에 Android 내부 번호가 초기화되지 않도록 한다. 예: 차기 발급 번호가 9로 확인된 경우:
+2. Android 빌드 시 `--build-name`은 표시 버전, **`--build-number`는 내부 versionCode**를 전달한다. `pubspec.yaml`의 표시용 빌드 번호나 iOS 빌드 번호 때문에 Android 내부 번호가 초기화되지 않도록 한다. 예: 이번 1.3.1 발급 번호 10의 실제 명령(재현 기록이며 신규 바이너리에 번호 재사용 금지):
 
    ```bash
-   flutter build apk --release --no-pub --flavor direct --dart-define-from-file=.env --build-name=1.3.0 --build-number=9 --dart-define=ANDROID_RELEASE_BUILD_NUMBER=1
+   flutter build apk --release --no-pub --flavor direct --dart-define-from-file=.env --build-name=1.3.1 --build-number=10 --dart-define=ANDROID_RELEASE_BUILD_NUMBER=1
    ```
 
-   `ANDROID_RELEASE_BUILD_NUMBER`는 직접 배포 앱의 **표시 전용** 빌드 번호다. 위 명령으로 빌드하면 실제 versionCode는 9, 앱의 표시 번호는 1이 된다. 새 출시에는 명시적으로 지정한다. 미지정 또는 1~2147483647 범위 밖이면 네이티브에서 읽은 실제 versionCode를 표시하는 fallback을 사용한다. 이 define을 API 호환 번호나 Android 내부 번호를 변경하는 용도로 사용하지 않는다. 기존 iOS 빌드 명령과 Apple 빌드 번호는 독립적으로 관리한다.
+   `ANDROID_RELEASE_BUILD_NUMBER`는 직접 배포 앱의 **표시 전용** 빌드 번호다. 위 명령으로 빌드하면 실제 versionCode는 10, 앱의 표시 번호는 1이 된다. 새 출시에는 명시적으로 지정한다. 미지정 또는 1~2147483647 범위 밖이면 네이티브에서 읽은 실제 versionCode를 표시하는 fallback을 사용한다. 이 define을 API 호환 번호나 Android 내부 번호를 변경하는 용도로 사용하지 않는다. 기존 iOS 빌드 명령과 Apple 빌드 번호는 독립적으로 관리한다.
 3. 최종 서명 APK의 manifest에서 `versionName`/실제 `versionCode`, 패키지 및 서명을 확인하고, 기존 공식 다운로드 경로에 새 파일명으로 공개한 후 외부 전체 GET의 해시·크기·서명 일치를 검증한다.
-4. 서버 `src/config/appVersionPolicy.ts`의 direct APK 정책에서 실제 `latest_version`, `latest_build_number`, 표시용 `latest_release_build_number`, `update_url`, 크기·SHA-256·서명 등 메타데이터를 함께 갱신하고 서버를 재배포한다. 위 예시의 정책은 version 1.3.0 / build9 / release build1이며, 반드시 APK 빌드 시 지정한 표시 번호와 일치시킨다. 최신 파일은 업로드 디렉터리를 자동 검색하는 방식이 아니라 검증된 정책으로 지정한다.
+4. 서버 `src/config/appVersionPolicy.ts`의 direct APK 정책에서 실제 `latest_version`, `latest_build_number`, 표시용 `latest_release_build_number`, `update_url`, 크기·SHA-256·서명 등 메타데이터를 함께 갱신하고 서버를 재배포한다. 위 예시의 정책은 version 1.3.1 / build10 / release build1이며, 반드시 APK 빌드 시 지정한 표시 번호와 일치시킨다. 최신 파일은 업로드 디렉터리를 자동 검색하는 방식이 아니라 검증된 정책으로 지정한다.
 5. 단순 버그 수정/신규 기능 출시라면 API 호환 번호와 서버 최소값은 그대로 유지한다. 새 API 규격을 지원하는 앱이 공개되고 설치 가능함을 확인한 뒤에만 최소 호환 번호 인상을 검토한다.
 
 ### 기존 업데이트 계약을 보존하는 전환 규칙
@@ -57,10 +61,10 @@ Android OS는 낮은 `versionCode`의 덮어쓰기를 다운그레이드로 거�
 ### 출시 인수 체크리스트 (신규 APK 출시 전후)
 
 - [ ] 기존 공개 1.2.0(7)에서 새 1.2.0(8)/실제 versionCode8을 업데이트하고 설치 데이터 유지 확인. 이후 1.3.0(1)/실제 versionCode9에서 표시 번호 1 확인.
-- [ ] 같은 버전의 1.3.0(2)/실제 versionCode10와 다음 버전 1.3.1(1)/실제 versionCode11 모두 선택 업데이트 가능, 실제 versionCode가 같거나 낮은 APK는 거절.
+- [ ] 1.3.0(1)/실제 versionCode9 → 1.3.1(1)/실제 versionCode10 및 후속 동일 버전 표시2/실제 versionCode11 예시에서 선택 업데이트 가능, 실제 versionCode가 같거나 낮은 APK는 거절.
 - [ ] 새 표시용 번호가 없는 기존 서버와 새 필드가 추가된 서버에서 구버전/신버전 앱의 정책 파싱·캐시·URL·실제 APK 검증을 회귀 테스트.
 - [ ] 실제 APK의 패키지, 서명, 해시·크기·내부 versionCode를 기존 계약대로 검증하고, iOS 및 Store 경로에 영향이 없음을 확인.
-- [ ] 호환 번호 2 유지 시 선택 업데이트만 제공하고, 호환 번호를 올리는 별도 출시에서만 강제 업데이트를 확인.
+- [ ] 호환 번호 3 유지 시 호환3 앱에 선택 업데이트만 제공하고, 호환 번호를 올리는 별도 출시에서만 강제 업데이트를 확인.
 - [ ] 출시 기록 및 WORKLOG 갱신. 문제 발생 시 최소값 완화/NONE 등 기존 정책 롤백을 적용하고, 이미 배포된 사용자에게 낮은 versionCode를 설치시키지 않고 더 큰 번호로 수정 릴리스를 제공한다.
 
 ### 구현 파일과 테스트
@@ -102,9 +106,9 @@ FE·BE 코드와 문서를 반영한 후 1.2.0(8) APK에 내부 번호8을 발�
 | 값 | 현재 값 | 변경 시점 |
 |---|---|---|
 | `AppConstants.api_compatibility_version` | `3` | 앱이 새로운 서버 호환 규격을 지원하도록 구현했을 때 코드와 함께 증가 |
-| 앱 표시 버전 | `1.3.0` | 새 배포 버전 준비 |
-| iOS 빌드 번호 | `1` | 1.3.0(1) 로컬 배포 준비(2026-12-07) |
-| 서버 최소 호환 번호 | 기존 `2`(12-06 기록/현행 서버 소스), 출시 후 해당 채널 후보 `3` | 운영자가 해당 호환 번호 이상의 앱만 허용할 때 변경 |
+| 앱 표시 버전 | `1.3.1` | 새 배포 버전 준비 |
+| iOS 빌드 번호 | `1` | 1.3.1(1) 로컬 배포 준비(2026-12-08) |
+| 서버 최소 호환 번호 | iOS/direct `3`, Android Store `2`(12-07 19:14 배포 기록 및 인접 서버 소스) | 운영자가 해당 호환 번호 이상의 앱만 허용할 때 변경 |
 
 `앱 호환 번호 < 서버 최소 호환 번호`이면 필수 업데이트다. 같은 값은 허용한다. 서버값 `0`은 차단 비활성이다. 빌드 번호만 올려도 API 호환 번호가 자동으로 증가하지 않는다.
 

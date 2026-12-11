@@ -11,7 +11,7 @@ class AppConstants {
   static const String app_name = 'ShiftMate';
 
   /// 앱 버전
-  static const String app_version = '1.3.0';
+  static const String app_version = '1.3.1';
 
   /// 외관 설정은 기본 활성화. 필요 시 라이트로 되돌리는 빌드 게이트.
   static const bool dark_mode_enabled = bool.fromEnvironment(

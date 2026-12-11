@@ -29,7 +29,7 @@ flutter build apk --release --flavor direct --dart-define-from-file=.env --build
 
 직접 배포 업데이트 계약/인수는 [Android APK 업데이트 구현 계획](_docs/ANDROID_APK_UPDATE_FRONTEND_IMPLEMENTATION_PLAN.md)을 참고하세요. 현재 Debug 서명 Release APK는 제한된 QA용이며 정식 키 전환·서버 정책 활성화는 별도 작업입니다.
 
-Android 구버전 강제 업데이트 QA용 호환1 빌드6은 아래 플래그를 **이 테스트 명령에만** 추가합니다. 현재 1.3.0의 기본 Release는 호환3입니다. 이전 QA 빌드 재현은 해당 시점 소스를 사용합니다.
+Android 구버전 강제 업데이트 QA용 호환1 빌드6은 아래 플래그를 **이 테스트 명령에만** 추가합니다. 현재 1.3.1의 기본 Release는 호환3입니다(직전 1.3.0과 동일). 이전 QA 빌드 재현은 해당 시점 소스를 사용합니다.
 
 ```bash
 flutter build apk --release --no-pub --flavor direct --dart-define-from-file=.env --dart-define=ANDROID_DIRECT_QA_BUILD6_COMPATIBILITY_V1=true --build-name=1.2.0 --build-number=6
