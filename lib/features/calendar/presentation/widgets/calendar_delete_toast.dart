@@ -21,14 +21,16 @@ class CalendarDeleteToast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background_color = AppTheme.on_surface_color;
-    final foreground_color = AppTheme.surface_color;
+    final background_color = AppTheme.of(context).on_surface_color;
+    final foreground_color = AppTheme.of(context).surface_color;
     final message = count == 1 ? '일정을 삭제했어요.' : '일정 $count개를 삭제했어요.';
     final message_widget = Semantics(
       liveRegion: true,
       child: Text(
         message,
-        style: AppTheme.body_medium.copyWith(color: foreground_color),
+        style: AppTheme.of(
+          context,
+        ).body_medium.copyWith(color: foreground_color),
       ),
     );
     final undo_button = CupertinoButton(
@@ -38,7 +40,7 @@ class CalendarDeleteToast extends StatelessWidget {
       onPressed: onUndo,
       child: Text(
         '되돌리기',
-        style: AppTheme.body_medium.copyWith(
+        style: AppTheme.of(context).body_medium.copyWith(
           color: foreground_color,
           fontWeight: FontWeight.w700,
           decoration: TextDecoration.underline,

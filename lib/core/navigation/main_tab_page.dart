@@ -185,13 +185,10 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
 
   Widget _buildGlassBar(int unread_count) {
     final high_contrast = MediaQuery.highContrastOf(context);
-    final is_dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final surface_color = is_dark
-        ? AppTheme.dark_surface_color
-        : AppTheme.surface_color;
-    final selected_color = AppTheme.readableForegroundColor(
+    final surface_color = AppTheme.of(context).surface_color;
+    final selected_color = AppTheme.of(context).readableForegroundColor(
       surface_color,
-      preferred_color: AppTheme.primary_color,
+      preferred_color: AppTheme.of(context).primary_color,
     );
     final border_radius = BorderRadius.circular(
       AppTheme.navigation_glass_radius,
@@ -201,7 +198,7 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
         borderRadius: border_radius,
         boxShadow: [
           BoxShadow(
-            color: AppTheme.on_surface_color.withValues(alpha: 0.08),
+            color: AppTheme.of(context).shadow_color.withValues(alpha: 0.08),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
@@ -228,7 +225,7 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
                 ],
               ),
               border: Border.all(
-                color: AppTheme.outline_variant_color.withValues(
+                color: AppTheme.of(context).outline_variant_color.withValues(
                   alpha: high_contrast ? 1 : 0.55,
                 ),
                 width: 0.5,
@@ -290,12 +287,11 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
     int badge_count = 0,
   ]) {
     final selected = index == _selected_tab;
-    final is_dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final color = AppTheme.readableForegroundColor(
-      is_dark ? AppTheme.dark_surface_color : AppTheme.surface_color,
+    final color = AppTheme.of(context).readableForegroundColor(
+      AppTheme.of(context).surface_color,
       preferred_color: selected
-          ? AppTheme.primary_color
-          : AppTheme.on_surface_variant_color,
+          ? AppTheme.of(context).primary_color
+          : AppTheme.of(context).on_surface_variant_color,
     );
     return Expanded(
       child: Semantics(
@@ -334,7 +330,7 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.error_text_color,
+                              color: AppTheme.of(context).error_text_color,
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Text(
@@ -342,8 +338,8 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
                               textScaler: MediaQuery.textScalerOf(
                                 context,
                               ).clamp(maxScaleFactor: 1.2),
-                              style: AppTheme.body_small.copyWith(
-                                color: AppTheme.surface_color,
+                              style: AppTheme.of(context).body_small.copyWith(
+                                color: AppTheme.of(context).on_error_color,
                               ),
                             ),
                           ),
@@ -354,7 +350,7 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
                 const SizedBox(height: 2),
                 Text(
                   label,
-                  style: AppTheme.body_small.copyWith(
+                  style: AppTheme.of(context).body_small.copyWith(
                     color: animated_color,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),

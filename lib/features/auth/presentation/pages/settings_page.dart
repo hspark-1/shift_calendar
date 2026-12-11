@@ -10,6 +10,8 @@ import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../core/push/push_providers.dart';
 import '../../../../core/push/push_preferences.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_appearance.dart';
+import '../../../../core/theme/app_appearance_provider.dart';
 import '../../../../core/utils/privacy_policy.dart';
 import '../../../../core/widgets/profile_image.dart';
 import '../../domain/entities/user.dart';
@@ -41,10 +43,15 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  static const Color _primary_fixed_color = Color(0xFFD1E4FF);
-  static const Color _error_container_color = Color(0xFFFFDAD6);
-  static const Color _on_error_container_color = Color(0xFF93000A);
-  static const Color _settings_section_border_color = Color(0x660061A4);
+  Color get _primary_fixed_color =>
+      AppTheme.of(context).primary_container_color;
+  Color get _error_container_color =>
+      AppTheme.of(context).error_container_color;
+  Color get _on_error_container_color =>
+      AppTheme.of(context).on_error_container_color;
+  Color get _settings_section_border_color =>
+      AppTheme.of(context).primary_color.withValues(alpha: 0.4);
+  bool _changing_appearance = false;
 
   bool _is_logging_out = false;
   bool _is_deleting_account = false;
@@ -260,12 +267,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final bottom_padding = MediaQuery.of(context).padding.bottom;
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         middle: Text(
           '설정',
-          style: AppTheme.heading_small.copyWith(
-            color: AppTheme.on_surface_color,
+          style: AppTheme.of(context).heading_small.copyWith(
+            color: AppTheme.of(context).on_surface_color,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -305,6 +312,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               _buildSettingsSection(
                 title: '알림',
                 children: [_buildPushPreferenceRow()],
+              ),
+            ],
+            if (AppConstants.dark_mode_enabled) ...[
+              const SizedBox(height: 24),
+              _buildSettingsSection(
+                title: '화면',
+                children: [
+                  _buildSettingsRow(
+                    icon: CupertinoIcons.moon_circle,
+                    title: '다크 모드 설정',
+                    onTap: _changing_appearance ? null : _selectAppearance,
+                  ),
+                ],
               ),
             ],
             SizedBox(height: 24),
@@ -372,6 +392,63 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  Future<void> _selectAppearance() async {
+    final current = ref.read(appearanceProvider);
+    final selected = await showCupertinoModalPopup<AppAppearance>(
+      context: context,
+      builder: (popup_context) => CupertinoActionSheet(
+        title: const Text('다크 모드 설정'),
+        actions: [
+          for (final appearance in AppAppearance.values)
+            CupertinoActionSheetAction(
+              key: ValueKey('appearance-${appearance.name}'),
+              isDefaultAction: appearance == current,
+              onPressed: () => Navigator.of(popup_context).pop(appearance),
+              child: Semantics(
+                selected: appearance == current,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (appearance == current) ...[
+                      const Icon(CupertinoIcons.checkmark, size: 18),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(child: Text(appearance.label)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.of(popup_context).pop(),
+          child: const Text('취소'),
+        ),
+      ),
+    );
+    if (!mounted || selected == null || selected == current) return;
+    setState(() => _changing_appearance = true);
+    final saved = await ref
+        .read(appearanceProvider.notifier)
+        .setAppearance(selected);
+    if (!mounted) return;
+    setState(() => _changing_appearance = false);
+    if (!saved) {
+      await showCupertinoDialog<void>(
+        context: context,
+        builder: (dialog_context) => CupertinoAlertDialog(
+          title: const Text('화면 모드를 저장하지 못했어요'),
+          content: const Text('이전 화면 모드로 돌아갔어요. 다시 시도해주세요.'),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(dialog_context).pop(),
+              child: const Text('확인'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
   /// 프로필 섹션
   Widget _buildProfileCard(User user) {
     return GestureDetector(
@@ -386,7 +463,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
       child: Container(
         padding: EdgeInsets.all(16),
-        decoration: AppTheme.cardDecoration(radius: 16),
+        decoration: AppTheme.of(context).cardDecoration(radius: 16),
         child: Row(
           children: [
             _buildProfileAvatar(user),
@@ -400,7 +477,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _rowTextStyle(
-                      AppTheme.heading_small,
+                      AppTheme.of(context).heading_small,
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
                     ),
@@ -411,8 +488,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: _rowTextStyle(
-                      AppTheme.body_large,
-                      color: AppTheme.on_surface_color,
+                      AppTheme.of(context).body_large,
+                      color: AppTheme.of(context).on_surface_color,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -424,7 +501,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             Icon(
               CupertinoIcons.chevron_right,
               size: 30,
-              color: AppTheme.outline_color,
+              color: AppTheme.of(context).outline_color,
             ),
           ],
         ),
@@ -463,14 +540,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: AppTheme.primary_color,
+              color: AppTheme.of(context).primary_color,
               shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.surface_color, width: 2),
+              border: Border.all(
+                color: AppTheme.of(context).surface_color,
+                width: 2,
+              ),
             ),
             child: Icon(
               CupertinoIcons.pencil,
               size: 18,
-              color: CupertinoColors.white,
+              color: AppTheme.of(context).on_primary_color,
             ),
           ),
         ),
@@ -480,12 +560,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Widget _buildProfileFallback() {
     return Container(
-      color: AppTheme.surface_container_low_color,
+      color: AppTheme.of(context).surface_container_low_color,
       child: Center(
         child: Icon(
           CupertinoIcons.person_fill,
           size: 30,
-          color: AppTheme.outline_color,
+          color: AppTheme.of(context).outline_color,
         ),
       ),
     );
@@ -503,8 +583,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: Text(
             title,
             style: _rowTextStyle(
-              AppTheme.body_medium,
-              color: AppTheme.on_surface_variant_color,
+              AppTheme.of(context).body_medium,
+              color: AppTheme.of(context).on_surface_variant_color,
               fontSize: 14,
               fontWeight: FontWeight.w800,
             ),
@@ -527,7 +607,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       child: ClipRRect(
         borderRadius: border_radius,
         child: ColoredBox(
-          color: AppTheme.surface_color,
+          color: AppTheme.of(context).surface_color,
           child: Column(children: _withDividers(children)),
         ),
       ),
@@ -539,7 +619,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     for (var index = 0; index < children.length; index += 1) {
       if (index > 0) {
         divided_children.add(
-          Container(height: 1, color: AppTheme.outline_variant_color),
+          Container(
+            height: 1,
+            color: AppTheme.of(context).outline_variant_color,
+          ),
         );
       }
       divided_children.add(children[index]);
@@ -586,7 +669,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 child: CupertinoSwitch(
                   key: const ValueKey('push-preference-switch'),
                   value: preference.push_enabled,
-                  activeTrackColor: AppTheme.primary_color,
+                  activeTrackColor: AppTheme.of(context).primary_color,
                   onChanged: state.can_change && !_is_processing
                       ? (value) => unawaited(
                           ref
@@ -637,7 +720,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: CupertinoSwitch(
             key: const ValueKey('shift-alarm-permission-switch'),
             value: authorization == ShiftAlarmAuthorization.authorized,
-            activeTrackColor: AppTheme.primary_color,
+            activeTrackColor: AppTheme.of(context).primary_color,
             onChanged: supported == true && is_enabled
                 ? (_) => _openAlarmSettings()
                 : null,
@@ -676,7 +759,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       onTap: onTap,
       child: Row(
         children: [
-          Icon(icon, size: 24, color: AppTheme.primary_color),
+          Icon(icon, size: 24, color: AppTheme.of(context).primary_color),
           const SizedBox(width: 12),
           Expanded(
             child: Padding(
@@ -684,12 +767,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: AppTheme.body_large),
+                  Text(title, style: AppTheme.of(context).body_large),
                   if (value != null)
                     Text(
                       value,
-                      style: AppTheme.body_medium.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      style: AppTheme.of(context).body_medium.copyWith(
+                        color: AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                 ],
@@ -700,10 +783,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             const SizedBox(width: 12),
             trailing,
           ] else if (showChevron && onTap != null)
-            const Icon(
+            Icon(
               CupertinoIcons.chevron_right,
               size: 18,
-              color: AppTheme.outline_color,
+              color: AppTheme.of(context).outline_color,
             ),
         ],
       ),
@@ -714,7 +797,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final content = Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      color: AppTheme.surface_color,
+      color: AppTheme.of(context).surface_color,
       child: child,
     );
     return onTap == null
@@ -736,7 +819,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         decoration: BoxDecoration(
           color: _error_container_color,
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: CupertinoColors.systemRed, width: 1),
+          border: Border.all(
+            color: AppTheme.of(context).error_text_color,
+            width: 1,
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -753,7 +839,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             Text(
               _is_logging_out ? '로그아웃 중' : '로그아웃',
               style: _rowTextStyle(
-                AppTheme.body_large,
+                AppTheme.of(context).body_large,
                 color: _on_error_container_color,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -783,7 +869,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   Text(
                     '탈퇴 요청 중',
                     style: _rowTextStyle(
-                      AppTheme.body_large,
+                      AppTheme.of(context).body_large,
                       color: _on_error_container_color,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -794,7 +880,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             : Text(
                 '회원 탈퇴',
                 style: _rowTextStyle(
-                  AppTheme.body_large,
+                  AppTheme.of(context).body_large,
                   color: _on_error_container_color,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,

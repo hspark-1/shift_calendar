@@ -54,9 +54,12 @@ class BottomActionBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.surface_color,
+        color: AppTheme.of(context).surface_color,
         border: Border(
-          top: BorderSide(color: AppTheme.outline_variant_color, width: 0.5),
+          top: BorderSide(
+            color: AppTheme.of(context).outline_variant_color,
+            width: 0.5,
+          ),
         ),
       ),
       child: SafeArea(
@@ -67,6 +70,7 @@ class BottomActionBar extends StatelessWidget {
             if (custom_items != null)
               for (final item in custom_items)
                 _buildActionButton(
+                  context,
                   key: item.widget_key,
                   icon: item.icon,
                   label: item.label,
@@ -76,14 +80,16 @@ class BottomActionBar extends StatelessWidget {
                 )
             else ...[
               _buildActionButton(
+                context,
                 icon: mode == BottomActionBarMode.main
                     ? CupertinoIcons.person_2
                     : CupertinoIcons.clock,
                 label: mode == BottomActionBarMode.main ? '친구' : '시간',
                 onTap: onFriendTap,
               ),
-              _buildCalendarButton(onTap: onCalendarTap),
+              _buildCalendarButton(context, onTap: onCalendarTap),
               _buildActionButton(
+                context,
                 icon: CupertinoIcons.bell,
                 label: '알림',
                 onTap: onNotificationTap,
@@ -96,7 +102,8 @@ class BottomActionBar extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButton({
+  Widget _buildActionButton(
+    BuildContext context, {
     Key? key,
     required IconData icon,
     required String label,
@@ -105,8 +112,8 @@ class BottomActionBar extends StatelessWidget {
     bool is_selected = false,
   }) {
     final foreground_color = is_selected
-        ? AppTheme.primary_dark_color
-        : AppTheme.on_surface_color;
+        ? AppTheme.of(context).primary_dark_color
+        : AppTheme.of(context).on_surface_color;
 
     return GestureDetector(
       key: key,
@@ -122,12 +129,12 @@ class BottomActionBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               decoration: BoxDecoration(
                 color: is_selected
-                    ? AppTheme.primary_color.withValues(alpha: 0.08)
-                    : AppTheme.surface_color,
+                    ? AppTheme.of(context).primary_color.withValues(alpha: 0.08)
+                    : AppTheme.of(context).surface_color,
                 border: Border.all(
                   color: is_selected
-                      ? AppTheme.primary_dark_color
-                      : AppTheme.outline_variant_color,
+                      ? AppTheme.of(context).primary_dark_color
+                      : AppTheme.of(context).outline_variant_color,
                 ),
                 borderRadius: BorderRadius.circular(20),
               ),
@@ -138,7 +145,7 @@ class BottomActionBar extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     label,
-                    style: AppTheme.body_small.copyWith(
+                    style: AppTheme.of(context).body_small.copyWith(
                       color: foreground_color,
                       fontWeight: is_selected
                           ? FontWeight.w700
@@ -159,7 +166,7 @@ class BottomActionBar extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: CupertinoColors.systemRed,
+                    color: AppTheme.of(context).error_text_color,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   constraints: const BoxConstraints(
@@ -169,8 +176,8 @@ class BottomActionBar extends StatelessWidget {
                   child: Center(
                     child: Text(
                       badgeCount > 99 ? '99+' : '$badgeCount',
-                      style: const TextStyle(
-                        color: CupertinoColors.white,
+                      style: TextStyle(
+                        color: AppTheme.of(context).on_error_color,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
@@ -184,7 +191,7 @@ class BottomActionBar extends StatelessWidget {
     );
   }
 
-  Widget _buildCalendarButton({VoidCallback? onTap}) {
+  Widget _buildCalendarButton(BuildContext context, {VoidCallback? onTap}) {
     final today = DateTime.now().day;
 
     return GestureDetector(
@@ -194,15 +201,15 @@ class BottomActionBar extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: AppTheme.surface_color,
-          border: Border.all(color: AppTheme.outline_variant_color),
+          color: AppTheme.of(context).surface_color,
+          border: Border.all(color: AppTheme.of(context).outline_variant_color),
           borderRadius: BorderRadius.circular(22),
         ),
         child: Center(
           child: Text(
             '$today',
-            style: AppTheme.heading_small.copyWith(
-              color: AppTheme.on_surface_color,
+            style: AppTheme.of(context).heading_small.copyWith(
+              color: AppTheme.of(context).on_surface_color,
             ),
           ),
         ),

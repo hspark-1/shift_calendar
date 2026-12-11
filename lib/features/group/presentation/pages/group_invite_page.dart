@@ -58,7 +58,7 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
         .toList(growable: false);
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         middle: const Text('친구 초대'),
         trailing: CupertinoButton(
@@ -78,15 +78,15 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
           children: [
             Container(
               padding: const EdgeInsets.all(AppTheme.spacing_md),
-              decoration: AppTheme.cardDecoration(),
+              decoration: AppTheme.of(context).cardDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     '초대 메시지 (선택)',
-                    style: AppTheme.body_medium.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: AppTheme.of(
+                      context,
+                    ).body_medium.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: AppTheme.spacing_sm),
                   CupertinoTextField(
@@ -103,13 +103,15 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
             const SizedBox(height: AppTheme.spacing_md),
             Text(
               '친구 선택 (${_selected_friend_ids.length}/$_remaining_seats)',
-              style: AppTheme.body_medium.copyWith(fontWeight: FontWeight.w700),
+              style: AppTheme.of(
+                context,
+              ).body_medium.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text(
               '현재 활성 멤버 기준 남은 좌석만큼 선택할 수 있습니다.',
-              style: AppTheme.body_small.copyWith(
-                color: AppTheme.on_surface_variant_color,
+              style: AppTheme.of(context).body_small.copyWith(
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
             ),
             const SizedBox(height: AppTheme.spacing_sm),
@@ -124,7 +126,7 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
               const _EmptyInviteState(message: '새로 초대할 친구가 없습니다.')
             else
               Container(
-                decoration: AppTheme.cardDecoration(),
+                decoration: AppTheme.of(context).cardDecoration(),
                 child: Column(
                   children: [
                     for (final friend in candidates) _buildFriendRow(friend),
@@ -160,8 +162,8 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
           Container(
             width: 38,
             height: 38,
-            decoration: const BoxDecoration(
-              color: AppTheme.surface_container_color,
+            decoration: BoxDecoration(
+              color: AppTheme.of(context).surface_container_color,
               shape: BoxShape.circle,
             ),
             child: ExcludeSemantics(
@@ -179,8 +181,8 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
           Expanded(
             child: Text(
               friend.name,
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).on_surface_color,
               ),
             ),
           ),
@@ -189,8 +191,8 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
                 ? CupertinoIcons.check_mark_circled_solid
                 : CupertinoIcons.circle,
             color: selected
-                ? AppTheme.primary_color
-                : AppTheme.outline_variant_color,
+                ? AppTheme.of(context).primary_color
+                : AppTheme.of(context).outline_variant_color,
           ),
         ],
       ),
@@ -249,12 +251,12 @@ class _EmptyInviteState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppTheme.spacing_lg),
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Text(
         message,
         textAlign: TextAlign.center,
-        style: AppTheme.body_small.copyWith(
-          color: AppTheme.on_surface_variant_color,
+        style: AppTheme.of(context).body_small.copyWith(
+          color: AppTheme.of(context).on_surface_variant_color,
         ),
       ),
     );

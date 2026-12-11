@@ -141,7 +141,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -200,7 +200,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: AppTheme.primary_color.withValues(alpha: 0.12),
+                color: AppTheme.of(
+                  context,
+                ).primary_color.withValues(alpha: 0.12),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -218,14 +220,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         ),
         const SizedBox(height: 24),
         // 앱 이름
-        const Text(AppConstants.app_name, style: AppTheme.heading_large),
+        Text(AppConstants.app_name, style: AppTheme.of(context).heading_large),
         const SizedBox(height: 8),
         // 설명
         Text(
           '교대 근무 일정을 쉽게 관리하고\n친구들과 공유하세요',
           textAlign: TextAlign.center,
-          style: AppTheme.body_large.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_large.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
           ),
         ),
       ],

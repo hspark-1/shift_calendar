@@ -22,7 +22,7 @@ class ShiftBadge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final shiftTypesMap = ref.watch(shiftTypesMapProvider);
     final shiftInfo = shiftTypesMap[shift_type];
-    final color = shiftInfo?.color ?? AppTheme.outline_color;
+    final color = shiftInfo?.color ?? AppTheme.of(context).outline_color;
     final label = shiftInfo?.name ?? shift_type;
 
     if (show_label) {
@@ -47,7 +47,7 @@ class ShiftBadge extends ConsumerWidget {
             Text(
               label,
               style: TextStyle(
-                color: AppTheme.readableForegroundColor(
+                color: AppTheme.of(context).readableForegroundColor(
                   background_color,
                   preferred_color: color,
                 ),

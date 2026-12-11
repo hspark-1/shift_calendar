@@ -239,7 +239,9 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
               child: ExcludeSemantics(
                 child: Text(
                   label,
-                  style: AppTheme.heading_small.copyWith(fontSize: 16),
+                  style: AppTheme.of(
+                    context,
+                  ).heading_small.copyWith(fontSize: 16),
                 ),
               ),
             ),
@@ -257,9 +259,9 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
               focusNode: focus,
               enabled: !_saving,
               placeholder: hint,
-              placeholderStyle: AppTheme.body_large.copyWith(
-                color: AppTheme.outline_color,
-              ),
+              placeholderStyle: AppTheme.of(
+                context,
+              ).body_large.copyWith(color: AppTheme.of(context).outline_color),
               minLines: lines,
               maxLines: lines == 1 ? 1 : null,
               keyboardType: lines == 1
@@ -273,18 +275,18 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                   : null,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppTheme.surface_color,
+                color: AppTheme.of(context).surface_color,
                 borderRadius: AppTheme.input_border_radius,
                 border: Border.all(
                   color: switch ((error != null, focus.hasFocus)) {
-                    (true, _) => AppTheme.error_text_color,
-                    (_, true) => AppTheme.primary_color,
-                    _ => AppTheme.outline_variant_color,
+                    (true, _) => AppTheme.of(context).error_text_color,
+                    (_, true) => AppTheme.of(context).primary_color,
+                    _ => AppTheme.of(context).outline_variant_color,
                   },
                   width: focus.hasFocus ? 2 : 1,
                 ),
               ),
-              style: AppTheme.body_large,
+              style: AppTheme.of(context).body_large,
               onChanged: (_) => setState(() {}),
             ),
           ),
@@ -309,7 +311,9 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
     final capability = ref.watch(supportCapabilitiesProvider);
     final can_send = capability.asData?.value.mode == SupportBoardMode.open;
     final keyboard_open = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final field_label = AppTheme.heading_small.copyWith(fontSize: 16);
+    final field_label = AppTheme.of(
+      context,
+    ).heading_small.copyWith(fontSize: 16);
 
     final submit = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,10 +383,10 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                   ),
                 ),
                 if (_is_reply)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(bottom: 16),
                     child: SupportPanel(
-                      color: support_accent_surface,
+                      color: AppTheme.of(context).info_container_color,
                       child: SupportNotice('추가 설명은 비공개로 전송됩니다.'),
                     ),
                   )
@@ -426,9 +430,12 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Flexible(
+                        Flexible(
                           child: ExcludeSemantics(
-                            child: Text('공개', style: AppTheme.body_medium),
+                            child: Text(
+                              '공개',
+                              style: AppTheme.of(context).body_medium,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -439,7 +446,9 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                             constraints: const BoxConstraints(minHeight: 48),
                             child: CupertinoSwitch(
                               value: _publish,
-                              activeTrackColor: AppTheme.primary_color,
+                              activeTrackColor: AppTheme.of(
+                                context,
+                              ).primary_color,
                               onChanged: _saving
                                   ? null
                                   : (value) => setState(() => _publish = value),

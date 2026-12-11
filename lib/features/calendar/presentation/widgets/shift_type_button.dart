@@ -30,7 +30,7 @@ class ShiftTypeButton extends ConsumerWidget {
     final color = shiftInfo.color;
     final background_color = is_selected
         ? color.withValues(alpha: 0.2)
-        : AppTheme.surface_color;
+        : AppTheme.of(context).surface_color;
 
     return GestureDetector(
       onTap: onTap,
@@ -41,7 +41,11 @@ class ShiftTypeButton extends ConsumerWidget {
           color: background_color,
           shape: BoxShape.circle,
           border: Border.all(
-            color: is_selected ? color : AppTheme.outline_variant_color,
+            color: is_selected
+                ? AppTheme.of(
+                    context,
+                  ).markerBorderColor(color, AppTheme.of(context).surface_color)
+                : AppTheme.of(context).control_outline_color,
             width: is_selected ? 2.5 : 1,
           ),
         ),
@@ -53,11 +57,11 @@ class ShiftTypeButton extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: is_selected ? FontWeight.bold : FontWeight.w500,
-                color: AppTheme.readableForegroundColor(
+                color: AppTheme.of(context).readableForegroundColor(
                   background_color,
                   preferred_color: is_selected
                       ? color
-                      : AppTheme.on_surface_color,
+                      : AppTheme.of(context).on_surface_color,
                 ),
               ),
             ),
@@ -256,11 +260,10 @@ class _ShiftTypeCircleButton extends StatelessWidget {
     final color = shift_info.color;
     final background_color = is_selected
         ? color.withValues(alpha: 0.16)
-        : AppTheme.surface_color;
-    final code_color = AppTheme.readableForegroundColor(
-      background_color,
-      preferred_color: color,
-    );
+        : AppTheme.of(context).surface_color;
+    final code_color = AppTheme.of(
+      context,
+    ).readableForegroundColor(background_color, preferred_color: color);
 
     return Semantics(
       button: true,
@@ -281,7 +284,10 @@ class _ShiftTypeCircleButton extends StatelessWidget {
             color: background_color,
             shape: BoxShape.circle,
             border: Border.all(
-              color: is_selected ? color : color.withValues(alpha: 0.48),
+              color: AppTheme.of(context).markerBorderColor(
+                is_selected ? color : color.withValues(alpha: 0.48),
+                AppTheme.of(context).surface_color,
+              ),
               width: is_selected ? 2.5 : 1,
             ),
           ),
@@ -315,7 +321,7 @@ class _ShiftTypeCircleButton extends StatelessWidget {
                       fontWeight: is_selected
                           ? FontWeight.w700
                           : FontWeight.w500,
-                      color: AppTheme.on_surface_variant_color,
+                      color: AppTheme.of(context).on_surface_variant_color,
                       letterSpacing: 0,
                     ),
                   ),

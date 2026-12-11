@@ -42,9 +42,9 @@ class ShiftAlarmFormSection extends StatelessWidget {
             Expanded(
               child: Text(
                 '출근 알람',
-                style: AppTheme.body_large.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: AppTheme.of(
+                  context,
+                ).body_large.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
             const SizedBox(width: 12),
@@ -55,7 +55,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
                 child: CupertinoSwitch(
                   key: const Key('shift_alarm_enabled'),
                   value: settings.enabled,
-                  activeTrackColor: AppTheme.primary_color,
+                  activeTrackColor: AppTheme.of(context).primary_color,
                   onChanged:
                       can_edit && (preview_start != null || settings.enabled)
                       ? (enabled) =>
@@ -67,13 +67,16 @@ class ShiftAlarmFormSection extends StatelessWidget {
           ],
         ),
         if (state.supported == false)
-          _note('출근 알람은 iOS 26 이상에서 사용할 수 있어요.')
+          _note(context, '출근 알람은 iOS 26 이상에서 사용할 수 있어요.')
         else if (state.status == ShiftAlarmStatus.disabled)
-          _note('이 앱 버전에서 출근 알람 사용을 중지했어요.')
+          _note(context, '이 앱 버전에서 출근 알람 사용을 중지했어요.')
         else if (!can_edit)
-          _note(state.busy ? '알람 설정을 확인 중이에요.' : '출근 알람 설정을 확인할 수 없어요.')
+          _note(
+            context,
+            state.busy ? '알람 설정을 확인 중이에요.' : '출근 알람 설정을 확인할 수 없어요.',
+          )
         else if (preview_start == null)
-          _note('근무 시작 시간을 먼저 지정해 주세요.'),
+          _note(context, '근무 시작 시간을 먼저 지정해 주세요.'),
         if (settings.enabled) ...[
           const SizedBox(height: 12),
           ShiftTypeSettingField(
@@ -103,13 +106,14 @@ class ShiftAlarmFormSection extends StatelessWidget {
           ],
           if (preview_start != null && settings.is_valid) ...[
             const SizedBox(height: 12),
-            _buildPreview(preview_start),
+            _buildPreview(context, preview_start),
           ],
         ],
         if (state.supported == true &&
             state.status != ShiftAlarmStatus.disabled) ...[
           const SizedBox(height: 8),
           _note(
+            context,
             '중지는 지금 울리는 알람만 꺼요. 미루기 없이 각 회차가 울리며 같은 근무의 남은 알람은 한꺼번에 끌 수 있어요.',
           ),
           if (on_test != null || test_message != null)
@@ -123,7 +127,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
               ),
             ),
           if (test_message case final message?)
-            Semantics(liveRegion: true, child: _note(message)),
+            Semantics(liveRegion: true, child: _note(context, message)),
         ],
         if (error != null || (settings.enabled && !settings.is_valid))
           Padding(
@@ -132,8 +136,8 @@ class ShiftAlarmFormSection extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 error ?? '마지막 알람이 근무 시작 전에 울리도록 시간을 조정해 주세요.',
-                style: AppTheme.body_medium.copyWith(
-                  color: AppTheme.accent_red_color,
+                style: AppTheme.of(context).body_medium.copyWith(
+                  color: AppTheme.of(context).accent_red_color,
                 ),
               ),
             ),
@@ -211,7 +215,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
     ),
   );
 
-  Widget _buildPreview(Duration start) {
+  Widget _buildPreview(BuildContext context, Duration start) {
     final day = DateTime.utc(2000, 1, 2);
     final times = settings.offsets
         .map((offset) => day.add(start + offset))
@@ -220,7 +224,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
       key: const Key('shift-alarm-preview'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.surface_container_color,
+        color: AppTheme.of(context).surface_container_color,
         borderRadius: AppTheme.input_border_radius,
       ),
       child: Column(
@@ -228,7 +232,9 @@ class ShiftAlarmFormSection extends StatelessWidget {
         children: [
           Text(
             '예상 알람 시간',
-            style: AppTheme.body_medium.copyWith(fontWeight: FontWeight.w700),
+            style: AppTheme.of(
+              context,
+            ).body_medium.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -243,18 +249,18 @@ class ShiftAlarmFormSection extends StatelessWidget {
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.surface_color,
+                    color: AppTheme.of(context).surface_color,
                     borderRadius: AppTheme.input_border_radius,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _note(index == 0 ? '첫 알람' : '${index + 1}번째'),
+                      _note(context, index == 0 ? '첫 알람' : '${index + 1}번째'),
                       Text(
                         '${time.isBefore(day) ? '전날 ' : ''}${alarmClockText(time)}',
-                        style: AppTheme.body_large.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: AppTheme.of(
+                          context,
+                        ).body_large.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -266,10 +272,10 @@ class ShiftAlarmFormSection extends StatelessWidget {
     );
   }
 
-  Widget _note(String message) => Text(
+  Widget _note(BuildContext context, String message) => Text(
     message,
-    style: AppTheme.body_medium.copyWith(
-      color: AppTheme.on_surface_variant_color,
+    style: AppTheme.of(context).body_medium.copyWith(
+      color: AppTheme.of(context).on_surface_variant_color,
     ),
   );
 }

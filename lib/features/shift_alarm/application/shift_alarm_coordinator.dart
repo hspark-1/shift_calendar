@@ -878,7 +878,7 @@ class ShiftAlarmCoordinator extends StateNotifier<ShiftAlarmState> {
     Namespace.url.value,
     [
       target.title,
-      target.color ?? AppTheme.primary_color.toARGB32(),
+      target.color ?? AppTheme.brand_color.toARGB32(),
       target.group.revision,
       target.index + 1 < target.group.slots.length ? secondary : 'off',
     ].join('\n'),

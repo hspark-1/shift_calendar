@@ -85,8 +85,8 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
 
   TimeOfDay? _startTime;
   TimeOfDay? _endTime;
-  Color _selectedColor = AppTheme.primary_color;
-  Color _selectedBaseColor = AppTheme.primary_color;
+  Color _selectedColor = AppTheme.brand_color;
+  Color _selectedBaseColor = AppTheme.brand_color;
   int _selectedColorIntensity = 100;
   bool _didChangeColor = false;
   bool _is_saving = false;
@@ -488,13 +488,13 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
     return PopScope(
       canPop: !_is_saving,
       child: CupertinoPageScaffold(
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         navigationBar: CupertinoNavigationBar(
           automaticallyImplyLeading: false,
           border: null,
           middle: Text(
             is_edit ? '근무 타입 편집' : '근무 타입 추가',
-            style: AppTheme.heading_small,
+            style: AppTheme.of(context).heading_small,
           ),
           leading: CupertinoButton(
             key: const Key('shift_type_back_button'),
@@ -507,8 +507,8 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                 CupertinoIcons.chevron_back,
                 size: 26,
                 color: _is_saving
-                    ? AppTheme.outline_color
-                    : AppTheme.primary_dark_color,
+                    ? AppTheme.of(context).outline_color
+                    : AppTheme.of(context).primary_dark_color,
               ),
             ),
           ),
@@ -634,8 +634,10 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
               key: const Key('shift_type_complete_button'),
               minimumSize: const Size(44, 52),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              color: AppTheme.primary_color,
-              disabledColor: AppTheme.surface_container_highest_color,
+              color: AppTheme.of(context).primary_color,
+              disabledColor: AppTheme.of(
+                context,
+              ).surface_container_highest_color,
               borderRadius: AppTheme.input_border_radius,
               onPressed: has_duplicate_code || _is_saving ? null : _save,
               child: _is_saving
@@ -646,10 +648,10 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                   : Text(
                       is_edit ? '변경사항 저장' : '근무 타입 추가',
                       textAlign: TextAlign.center,
-                      style: AppTheme.body_large.copyWith(
+                      style: AppTheme.of(context).body_large.copyWith(
                         color: has_duplicate_code
-                            ? AppTheme.on_surface_variant_color
-                            : AppTheme.surface_color,
+                            ? AppTheme.of(context).on_surface_variant_color
+                            : AppTheme.of(context).on_primary_color,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -671,8 +673,8 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
           children: [
             Text(
               '캘린더에 표시될 모습',
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_variant_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
             ),
             const SizedBox(height: 12),
@@ -688,9 +690,9 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                     color: _selectedColor,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: AppTheme.outline_variant_color.withValues(
-                        alpha: 0.4,
-                      ),
+                      color: AppTheme.of(
+                        context,
+                      ).outline_variant_color.withValues(alpha: 0.4),
                     ),
                   ),
                   child: Padding(
@@ -699,10 +701,10 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         preview_code.isEmpty ? '–' : preview_code,
-                        style: AppTheme.body_large.copyWith(
-                          color: AppTheme.readableForegroundColor(
-                            _selectedColor,
-                          ),
+                        style: AppTheme.of(context).body_large.copyWith(
+                          color: AppTheme.of(
+                            context,
+                          ).readableForegroundColor(_selectedColor),
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                         ),
@@ -719,16 +721,16 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                       Text(
                         preview_name.isEmpty ? '근무 이름' : preview_name,
                         key: const Key('shift_type_name_preview'),
-                        style: AppTheme.body_large.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: AppTheme.of(
+                          context,
+                        ).body_large.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         _time_summary,
                         key: const Key('shift_type_time_preview'),
-                        style: AppTheme.body_medium.copyWith(
-                          color: AppTheme.on_surface_variant_color,
+                        style: AppTheme.of(context).body_medium.copyWith(
+                          color: AppTheme.of(context).on_surface_variant_color,
                         ),
                       ),
                     ],
@@ -788,8 +790,8 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                 if (_code_error != null) return _buildError(_code_error!);
                 return Text(
                   '최대 3자 · 캘린더에 짧게 표시됩니다.',
-                  style: AppTheme.body_medium.copyWith(
-                    color: AppTheme.on_surface_variant_color,
+                  style: AppTheme.of(context).body_medium.copyWith(
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 );
               },
@@ -829,15 +831,15 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
         inputFormatters: is_code
             ? const [_UpperCaseTextInputFormatter()]
             : null,
-        style: AppTheme.body_large,
-        placeholderStyle: AppTheme.body_large.copyWith(
-          color: AppTheme.outline_color,
-        ),
+        style: AppTheme.of(context).body_large,
+        placeholderStyle: AppTheme.of(
+          context,
+        ).body_large.copyWith(color: AppTheme.of(context).outline_color),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: AppTheme.surface_color,
+          color: AppTheme.of(context).surface_color,
           borderRadius: AppTheme.input_border_radius,
-          border: Border.all(color: AppTheme.outline_variant_color),
+          border: Border.all(color: AppTheme.of(context).control_outline_color),
         ),
       ),
     );
@@ -847,7 +849,9 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
       children: [
         Text(
           label,
-          style: AppTheme.body_medium.copyWith(fontWeight: FontWeight.w600),
+          style: AppTheme.of(
+            context,
+          ).body_medium.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         if (is_code)
@@ -867,7 +871,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                       decoration: has_duplicate_code
                           ? BoxDecoration(
                               border: Border.all(
-                                color: AppTheme.accent_red_color,
+                                color: AppTheme.of(context).accent_red_color,
                                 width: 2,
                               ),
                               borderRadius: AppTheme.input_border_radius,
@@ -887,10 +891,16 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
 
   Widget _buildColorRow() {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(color: AppTheme.outline_variant_color, width: 0.5),
-          bottom: BorderSide(color: AppTheme.outline_variant_color, width: 0.5),
+          top: BorderSide(
+            color: AppTheme.of(context).outline_variant_color,
+            width: 0.5,
+          ),
+          bottom: BorderSide(
+            color: AppTheme.of(context).outline_variant_color,
+            width: 0.5,
+          ),
         ),
       ),
       child: CupertinoButton(
@@ -900,7 +910,9 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
         onPressed: _selectColor,
         child: Row(
           children: [
-            Expanded(child: Text('표시 색상', style: AppTheme.body_large)),
+            Expanded(
+              child: Text('표시 색상', style: AppTheme.of(context).body_large),
+            ),
             const SizedBox(width: 12),
             Container(
               width: 28,
@@ -908,14 +920,16 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
               decoration: BoxDecoration(
                 color: _selectedColor,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.outline_variant_color),
+                border: Border.all(
+                  color: AppTheme.of(context).outline_variant_color,
+                ),
               ),
             ),
             const SizedBox(width: 12),
-            const Icon(
+            Icon(
               CupertinoIcons.chevron_right,
               size: 16,
-              color: AppTheme.on_surface_variant_color,
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ],
         ),
@@ -930,12 +944,16 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
       children: [
         Text(
           '근무 시간',
-          style: AppTheme.body_large.copyWith(fontWeight: FontWeight.w700),
+          style: AppTheme.of(
+            context,
+          ).body_large.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            Expanded(child: Text('시간 지정', style: AppTheme.body_large)),
+            Expanded(
+              child: Text('시간 지정', style: AppTheme.of(context).body_large),
+            ),
             const SizedBox(width: 12),
             Semantics(
               label: '시간 지정',
@@ -944,7 +962,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                 child: CupertinoSwitch(
                   key: const Key('shift_type_has_time_switch'),
                   value: _has_time,
-                  activeTrackColor: AppTheme.primary_color,
+                  activeTrackColor: AppTheme.of(context).primary_color,
                   onChanged: _setHasTime,
                 ),
               ),
@@ -993,16 +1011,19 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: AppTheme.surface_container_color,
+                color: AppTheme.of(context).surface_container_color,
                 borderRadius: AppTheme.input_border_radius,
               ),
-              child: Text(_duration_summary, style: AppTheme.body_medium),
+              child: Text(
+                _duration_summary,
+                style: AppTheme.of(context).body_medium,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               '휴게시간을 제외하지 않은 시간입니다.',
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_variant_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
             ),
           ],
@@ -1010,8 +1031,8 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
           const SizedBox(height: 8),
           Text(
             '오프·휴가처럼 정해진 시간이 없는 타입입니다.',
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
         ],
@@ -1044,9 +1065,9 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
         child: Text(
           message,
           key: key,
-          style: AppTheme.body_medium.copyWith(
-            color: AppTheme.accent_red_color,
-          ),
+          style: AppTheme.of(
+            context,
+          ).body_medium.copyWith(color: AppTheme.of(context).accent_red_color),
         ),
       ),
     );

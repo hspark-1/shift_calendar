@@ -19,7 +19,7 @@ class ShiftTypeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badge_color = shiftType.colorValue ?? CupertinoColors.systemGrey;
+    final badge_color = shiftType.colorValue ?? const Color(0xFF8E8E93);
 
     return GestureDetector(
       onTap: onTap,
@@ -27,10 +27,12 @@ class ShiftTypeCard extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: AppTheme.surface_color,
+          color: AppTheme.of(context).surface_color,
           borderRadius: AppTheme.card_border_radius,
           border: Border.all(
-            color: AppTheme.outline_variant_color.withValues(alpha: 0.3),
+            color: AppTheme.of(
+              context,
+            ).outline_variant_color.withValues(alpha: 0.3),
             width: 1,
           ),
           boxShadow: [
@@ -64,8 +66,10 @@ class ShiftTypeCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   child: Text(
                     shiftType.code,
-                    style: AppTheme.body_large.copyWith(
-                      color: AppTheme.readableForegroundColor(badge_color),
+                    style: AppTheme.of(context).body_large.copyWith(
+                      color: AppTheme.of(
+                        context,
+                      ).readableForegroundColor(badge_color),
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -79,8 +83,8 @@ class ShiftTypeCard extends StatelessWidget {
                 children: [
                   Text(
                     shiftType.name,
-                    style: AppTheme.body_large.copyWith(
-                      color: AppTheme.on_surface_color,
+                    style: AppTheme.of(context).body_large.copyWith(
+                      color: AppTheme.of(context).on_surface_color,
                       fontWeight: FontWeight.w600,
                     ),
                     maxLines: 1,
@@ -111,9 +115,9 @@ class ShiftTypeCard extends StatelessWidget {
                 padding: const EdgeInsets.all(4),
                 onPressed: onDelete,
                 minimumSize: const Size(32, 32),
-                child: const Icon(
+                child: Icon(
                   CupertinoIcons.trash,
-                  color: AppTheme.outline_color,
+                  color: AppTheme.of(context).outline_color,
                   size: 22,
                 ),
               ),
@@ -139,13 +143,17 @@ class _ShiftTypeTimeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 14, color: AppTheme.on_surface_variant_color),
+        Icon(
+          icon,
+          size: 14,
+          color: AppTheme.of(context).on_surface_variant_color,
+        ),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
             text,
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
               fontWeight: FontWeight.w600,
               fontStyle: isItalic ? FontStyle.italic : FontStyle.normal,
             ),

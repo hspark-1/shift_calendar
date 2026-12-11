@@ -1,3 +1,5 @@
+// ignore_for_file: non_constant_identifier_names
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -77,8 +79,8 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
 
     return Container(
       height: 320,
-      decoration: const BoxDecoration(
-        color: AppTheme.surface_color,
+      decoration: BoxDecoration(
+        color: AppTheme.of(context).surface_color,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppTheme.card_radius),
         ),
@@ -93,7 +95,7 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
-                    color: AppTheme.outline_variant_color,
+                    color: AppTheme.of(context).outline_variant_color,
                     width: 0.5,
                   ),
                 ),
@@ -101,7 +103,7 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('근무 추가', style: AppTheme.heading_small),
+                  Text('근무 추가', style: AppTheme.of(context).heading_small),
                   CupertinoButton(
                     padding: EdgeInsets.zero,
                     onPressed: () => Navigator.pop(context),
@@ -117,14 +119,14 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
             Container(
               margin: const EdgeInsets.all(16),
               padding: const EdgeInsets.all(12),
-              decoration: AppTheme.cardDecoration(
-                radius: AppTheme.input_radius,
-              ),
+              decoration: AppTheme.of(
+                context,
+              ).cardDecoration(radius: AppTheme.input_radius),
               child: Row(
                 children: [
                   Text(
                     dateFormat.format(_current_date),
-                    style: AppTheme.heading_small,
+                    style: AppTheme.of(context).heading_small,
                   ),
                   const SizedBox(width: 12),
                   if (currentShift != null && shiftInfo != null) ...[
@@ -136,16 +138,16 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
                     const Spacer(),
                     Text(
                       shiftInfo.timeDisplay,
-                      style: AppTheme.body_small.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      style: AppTheme.of(context).body_small.copyWith(
+                        color: AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                   ] else ...[
                     const Spacer(),
                     Text(
                       '근무를 선택하세요',
-                      style: AppTheme.body_medium.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      style: AppTheme.of(context).body_medium.copyWith(
+                        color: AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                   ],
@@ -165,8 +167,8 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
                     const Spacer(),
                     Text(
                       '버튼을 누르면 다음 날로 자동 이동합니다',
-                      style: AppTheme.body_small.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      style: AppTheme.of(context).body_small.copyWith(
+                        color: AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                     const SizedBox(height: 8),

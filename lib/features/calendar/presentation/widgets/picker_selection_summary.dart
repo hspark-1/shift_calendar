@@ -39,22 +39,22 @@ class PickerSelectionSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value_style = AppTheme.body_large.copyWith(
+    final value_style = AppTheme.of(context).body_large.copyWith(
       fontWeight: FontWeight.w700,
-      color: AppTheme.primary_dark_color,
+      color: AppTheme.of(context).primary_dark_color,
     );
-    final action_style = AppTheme.body_large.copyWith(
-      color: AppTheme.primary_color,
+    final action_style = AppTheme.of(context).body_large.copyWith(
+      color: AppTheme.of(context).primary_color,
       fontSize: 13,
       fontWeight: FontWeight.w600,
     );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppTheme.primary_color.withValues(alpha: 0.08),
+        color: AppTheme.of(context).primary_color.withValues(alpha: 0.08),
         borderRadius: AppTheme.input_border_radius,
         border: Border.all(
-          color: AppTheme.primary_color.withValues(alpha: 0.22),
+          color: AppTheme.of(context).primary_color.withValues(alpha: 0.22),
         ),
       ),
       child: LayoutBuilder(
@@ -69,13 +69,15 @@ class PickerSelectionSummary extends StatelessWidget {
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
-                          color: AppTheme.primary_color.withValues(alpha: 0.12),
+                          color: AppTheme.of(
+                            context,
+                          ).primary_color.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
                           icon,
                           size: 21,
-                          color: AppTheme.primary_color,
+                          color: AppTheme.of(context).primary_color,
                         ),
                       ),
                     ),
@@ -95,7 +97,7 @@ class PickerSelectionSummary extends StatelessWidget {
           final action = CupertinoButton(
             minimumSize: const Size(48, 48),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            color: AppTheme.surface_color,
+            color: AppTheme.of(context).surface_color,
             borderRadius: BorderRadius.circular(AppTheme.chip_radius),
             onPressed: onAction,
             child: Text(label, style: action_style),

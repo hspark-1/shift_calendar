@@ -126,7 +126,7 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
     final bottom_safe_area = MediaQuery.paddingOf(context).bottom;
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         automaticallyImplyLeading: false,
         border: null,
@@ -135,16 +135,16 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
           minimumSize: const Size(44, 44),
           padding: EdgeInsets.zero,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Icon(
+          child: Icon(
             CupertinoIcons.chevron_back,
-            color: AppTheme.primary_dark_color,
+            color: AppTheme.of(context).primary_dark_color,
             size: 26,
           ),
         ),
         middle: Text(
           '색상 선택',
-          style: AppTheme.heading_small.copyWith(
-            color: AppTheme.on_surface_color,
+          style: AppTheme.of(context).heading_small.copyWith(
+            color: AppTheme.of(context).on_surface_color,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -155,8 +155,8 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
           onPressed: _completeSelection,
           child: Text(
             '완료',
-            style: AppTheme.body_large.copyWith(
-              color: AppTheme.primary_color,
+            style: AppTheme.of(context).body_large.copyWith(
+              color: AppTheme.of(context).primary_color,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -187,7 +187,7 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
       decoration: BoxDecoration(
         color: _selected_color,
         shape: BoxShape.circle,
-        border: Border.all(color: AppTheme.outline_variant_color),
+        border: Border.all(color: AppTheme.of(context).outline_variant_color),
       ),
     );
     final details = Column(
@@ -197,7 +197,7 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
         Text(
           '선택한 색상',
           key: const Key('shift_color_selected_label'),
-          style: AppTheme.body_medium,
+          style: AppTheme.of(context).body_medium,
         ),
         const SizedBox(height: 4),
         ConstrainedBox(
@@ -206,8 +206,8 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
           child: Text(
             _color_name,
             key: const Key('shift_color_name_label'),
-            style: AppTheme.body_large.copyWith(
-              color: AppTheme.primary_dark_color,
+            style: AppTheme.of(context).body_large.copyWith(
+              color: AppTheme.of(context).primary_dark_color,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -216,14 +216,14 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
         Text(
           '$_hex_value · 농도 $_color_intensity%',
           key: const Key('shift_color_hex_label'),
-          style: AppTheme.body_medium,
+          style: AppTheme.of(context).body_medium,
         ),
       ],
     );
     return Container(
       key: const Key('shift_color_preview_card'),
       padding: const EdgeInsets.all(16),
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < 280 ||
@@ -242,7 +242,7 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
                 key: const Key('shift_color_preview_divider'),
                 width: 1,
                 height: 56,
-                color: AppTheme.outline_variant_color,
+                color: AppTheme.of(context).outline_variant_color,
               ),
               const SizedBox(width: 16),
               Expanded(child: details),
@@ -259,8 +259,8 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
       children: [
         Text(
           '프리셋 색상',
-          style: AppTheme.body_large.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_large.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -268,7 +268,9 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
         Container(
           key: const Key('shift_color_preset_card'),
           padding: EdgeInsets.all(16),
-          decoration: AppTheme.cardDecoration(radius: AppTheme.card_radius),
+          decoration: AppTheme.of(
+            context,
+          ).cardDecoration(radius: AppTheme.card_radius),
           child: GridView.builder(
             padding: EdgeInsets.zero,
             shrinkWrap: true,
@@ -283,9 +285,10 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
             itemBuilder: (context, index) {
               final preset = _presets[index];
               final is_selected = _selected_preset_index == index;
-              final check_color = preset.color.computeLuminance() > 0.58
-                  ? AppTheme.on_surface_color
-                  : AppTheme.surface_color;
+              final check_color = AppTheme.of(context).readableForegroundColor(
+                preset.color,
+                preferred_color: CupertinoColors.white,
+              );
 
               return Semantics(
                 button: true,
@@ -307,7 +310,7 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: is_selected
-                              ? AppTheme.primary_dark_color
+                              ? AppTheme.of(context).primary_dark_color
                               : CupertinoColors.black.withValues(alpha: 0.06),
                           width: is_selected ? 3 : 1,
                         ),
@@ -332,7 +335,9 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
 
   Widget _buildCustomColorButton() {
     return Container(
-      decoration: AppTheme.cardDecoration(radius: AppTheme.card_radius),
+      decoration: AppTheme.of(
+        context,
+      ).cardDecoration(radius: AppTheme.card_radius),
       child: CupertinoButton(
         key: const Key('shift_color_custom_button'),
         minimumSize: const Size(double.infinity, 44),
@@ -344,14 +349,14 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
             Icon(
               CupertinoIcons.paintbrush,
               size: 24,
-              color: AppTheme.on_surface_variant_color,
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
             SizedBox(width: 12),
             Expanded(
               child: Text(
                 '선택한 색상 조절',
-                style: AppTheme.body_large.copyWith(
-                  color: AppTheme.on_surface_color,
+                style: AppTheme.of(context).body_large.copyWith(
+                  color: AppTheme.of(context).on_surface_color,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -359,7 +364,7 @@ class _ShiftColorPickerPageState extends State<ShiftColorPickerPage> {
             Icon(
               CupertinoIcons.chevron_right,
               size: 18,
-              color: AppTheme.outline_color,
+              color: AppTheme.of(context).outline_color,
             ),
           ],
         ),

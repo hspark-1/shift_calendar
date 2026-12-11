@@ -29,13 +29,13 @@ class NotificationItem extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: notification.isRead
-            ? AppTheme.surface_color
-            : AppTheme.primary_color.withValues(alpha: 0.08),
+            ? AppTheme.of(context).surface_color
+            : AppTheme.of(context).primary_color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(AppTheme.card_radius),
         border: Border.all(
           color: notification.isRead
-              ? AppTheme.outline_variant_color
-              : AppTheme.primary_color.withValues(alpha: 0.2),
+              ? AppTheme.of(context).outline_variant_color
+              : AppTheme.of(context).primary_color.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -45,7 +45,7 @@ class NotificationItem extends StatelessWidget {
           // 헤더: 아이콘 + 타이틀 + 시간
           Row(
             children: [
-              _buildIcon(),
+              _buildIcon(context),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -53,15 +53,15 @@ class NotificationItem extends StatelessWidget {
                   children: [
                     Text(
                       notification.title,
-                      style: AppTheme.body_medium.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: AppTheme.of(
+                        context,
+                      ).body_medium.copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       _formatTimeAgo(notification.createdAt),
-                      style: AppTheme.body_small.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      style: AppTheme.of(context).body_small.copyWith(
+                        color: AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                   ],
@@ -72,9 +72,9 @@ class NotificationItem extends StatelessWidget {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppTheme.primary_color,
+                    color: AppTheme.of(context).primary_color,
                   ),
                 ),
             ],
@@ -83,8 +83,8 @@ class NotificationItem extends StatelessWidget {
           // 본문
           Text(
             notification.body,
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_color,
             ),
           ),
           // 액션 버튼 (동적 생성)
@@ -107,50 +107,58 @@ class NotificationItem extends StatelessWidget {
     );
   }
 
-  Widget _buildIcon() {
+  Widget _buildIcon(BuildContext context) {
     IconData icon;
     Color color;
 
     switch (notification.notificationType) {
       case NotificationType.friendRequest:
         icon = CupertinoIcons.person_add;
-        color = AppTheme.primary_color;
+        color = AppTheme.of(context).primary_color;
         break;
       case NotificationType.friendAccepted:
         icon = CupertinoIcons.person_2_fill;
-        color = CupertinoColors.systemGreen;
+        color = CupertinoColors.systemGreen.resolveFrom(context);
         break;
       case NotificationType.friendRejected:
         icon = CupertinoIcons.person_badge_minus;
-        color = CupertinoColors.systemRed;
+        color = CupertinoColors.systemRed.resolveFrom(context);
         break;
       case NotificationType.groupInvitation:
         icon = CupertinoIcons.person_3_fill;
-        color = AppTheme.primary_color;
+        color = AppTheme.of(context).primary_color;
         break;
       case NotificationType.groupInvitationAccepted:
         icon = CupertinoIcons.check_mark_circled_solid;
-        color = CupertinoColors.systemGreen;
+        color = CupertinoColors.systemGreen.resolveFrom(context);
         break;
       case NotificationType.groupInvitationRejected:
       case NotificationType.groupInvitationCanceled:
         icon = CupertinoIcons.person_3;
-        color = CupertinoColors.systemGrey;
+        color = CupertinoColors.systemGrey.resolveFrom(context);
         break;
       case NotificationType.scheduleShared:
         icon = CupertinoIcons.calendar;
-        color = CupertinoColors.systemOrange;
+        color = CupertinoColors.systemOrange.resolveFrom(context);
         break;
       case NotificationType.system:
         icon = CupertinoIcons.gear;
-        color = CupertinoColors.systemGrey;
+        color = CupertinoColors.systemGrey.resolveFrom(context);
         break;
       case NotificationType.general:
         icon = CupertinoIcons.bell_fill;
-        color = CupertinoColors.systemGrey;
+        color = CupertinoColors.systemGrey.resolveFrom(context);
         break;
     }
 
+    final theme = AppTheme.of(context);
+    final icon_color = theme.is_dark
+        ? theme.readableForegroundColor(
+            color.withValues(alpha: 0.15),
+            preferred_color: color,
+            minimum_contrast_ratio: 3,
+          )
+        : color;
     return Container(
       width: 40,
       height: 40,
@@ -158,7 +166,7 @@ class NotificationItem extends StatelessWidget {
         shape: BoxShape.circle,
         color: color.withValues(alpha: 0.15),
       ),
-      child: Icon(icon, size: 20, color: color),
+      child: Icon(icon, size: 20, color: icon_color),
     );
   }
 
@@ -184,20 +192,22 @@ class NotificationItem extends StatelessWidget {
 
     switch (action.type) {
       case NotificationActionType.accept:
-        backgroundColor = AppTheme.primary_color;
-        textColor = CupertinoColors.white;
+        backgroundColor = AppTheme.of(context).primary_color;
+        textColor = AppTheme.of(context).on_primary_color;
         break;
       case NotificationActionType.reject:
-        backgroundColor = AppTheme.surface_container_color;
-        textColor = AppTheme.on_surface_color;
+        backgroundColor = AppTheme.of(context).surface_container_color;
+        textColor = AppTheme.of(context).on_surface_color;
         break;
       case NotificationActionType.navigate:
-        backgroundColor = AppTheme.primary_color.withValues(alpha: 0.15);
-        textColor = AppTheme.primary_color;
+        backgroundColor = AppTheme.of(
+          context,
+        ).primary_color.withValues(alpha: 0.15);
+        textColor = AppTheme.of(context).primary_color;
         break;
       case NotificationActionType.dismiss:
-        backgroundColor = AppTheme.surface_container_color;
-        textColor = AppTheme.on_surface_variant_color;
+        backgroundColor = AppTheme.of(context).surface_container_color;
+        textColor = AppTheme.of(context).on_surface_variant_color;
         break;
     }
 

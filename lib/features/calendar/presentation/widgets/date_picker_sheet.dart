@@ -132,14 +132,14 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
     final selected = isSameDay(day, _selected_date);
     final enabled = _canSelect(date);
     final color = !enabled
-        ? AppTheme.outline_color
+        ? AppTheme.of(context).outline_color
         : selected
-        ? AppTheme.surface_color
+        ? AppTheme.of(context).on_primary_color
         : day.weekday == DateTime.sunday
-        ? AppTheme.accent_red_color
+        ? AppTheme.of(context).accent_red_color
         : day.weekday == DateTime.saturday
-        ? AppTheme.primary_color
-        : AppTheme.on_surface_color;
+        ? AppTheme.of(context).primary_color
+        : AppTheme.of(context).on_surface_color;
     return Semantics(
       key: ValueKey('date-picker-day-${day.year}-${day.month}-${day.day}'),
       label: _formatDate(day),
@@ -152,10 +152,10 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
         margin: const EdgeInsets.all(2),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? AppTheme.primary_color : null,
+          color: selected ? AppTheme.of(context).primary_color : null,
           borderRadius: AppTheme.input_border_radius,
           border: isSameDay(day, DateTime.now()) && !selected
-              ? Border.all(color: AppTheme.primary_color)
+              ? Border.all(color: AppTheme.of(context).primary_color)
               : null,
         ),
         child: FittedBox(
@@ -164,7 +164,7 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
             '${day.day}',
             maxLines: 1,
             softWrap: false,
-            style: AppTheme.body_large.copyWith(
+            style: AppTheme.of(context).body_large.copyWith(
               color: color,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
             ),
@@ -176,9 +176,9 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
 
   Widget _buildMonthNavigation() {
     final month_label = '${_focused_date.year}년 ${_focused_date.month}월';
-    final month_style = AppTheme.body_large.copyWith(
-      fontWeight: FontWeight.w700,
-    );
+    final month_style = AppTheme.of(
+      context,
+    ).body_large.copyWith(fontWeight: FontWeight.w700);
     final painter = TextPainter(
       text: TextSpan(text: month_label, style: month_style),
       textDirection: Directionality.of(context),
@@ -188,8 +188,10 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
     painter.text = TextSpan(
       text: '오늘',
       style: MediaQuery.boldTextOf(context)
-          ? AppTheme.body_medium.copyWith(fontWeight: FontWeight.bold)
-          : AppTheme.body_medium,
+          ? AppTheme.of(
+              context,
+            ).body_medium.copyWith(fontWeight: FontWeight.bold)
+          : AppTheme.of(context).body_medium,
     );
     painter.layout();
     final today_width = math.max(48.0, painter.width.ceilToDouble() + 16);
@@ -222,10 +224,10 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
       onPressed: _canSelect(_dateOnly(DateTime.now())) ? _selectToday : null,
       child: Text(
         '오늘',
-        style: AppTheme.body_medium.copyWith(
+        style: AppTheme.of(context).body_medium.copyWith(
           color: _canSelect(_dateOnly(DateTime.now()))
-              ? AppTheme.primary_color
-              : AppTheme.outline_color,
+              ? AppTheme.of(context).primary_color
+              : AppTheme.of(context).outline_color,
         ),
       ),
     );
@@ -277,14 +279,17 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.title, style: AppTheme.heading_small),
+                        Text(
+                          widget.title,
+                          style: AppTheme.of(context).heading_small,
+                        ),
                         const SizedBox(height: 4),
                         Semantics(
                           liveRegion: true,
                           child: Text(
                             _formatDate(_selected_date),
                             key: const ValueKey('date-picker-selected-date'),
-                            style: AppTheme.body_medium,
+                            style: AppTheme.of(context).body_medium,
                           ),
                         ),
                       ],
@@ -294,10 +299,10 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
                     minimumSize: const Size(48, 48),
                     padding: EdgeInsets.zero,
                     onPressed: _cancel,
-                    child: const Icon(
+                    child: Icon(
                       CupertinoIcons.xmark,
                       semanticLabel: '날짜 선택 닫기',
-                      color: AppTheme.on_surface_variant_color,
+                      color: AppTheme.of(context).on_surface_variant_color,
                     ),
                   ),
                 ],
@@ -320,9 +325,9 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
               daysOfWeekHeight: math.max(28, media.textScaler.scale(14) + 8),
               pageAnimationEnabled: !media.disableAnimations,
               daysOfWeekStyle: DaysOfWeekStyle(
-                weekdayStyle: AppTheme.body_small,
-                weekendStyle: AppTheme.body_small.copyWith(
-                  color: AppTheme.primary_color,
+                weekdayStyle: AppTheme.of(context).body_small,
+                weekendStyle: AppTheme.of(context).body_small.copyWith(
+                  color: AppTheme.of(context).primary_color,
                 ),
               ),
               calendarStyle: const CalendarStyle(outsideDaysVisible: false),
@@ -332,12 +337,12 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
                   return Center(
                     child: Text(
                       weekdays[day.weekday - 1],
-                      style: AppTheme.body_small.copyWith(
+                      style: AppTheme.of(context).body_small.copyWith(
                         color: day.weekday == DateTime.sunday
-                            ? AppTheme.accent_red_color
+                            ? AppTheme.of(context).accent_red_color
                             : day.weekday == DateTime.saturday
-                            ? AppTheme.primary_color
-                            : AppTheme.on_surface_variant_color,
+                            ? AppTheme.of(context).primary_color
+                            : AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                   );
@@ -365,13 +370,13 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
                   horizontal: 8,
                   vertical: 12,
                 ),
-                color: AppTheme.surface_container_color,
+                color: AppTheme.of(context).surface_container_color,
                 borderRadius: AppTheme.input_border_radius,
                 onPressed: _cancel,
                 child: Text(
                   '취소',
-                  style: AppTheme.body_large.copyWith(
-                    color: AppTheme.on_surface_variant_color,
+                  style: AppTheme.of(context).body_large.copyWith(
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
               ),
@@ -386,13 +391,13 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
                   horizontal: 8,
                   vertical: 12,
                 ),
-                color: AppTheme.primary_color,
+                color: AppTheme.of(context).primary_color,
                 borderRadius: AppTheme.input_border_radius,
                 onPressed: _confirm,
                 child: Text(
                   '확인',
-                  style: AppTheme.body_large.copyWith(
-                    color: AppTheme.surface_color,
+                  style: AppTheme.of(context).body_large.copyWith(
+                    color: AppTheme.of(context).on_primary_color,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

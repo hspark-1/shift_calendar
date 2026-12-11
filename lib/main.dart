@@ -12,6 +12,9 @@ import 'package:timezone/data/latest.dart' as timezone_data;
 
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/app_appearance.dart';
+import 'core/theme/app_appearance_provider.dart';
+import 'core/theme/app_appearance_store.dart';
 import 'core/utils/korean_holidays.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 import 'features/auth/presentation/pages/profile_setup_page.dart';
@@ -70,9 +73,13 @@ void main() async {
       /* 다음 인증 시작 때도 정리한다. */
     }
   }
+  final appearance_store = AppAppearanceStore();
+  final initial_appearance = await appearance_store.load();
   runApp(
     ProviderScope(
       overrides: [
+        appAppearanceStoreProvider.overrideWithValue(appearance_store),
+        initialAppearanceProvider.overrideWithValue(initial_appearance),
         pushFirebaseEnabledProvider.overrideWithValue(firebase_enabled),
         firebase_phone_auth_service_provider.overrideWithValue(phone_auth),
       ],
@@ -122,12 +129,21 @@ class _ShiftMateAppState extends ConsumerState<ShiftMateApp>
 
   @override
   Widget build(BuildContext context) {
+    final appearance = AppConstants.dark_mode_enabled
+        ? ref.watch(appearanceProvider)
+        : AppAppearance.light;
+    final brightness = appearance.resolve(
+      MediaQuery.platformBrightnessOf(context),
+    );
     return CupertinoApp(
       navigatorKey: rootNavigatorKey,
       navigatorObservers: [rootNavigationObserver],
       title: AppConstants.app_name,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
+      theme: AppTheme.themeFor(
+        brightness,
+        high_contrast: MediaQuery.highContrastOf(context),
+      ),
       builder: (context, child) => AppUpdateGate(child: child!),
       home: const AuthWrapper(),
     );
@@ -278,7 +294,7 @@ class _SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -288,24 +304,29 @@ class _SplashScreen extends StatelessWidget {
               width: 100,
               height: 100,
               decoration: BoxDecoration(
-                color: AppTheme.primary_color,
+                color: AppTheme.of(context).primary_color,
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.primary_color.withValues(alpha: 0.12),
+                    color: AppTheme.of(
+                      context,
+                    ).primary_color.withValues(alpha: 0.12),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
                 ],
               ),
-              child: const Icon(
+              child: Icon(
                 CupertinoIcons.calendar,
                 size: 50,
-                color: CupertinoColors.white,
+                color: AppTheme.of(context).on_primary_color,
               ),
             ),
             const SizedBox(height: 24),
-            const Text(AppConstants.app_name, style: AppTheme.heading_medium),
+            Text(
+              AppConstants.app_name,
+              style: AppTheme.of(context).heading_medium,
+            ),
             const SizedBox(height: 40),
             const CupertinoActivityIndicator(),
           ],

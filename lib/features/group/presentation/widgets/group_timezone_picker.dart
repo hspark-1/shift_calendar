@@ -85,7 +85,7 @@ class _GroupTimezonePickerState extends State<GroupTimezonePicker> {
         )
         .toList();
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: const CupertinoNavigationBar(middle: Text('시간대 선택')),
       child: SafeArea(
         child: Column(
@@ -101,7 +101,7 @@ class _GroupTimezonePickerState extends State<GroupTimezonePicker> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
                 '현재 UTC 시차입니다. 서머타임에 따라 달라질 수 있어요.',
-                style: AppTheme.body_medium,
+                style: AppTheme.of(context).body_medium,
               ),
             ),
             const SizedBox(height: 8),
@@ -124,7 +124,7 @@ class _GroupTimezonePickerState extends State<GroupTimezonePicker> {
                               Expanded(
                                 child: Text(
                                   groupTimezoneLabel(name),
-                                  style: AppTheme.body_large,
+                                  style: AppTheme.of(context).body_large,
                                 ),
                               ),
                               if (name == widget.selected_timezone)

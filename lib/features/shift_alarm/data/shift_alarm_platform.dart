@@ -207,7 +207,7 @@ class IosShiftAlarmPlatform implements ShiftAlarmPlatform {
     'title': target.title,
     'group': target.group.toPlatform(),
     'index': target.index,
-    'color': target.color ?? AppTheme.primary_color.toARGB32(),
+    'color': target.color ?? AppTheme.brand_color.toARGB32(),
     'secondary': secondary,
     'legacy_title': legacy_title,
   });

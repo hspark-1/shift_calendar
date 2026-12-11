@@ -1,5 +1,34 @@
 # 작업 로그
 
+## 2026-12-08 다크 모드 설정 메뉴 표시 간소화
+
+- [DONE] (FE/UI) 화면 섹션·다크 모드 설정 행의 명칭 및 보조값 표시를 수정했다.
+  - 목적: 설정 목록에서 선택값을 숨기고 메뉴 명칭을 사용자 요청대로 간소화한다.
+  - 변경/영향(Behavior change): ‘화면 표시’ → ‘화면’, ‘화면 모드’ 행 및 팝업 제목 → ‘다크 모드 설정’. 목록 행의 현재 선택값(시스템 설정 따르기/라이트/다크) 보조 문구만 제거했다. 팝업의 세 모드·선택 체크 표시·기존 저장/전환·롤백 게이트/권한/API/DB 정책 그대로.
+  - 파일: settings_page.dart, main_tab_page_test.dart, ADR-0145/PROJECT_CONTEXT/다크모드 구현 계획/WORKLOG 및 기존 설정 라이트·다크 렌더 PNG 2장 갱신. [라이트](../output/dark_mode_preview_2026-12-08/appearance-settings-light.png) / [다크](../output/dark_mode_preview_2026-12-08/appearance-settings-dark.png).
+  - 테스트: 실제 앱의 세 모드 각각에서 목록에 선택값이 없고 팝업에만 선택값이 있는지 확인, 설정·탭 회귀 40 pass, 변경 Dart 2개 분석 진단0/포맷 변경0/diff check 통과, PNG 2장 시각 확인.
+  - 롤백: 이번 두 파일의 행/팝업 제목·보조값·테스트와 설정 PNG/문서 변경만 원복한다. 다크모드 구현과 기존 미커밋 작업/배포는 유지한다.
+
+## 2026-12-08 앱 전체 다크모드 구현
+
+- [DONE] (FE) 공용 Cupertino 의미 토큰·기기 외관 저장 및 전 화면 다크모드 적용.
+  - 목적: 승인된 다크모드 설계 적용, 기존 라이트/캘린더/저장 계약 보존.
+  - 변경/영향(Behavior change): 기존 라이트 고정 → 기기 시스템 설정 기본, 설정 → 화면 표시 → 화면 모드(시스템/라이트/다크). Riverpod 앱 전역 preference·SharedPreferences app_appearance_v1, 첫 프레임 이전 복원/오류 시 기존 선택 복귀. 모든 앱 UI가 AppTheme.of(context)의 light/dark 역할 토큰 참조, 현재 route/탭/날짜·작성 중 일정과 계정/API 요청 보존. 사용자 근무색·농도, 고정 브랜드/색상 휠 계산·알람 기본 전달색, ACL·기존 DB/API 유지. 다크 캘린더 인접 월 날짜·오늘/선택·근무점/배지 가독성 보완. Android/iOS 시작 배경 시스템 연동(사용자 강제 모드는 Flutter 첫 frame부터). WidgetKit/OS 알람 UI, 기존 배포물·운영 서버 불변.
+  - 파일: lib/core/theme의 신규 app_appearance enum/store/provider, app_theme_tokens & 기존 app_theme.dart; main.dart/AppConstants/settings 및 feature presentation·캘린더 날짜 역할/알람 고정색 참조. Android 양쪽 appearance_colors.xml/launch theme/drawable, iOS LaunchBackground.colorset/LaunchScreen.storyboard. 신규 test/core/theme/app_appearance_test.dart, 기존 main_tab_page_test.dart/widget_test.dart, 검토 PNG7개, PROJECT_CONTEXT/ADR-0145/계획서. 신규 파일 역할·의존성·사용 예 및 [렌더 증거](DARK_MODE_IMPLEMENTATION_PLAN.md#7-구현-결과-2026-12-08-adr-0145)는 계획서 실제 구현 절.
+  - 테스트: 전체 Flutter 853 pass/기존 skip1/fail0(`flutter test --no-pub --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key`), 그룹 API/P1/시간대 편집/게시판 관리 활성화 집중 106 pass, 라이트 복구 gate false 집중 20 pass. 실제 ShiftMateApp에서 기기/명시 밝기 전환, 동일 달력·route·입력 controller/선택 날짜/API 횟수 및 설정 저장을 검사; 복원/손상값/쓰기 실패·연속 선택, 팔레트 텍스트·상태 대비·고정 흰색 농도, 로그인/로그아웃 유지, 고대비·OS 반대 설정. 모의 데이터 기반 달력/상세·일정 작성·설정 PNG7개 시각 확인. Android aapt2 전체 res compile, iOS ibtool storyboard와 actool Assets.car 임시 컴파일 성공. 변경 Dart66개 정적 분석0건/포맷 및 diff 공백 검사.
+  - 롤백: `--dart-define=APP_DARK_MODE_ENABLED=false` 빌드로 라이트 고정/설정 행 숨김(저장 모드 유지); 또는 이번 UI/테마/런치 리소스/테스트/문서·검토 PNG diff만 원복한다. OS 런치 화면은 게이트와 독립적으로 시스템 모드에 맞는다. 사용자 데이터/DB/서버 롤백 불필요.
+  - 다음: iOS/Android 실제 기기의 시스템 바·키보드·앱 처음 시작/오버라이드·보조기술 인수 및 신규 APK/IPA 빌드·공개는 별도 작업. 이번 작업에서 실기기 설치/배포/버전 번호 변경은 하지 않았다.
+
+## 2026-12-08 앱 전체 다크모드 구조 분석
+
+- [DONE] (FE/설계 검토) 기존 Cupertino 디자인 시스템을 유지할 다크모드 도입 구조와 단계별 검증 계획을 수립했다.
+  - 목적: 실제 테마/색상 사용과 저장 계약을 확인하고 UI 전역 테마 설계의 영향범위를 정리한다.
+  - 변경/영향: 현재 다크 테마 미연결 및 정적 색상/스타일 참조 현황, context 기반 의미 토큰 + Riverpod/SharedPreferences, 현재 Navigator/계정 상태 유지, 사용자 근무 원본색·농도와 렌더 대비 분리, 색상 후보 및 단계별 이전/검증·롤백 계획 제안. 기존 ADR 변경·제품 변경 및 정책 확정 없음.
+  - 파일: [DARK_MODE_IMPLEMENTATION_PLAN.md](DARK_MODE_IMPLEMENTATION_PLAN.md), PROJECT_CONTEXT/WORKLOG. 신규 문서 역할/의존성/사용 예는 계획서와 PROJECT_CONTEXT에 기록했다.
+  - 검증: 기존 프로젝트 문서/스키마·가시성 다이어그램, Flutter 엔트리포인트/테마/설정/캘린더·색상 저장·네이티브 리소스 및 설치 SDK 코드 확인, 비생성 Dart149개 정적 색상 참조 조사, 후보 색쌍 WCAG 상대휘도 계산. 제품 코드 변경 없음으로 앱 실행/Flutter 테스트·렌더/실기기 검증 미수행.
+  - 롤백: 이번 분석 문서와 PROJECT_CONTEXT/WORKLOG 추가분만 원복한다. 앱/API/DB/사용자 데이터·운영 설정/배포에는 영향 없음.
+  - 다음: 사용자 확인 후 공용 테마 구조부터 단계적으로 구현하고 실제 채택 정책은 ADR에 기록한다.
+
 ## 2026-12-08 누적 변경 정리·커밋·푸시
 
 - [DONE] (FE/형상관리) develop의 누적 변경과 검토 산출물을 검증하고 커밋 대상으로 정리했다.

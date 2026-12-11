@@ -46,7 +46,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
         : const GroupInvitationState(has_loaded: true);
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: const CupertinoNavigationBar(middle: Text('알림')),
       child: AppTabBody(
         child: SafeArea(
@@ -72,16 +72,16 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               CupertinoIcons.exclamationmark_circle,
               size: 48,
-              color: AppTheme.outline_color,
+              color: AppTheme.of(context).outline_color,
             ),
             const SizedBox(height: 16),
             Text(
               getNotificationErrorMessage(state.error),
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_variant_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
               textAlign: TextAlign.center,
             ),
@@ -102,23 +102,23 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               CupertinoIcons.bell_slash,
               size: 64,
-              color: AppTheme.outline_variant_color,
+              color: AppTheme.of(context).outline_variant_color,
             ),
             const SizedBox(height: 16),
             Text(
               '알림이 없습니다',
-              style: AppTheme.body_large.copyWith(
-                color: AppTheme.on_surface_color,
+              style: AppTheme.of(context).body_large.copyWith(
+                color: AppTheme.of(context).on_surface_color,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               '새로운 알림이 오면 여기에 표시됩니다',
-              style: AppTheme.body_small.copyWith(
-                color: AppTheme.on_surface_variant_color,
+              style: AppTheme.of(context).body_small.copyWith(
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
             ),
           ],
@@ -198,8 +198,8 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
       child: Center(
         child: Text(
           '모든 알림을 확인했습니다',
-          style: AppTheme.body_small.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_small.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
           ),
         ),
       ),

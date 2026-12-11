@@ -54,11 +54,11 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
     final state = ref.watch(friendListProvider);
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         // 친구/그룹 목록을 전환하거나 스크롤해도 같은 헤더 배경을 유지한다.
         automaticBackgroundVisibility: false,
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         border: null,
         middle: Text(
           _selected_section == FriendTabSection.friends ? '친구' : '그룹 방',
@@ -153,16 +153,16 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
     if (state.error != null && state.friends.isEmpty) {
       return SliverCenteredBody(
         children: [
-          const Icon(
+          Icon(
             CupertinoIcons.exclamationmark_circle,
             size: 48,
-            color: AppTheme.outline_color,
+            color: AppTheme.of(context).outline_color,
           ),
           const SizedBox(height: 16),
           Text(
             getErrorMessage(state.error),
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
             textAlign: TextAlign.center,
           ),
@@ -179,25 +179,25 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
     if (state.friends.isEmpty) {
       return SliverCenteredBody(
         children: [
-          const Icon(
+          Icon(
             CupertinoIcons.person_2,
             size: 64,
-            color: AppTheme.outline_variant_color,
+            color: AppTheme.of(context).outline_variant_color,
           ),
           const SizedBox(height: 16),
           Text(
             '아직 친구가 없습니다',
             textAlign: TextAlign.center,
-            style: AppTheme.body_large.copyWith(
-              color: AppTheme.on_surface_color,
-            ),
+            style: AppTheme.of(
+              context,
+            ).body_large.copyWith(color: AppTheme.of(context).on_surface_color),
           ),
           const SizedBox(height: 8),
           Text(
             '친구를 추가하여 일정을 공유해보세요',
             textAlign: TextAlign.center,
-            style: AppTheme.body_small.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_small.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
           const SizedBox(height: 24),
@@ -250,7 +250,7 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
                   onTap: _navigateToGroupPreview,
                   child: Container(
                     padding: const EdgeInsets.all(16),
-                    decoration: AppTheme.cardDecoration(),
+                    decoration: AppTheme.of(context).cardDecoration(),
                     child: Row(
                       children: [
                         _buildGroupRoomAvatars(),
@@ -265,9 +265,10 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
                                     child: Text(
                                       '우리 병동',
                                       overflow: TextOverflow.ellipsis,
-                                      style: AppTheme.body_medium.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                      style: AppTheme.of(context).body_medium
+                                          .copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -277,20 +278,23 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppTheme.primary_color.withValues(
-                                        alpha: 0.08,
-                                      ),
+                                      color: AppTheme.of(
+                                        context,
+                                      ).primary_color.withValues(alpha: 0.08),
                                       borderRadius: BorderRadius.circular(
                                         AppTheme.chip_radius,
                                       ),
                                     ),
                                     child: Text(
                                       '미리보기',
-                                      style: AppTheme.body_small.copyWith(
-                                        color: AppTheme.primary_dark_color,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                      style: AppTheme.of(context).body_small
+                                          .copyWith(
+                                            color: AppTheme.of(
+                                              context,
+                                            ).primary_dark_color,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
                                   ),
                                 ],
@@ -299,18 +303,20 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
                               Text(
                                 '${group_preview_members.length}명 · '
                                 '그룹 캘린더',
-                                style: AppTheme.body_small.copyWith(
-                                  color: AppTheme.on_surface_variant_color,
+                                style: AppTheme.of(context).body_small.copyWith(
+                                  color: AppTheme.of(
+                                    context,
+                                  ).on_surface_variant_color,
                                 ),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(
+                        Icon(
                           CupertinoIcons.chevron_forward,
                           size: 16,
-                          color: AppTheme.outline_variant_color,
+                          color: AppTheme.of(context).outline_variant_color,
                         ),
                       ],
                     ),
@@ -378,12 +384,18 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
                 decoration: BoxDecoration(
                   color: group_preview_members[index].color,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.surface_color, width: 2),
+                  border: Border.all(
+                    color: AppTheme.of(context).surface_color,
+                    width: 2,
+                  ),
                 ),
                 child: Text(
                   group_preview_members[index].initial,
-                  style: const TextStyle(
-                    color: AppTheme.surface_color,
+                  style: TextStyle(
+                    color: AppTheme.of(context).readableForegroundColor(
+                      group_preview_members[index].color,
+                      preferred_color: CupertinoColors.white,
+                    ),
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),

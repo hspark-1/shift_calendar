@@ -245,11 +245,11 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
     );
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         // 달력 아래 일정 목록의 스크롤과 헤더 배경을 분리한다.
         automaticBackgroundVisibility: false,
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         border: null,
         middle: Text(_friend.name),
         trailing: CupertinoButton(
@@ -303,7 +303,7 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
           final work_shift = _getWorkShiftForDay(date);
           final events = _getEventsForDay(date);
           return CalendarDayPresentation(
-            date_color: _getCalendarDateColor(date),
+            date_role: _getCalendarDateRole(date),
             events: [
               for (final event in events)
                 CalendarEventPresentation(
@@ -311,7 +311,7 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
                   title: event.title,
                   start_at: event.startAt,
                   end_at: event.endAt,
-                  color: AppTheme.primary_color,
+                  color: AppTheme.of(context).primary_color,
                 ),
             ],
             indicator: work_shift == null
@@ -345,14 +345,14 @@ class _FriendCalendarPageState extends ConsumerState<FriendCalendarPage> {
     );
   }
 
-  Color _getCalendarDateColor(DateTime date) {
+  CalendarDateRole _getCalendarDateRole(DateTime date) {
     if (_isHoliday(date) || date.weekday == DateTime.sunday) {
-      return AppTheme.accent_red_color;
+      return CalendarDateRole.holiday;
     }
     if (date.weekday == DateTime.saturday) {
-      return AppTheme.primary_color;
+      return CalendarDateRole.saturday;
     }
-    return AppTheme.on_surface_color;
+    return CalendarDateRole.weekday;
   }
 
   Widget _buildSelectedDaySchedule({bool is_content_hidden = false}) {

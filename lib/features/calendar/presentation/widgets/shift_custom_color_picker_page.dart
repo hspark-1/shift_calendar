@@ -305,11 +305,11 @@ class _ShiftCustomColorPickerPageState
     return PopScope(
       canPop: !_is_completing,
       child: CupertinoPageScaffold(
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         navigationBar: CupertinoNavigationBar(
           automaticallyImplyLeading: false,
           automaticBackgroundVisibility: false,
-          backgroundColor: AppTheme.background_color,
+          backgroundColor: AppTheme.of(context).background_color,
           border: null,
           leading: CupertinoButton(
             key: const Key('shift_custom_color_back_button'),
@@ -318,16 +318,16 @@ class _ShiftCustomColorPickerPageState
             onPressed: _is_completing
                 ? null
                 : () => Navigator.of(context).pop(),
-            child: const Icon(
+            child: Icon(
               CupertinoIcons.chevron_back,
-              color: AppTheme.primary_dark_color,
+              color: AppTheme.of(context).primary_dark_color,
               size: 26,
             ),
           ),
           middle: Text(
             '커스텀 색상 선택',
-            style: AppTheme.heading_small.copyWith(
-              color: AppTheme.on_surface_color,
+            style: AppTheme.of(context).heading_small.copyWith(
+              color: AppTheme.of(context).on_surface_color,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -340,8 +340,8 @@ class _ShiftCustomColorPickerPageState
                 ? const CupertinoActivityIndicator(radius: 8)
                 : Text(
                     '완료',
-                    style: AppTheme.body_large.copyWith(
-                      color: AppTheme.primary_color,
+                    style: AppTheme.of(context).body_large.copyWith(
+                      color: AppTheme.of(context).primary_color,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -372,7 +372,7 @@ class _ShiftCustomColorPickerPageState
                             16,
                             bottom_safe_area + 24,
                           ),
-                          decoration: AppTheme.cardDecoration(),
+                          decoration: AppTheme.of(context).cardDecoration(),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(
                               AppTheme.card_radius,
@@ -412,18 +412,18 @@ class _ShiftCustomColorPickerPageState
 
   Widget _buildPreviewSection({required bool compact}) {
     final details = [
-      const Text('적용될 색상', style: AppTheme.body_medium),
+      Text('적용될 색상', style: AppTheme.of(context).body_medium),
       if (!compact) const SizedBox(height: 4),
       Text(
         '#${_storageValueForColor(_selected_color)}',
         key: const Key('shift_custom_color_final_hex'),
-        style: AppTheme.body_large,
+        style: AppTheme.of(context).body_large,
       ),
     ];
     return Container(
       key: const Key('shift_custom_color_preview_card'),
       padding: EdgeInsets.all(compact ? 12 : 16),
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Row(
         children: [
           Container(
@@ -433,7 +433,9 @@ class _ShiftCustomColorPickerPageState
             decoration: BoxDecoration(
               color: _selected_color,
               borderRadius: BorderRadius.circular(AppTheme.input_radius),
-              border: Border.all(color: AppTheme.outline_variant_color),
+              border: Border.all(
+                color: AppTheme.of(context).outline_variant_color,
+              ),
             ),
           ),
           const SizedBox(width: 16),
@@ -467,20 +469,26 @@ class _ShiftCustomColorPickerPageState
             children: [
               Text(
                 '기준 색상',
-                style: AppTheme.body_large.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTheme.of(
+                  context,
+                ).body_large.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 12),
               _buildHexSection(),
               const SizedBox(height: 20),
               Center(child: _buildColorWheel(wheel_size)),
               const SizedBox(height: 20),
-              Container(height: 1, color: AppTheme.outline_variant_color),
+              Container(
+                height: 1,
+                color: AppTheme.of(context).outline_variant_color,
+              ),
               const SizedBox(height: 8),
               _buildRgbControls(),
               const SizedBox(height: 16),
-              Container(height: 1, color: AppTheme.outline_variant_color),
+              Container(
+                height: 1,
+                color: AppTheme.of(context).outline_variant_color,
+              ),
               const SizedBox(height: 16),
               _buildColorIntensityControls(),
             ],
@@ -543,7 +551,10 @@ class _ShiftCustomColorPickerPageState
                   decoration: BoxDecoration(
                     color: _base_color,
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.surface_color, width: 2),
+                    border: Border.all(
+                      color: AppTheme.of(context).surface_color,
+                      width: 2,
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: CupertinoColors.black.withValues(alpha: 0.18),
@@ -567,8 +578,8 @@ class _ShiftCustomColorPickerPageState
       children: [
         Text(
           'HEX 코드',
-          style: AppTheme.body_medium.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_medium.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -576,12 +587,12 @@ class _ShiftCustomColorPickerPageState
         Container(
           constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
-            color: AppTheme.surface_container_low_color,
+            color: AppTheme.of(context).surface_container_low_color,
             borderRadius: BorderRadius.circular(AppTheme.input_radius),
             border: Border.all(
               color: _hex_focus_node.hasFocus
-                  ? AppTheme.primary_color
-                  : AppTheme.outline_variant_color,
+                  ? AppTheme.of(context).primary_color
+                  : AppTheme.of(context).control_outline_color,
               width: _hex_focus_node.hasFocus ? 1.5 : 1,
             ),
           ),
@@ -590,8 +601,8 @@ class _ShiftCustomColorPickerPageState
               SizedBox(width: 16),
               Text(
                 '#',
-                style: AppTheme.body_medium.copyWith(
-                  color: AppTheme.outline_color,
+                style: AppTheme.of(context).body_medium.copyWith(
+                  color: AppTheme.of(context).outline_color,
                   fontFamily: AppTheme.default_font_family,
                 ),
               ),
@@ -610,8 +621,8 @@ class _ShiftCustomColorPickerPageState
                     LengthLimitingTextInputFormatter(6),
                     const _UpperCaseTextFormatter(),
                   ],
-                  style: AppTheme.body_large.copyWith(
-                    color: AppTheme.on_surface_color,
+                  style: AppTheme.of(context).body_large.copyWith(
+                    color: AppTheme.of(context).on_surface_color,
                     fontFamily: AppTheme.default_font_family,
                     fontWeight: FontWeight.w500,
                   ),
@@ -630,8 +641,8 @@ class _ShiftCustomColorPickerPageState
           const SizedBox(height: 8),
           Text(
             _hex_error!,
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.accent_red_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).accent_red_color,
             ),
           ),
         ],
@@ -691,7 +702,9 @@ class _ShiftCustomColorPickerPageState
         ExcludeSemantics(
           child: Text(
             channel_letter,
-            style: AppTheme.body_large.copyWith(fontWeight: FontWeight.w600),
+            style: AppTheme.of(
+              context,
+            ).body_large.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         const SizedBox(width: 8),
@@ -705,7 +718,7 @@ class _ShiftCustomColorPickerPageState
                 value: value.toDouble(),
                 min: 0,
                 max: 255,
-                activeColor: AppTheme.primary_color,
+                activeColor: AppTheme.of(context).primary_color,
                 onChanged: (next_value) => onChanged(next_value.round()),
               ),
             ),
@@ -719,7 +732,7 @@ class _ShiftCustomColorPickerPageState
               '$value',
               key: Key('shift_custom_color_${channel}_value'),
               textAlign: TextAlign.end,
-              style: AppTheme.body_large,
+              style: AppTheme.of(context).body_large,
             ),
           ),
         ),
@@ -736,21 +749,21 @@ class _ShiftCustomColorPickerPageState
             Expanded(
               child: Text(
                 '색상 농도',
-                style: AppTheme.body_large.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTheme.of(
+                  context,
+                ).body_large.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(width: 8),
             Text(
               '$_color_intensity%',
               key: const Key('shift_color_intensity_label'),
-              style: AppTheme.body_large,
+              style: AppTheme.of(context).body_large,
             ),
           ],
         ),
         const SizedBox(height: 4),
-        const Text('기준 색상에 흰색을 섞어 옅게 조절해요.', style: AppTheme.body_medium),
+        Text('기준 색상에 흰색을 섞어 옅게 조절해요.', style: AppTheme.of(context).body_medium),
         LayoutBuilder(
           builder: (context, constraints) {
             void updateFromPosition(Offset position) {
@@ -782,7 +795,7 @@ class _ShiftCustomColorPickerPageState
                       key: const Key('shift_color_intensity_slider'),
                       value: _color_intensity / 100,
                       divisions: 100,
-                      activeColor: AppTheme.primary_color,
+                      activeColor: AppTheme.of(context).primary_color,
                       onChanged: (value) => setState(
                         () => _color_intensity = (value * 100).round(),
                       ),
@@ -793,11 +806,11 @@ class _ShiftCustomColorPickerPageState
             );
           },
         ),
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('옅게', style: AppTheme.body_medium),
-            Text('짙게', style: AppTheme.body_medium),
+            Text('옅게', style: AppTheme.of(context).body_medium),
+            Text('짙게', style: AppTheme.of(context).body_medium),
           ],
         ),
       ],
@@ -810,8 +823,8 @@ class _ShiftCustomColorPickerPageState
       children: [
         Text(
           '최근 사용한 색상',
-          style: AppTheme.body_large.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_large.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -832,8 +845,8 @@ class _ShiftCustomColorPickerPageState
               child: Text(
                 '아직 사용한 색상이 없습니다.',
                 key: const Key('shift_custom_color_recent_empty'),
-                style: AppTheme.body_medium.copyWith(
-                  color: AppTheme.on_surface_variant_color,
+                style: AppTheme.of(context).body_medium.copyWith(
+                  color: AppTheme.of(context).on_surface_variant_color,
                 ),
               ),
             ),
@@ -864,7 +877,7 @@ class _ShiftCustomColorPickerPageState
                           AppTheme.input_radius,
                         ),
                         border: Border.all(
-                          color: AppTheme.outline_variant_color,
+                          color: AppTheme.of(context).outline_variant_color,
                         ),
                       ),
                       child:
@@ -946,8 +959,8 @@ class _ColorWheelPainter extends CustomPainter {
 
     paint.shader = RadialGradient(
       colors: [
-        AppTheme.surface_color,
-        AppTheme.surface_color.withValues(alpha: 0),
+        CupertinoColors.white,
+        CupertinoColors.white.withValues(alpha: 0),
       ],
     ).createShader(bounds);
     canvas.drawCircle(center, radius, paint);

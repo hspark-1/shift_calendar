@@ -47,7 +47,7 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
         ref.watch(authProvider).user?.timezone ?? AppConstants.default_timezone;
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         middle: const Text('그룹 만들기'),
         trailing: CupertinoButton(
@@ -76,15 +76,15 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
                     textInputAction: TextInputAction.done,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppTheme.surface_container_low_color,
+                      color: AppTheme.of(context).surface_container_low_color,
                       borderRadius: BorderRadius.circular(AppTheme.radius_md),
                     ),
                   ),
                   const SizedBox(height: AppTheme.spacing_sm),
                   Text(
                     '시간대 · $timezone',
-                    style: AppTheme.body_small.copyWith(
-                      color: AppTheme.on_surface_variant_color,
+                    style: AppTheme.of(context).body_small.copyWith(
+                      color: AppTheme.of(context).on_surface_variant_color,
                     ),
                   ),
                 ],
@@ -114,8 +114,8 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
         child: Text(
           '초대할 친구가 없습니다. 그룹은 먼저 만들 수 있습니다.',
           textAlign: TextAlign.center,
-          style: AppTheme.body_small.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_small.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
           ),
         ),
       );
@@ -149,8 +149,8 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
           Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(
-              color: AppTheme.surface_container_color,
+            decoration: BoxDecoration(
+              color: AppTheme.of(context).surface_container_color,
               shape: BoxShape.circle,
             ),
             child: ExcludeSemantics(
@@ -168,8 +168,8 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
           Expanded(
             child: Text(
               friend.name,
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).on_surface_color,
               ),
             ),
           ),
@@ -178,8 +178,8 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
                 ? CupertinoIcons.check_mark_circled_solid
                 : CupertinoIcons.circle,
             color: selected
-                ? AppTheme.primary_color
-                : AppTheme.outline_variant_color,
+                ? AppTheme.of(context).primary_color
+                : AppTheme.of(context).outline_variant_color,
           ),
         ],
       ),
@@ -237,13 +237,15 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppTheme.spacing_md),
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             title,
-            style: AppTheme.body_medium.copyWith(fontWeight: FontWeight.w700),
+            style: AppTheme.of(
+              context,
+            ).body_medium.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppTheme.spacing_md),
           child,

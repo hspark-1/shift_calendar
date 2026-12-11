@@ -192,8 +192,8 @@ class _SupportBoardHomeState extends ConsumerState<_SupportBoardHome> {
                   )
                 : Text(
                     '이용 규칙 보기',
-                    style: AppTheme.body_medium.copyWith(
-                      color: AppTheme.primary_dark_color,
+                    style: AppTheme.of(context).body_medium.copyWith(
+                      color: AppTheme.of(context).primary_dark_color,
                       decoration: TextDecoration.underline,
                     ),
                   ),
@@ -238,9 +238,9 @@ class _SupportBoardHomeState extends ConsumerState<_SupportBoardHome> {
                       children: [
                         Semantics(
                           header: true,
-                          child: const Text(
+                          child: Text(
                             '문의 게시판',
-                            style: AppTheme.heading_large,
+                            style: AppTheme.of(context).heading_large,
                           ),
                         ),
                         if (header_actions.isNotEmpty)
@@ -282,8 +282,11 @@ class _SupportBoardHomeState extends ConsumerState<_SupportBoardHome> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Flexible(
-                          child: Text('문의 유형', style: AppTheme.body_medium),
+                        Flexible(
+                          child: Text(
+                            '문의 유형',
+                            style: AppTheme.of(context).body_medium,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Flexible(
@@ -375,16 +378,16 @@ class _BoardTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected
-        ? AppTheme.primary_dark_color
-        : AppTheme.on_surface_variant_color;
+        ? AppTheme.of(context).primary_dark_color
+        : AppTheme.of(context).on_surface_variant_color;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
             width: 2,
             color: selected
-                ? AppTheme.primary_color
-                : AppTheme.surface_container_high_color,
+                ? AppTheme.of(context).primary_color
+                : AppTheme.of(context).surface_container_high_color,
           ),
         ),
       ),
@@ -403,7 +406,7 @@ class _BoardTab extends StatelessWidget {
                 child: Text(
                   label,
                   textAlign: TextAlign.center,
-                  style: AppTheme.body_large.copyWith(
+                  style: AppTheme.of(context).body_large.copyWith(
                     color: color,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -431,13 +434,17 @@ class _BoardEmpty extends StatelessWidget {
         children: [
           ExcludeSemantics(
             child: DecoratedBox(
-              decoration: const BoxDecoration(
-                color: support_accent_surface,
+              decoration: BoxDecoration(
+                color: AppTheme.of(context).info_container_color,
                 shape: BoxShape.circle,
               ),
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: Icon(icon, size: 24, color: AppTheme.primary_dark_color),
+                child: Icon(
+                  icon,
+                  size: 24,
+                  color: AppTheme.of(context).primary_dark_color,
+                ),
               ),
             ),
           ),
@@ -445,7 +452,9 @@ class _BoardEmpty extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: AppTheme.body_large.copyWith(fontWeight: FontWeight.w700),
+            style: AppTheme.of(
+              context,
+            ).body_large.copyWith(fontWeight: FontWeight.w700),
           ),
         ],
       ),

@@ -31,7 +31,7 @@ class _ReceivedGroupInvitationsPageState
   Widget build(BuildContext context) {
     final state = ref.watch(receivedGroupInvitationsProvider);
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: const CupertinoNavigationBar(middle: Text('받은 그룹 초대')),
       child: AppTabBody(child: SafeArea(child: _buildBody(state))),
     );
@@ -63,8 +63,8 @@ class _ReceivedGroupInvitationsPageState
       return Center(
         child: Text(
           '대기 중인 그룹 초대가 없습니다',
-          style: AppTheme.body_medium.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_medium.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
           ),
         ),
       );
@@ -159,25 +159,27 @@ class _InvitationCard extends StatelessWidget {
     return Container(
       key: ValueKey('group-invitation-${invitation.invitation_id}'),
       padding: const EdgeInsets.all(AppTheme.spacing_md),
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             invitation.group.name,
-            style: AppTheme.body_large.copyWith(fontWeight: FontWeight.w700),
+            style: AppTheme.of(
+              context,
+            ).body_large.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
             '${invitation.inviter.name}님이 초대했습니다 · '
             '${invitation.group.member_count}명',
-            style: AppTheme.body_small.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_small.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
           if (invitation.message != null) ...[
             const SizedBox(height: AppTheme.spacing_sm),
-            Text(invitation.message!, style: AppTheme.body_medium),
+            Text(invitation.message!, style: AppTheme.of(context).body_medium),
           ],
           const SizedBox(height: AppTheme.spacing_md),
           if (is_processing)
@@ -190,12 +192,12 @@ class _InvitationCard extends StatelessWidget {
                     key: ValueKey(
                       'group-invitation-reject-${invitation.invitation_id}',
                     ),
-                    color: AppTheme.surface_container_color,
+                    color: AppTheme.of(context).surface_container_color,
                     onPressed: onReject,
                     child: Text(
                       '거절',
-                      style: AppTheme.body_medium.copyWith(
-                        color: AppTheme.on_surface_color,
+                      style: AppTheme.of(context).body_medium.copyWith(
+                        color: AppTheme.of(context).on_surface_color,
                       ),
                     ),
                   ),

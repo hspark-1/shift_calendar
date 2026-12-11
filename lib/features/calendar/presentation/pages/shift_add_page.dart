@@ -184,10 +184,10 @@ class _ShiftAddPageState extends ConsumerState<ShiftAddPage> {
           CupertinoButton(
             padding: EdgeInsets.zero,
             onPressed: _goToPreviousMonth,
-            child: const Icon(
+            child: Icon(
               CupertinoIcons.chevron_left,
               size: 20,
-              color: AppTheme.on_surface_color,
+              color: AppTheme.of(context).on_surface_color,
             ),
           ),
           // 년/월 표시 및 선택 버튼
@@ -196,18 +196,18 @@ class _ShiftAddPageState extends ConsumerState<ShiftAddPage> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(yearMonth, style: AppTheme.heading_medium),
+                Text(yearMonth, style: AppTheme.of(context).heading_medium),
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: AppTheme.surface_container_low_color,
+                    color: AppTheme.of(context).surface_container_low_color,
                     borderRadius: BorderRadius.circular(AppTheme.radius_md),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     CupertinoIcons.chevron_down,
                     size: 12,
-                    color: AppTheme.on_surface_variant_color,
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
               ],
@@ -217,10 +217,10 @@ class _ShiftAddPageState extends ConsumerState<ShiftAddPage> {
           CupertinoButton(
             padding: EdgeInsets.zero,
             onPressed: _goToNextMonth,
-            child: const Icon(
+            child: Icon(
               CupertinoIcons.chevron_right,
               size: 20,
-              color: AppTheme.on_surface_color,
+              color: AppTheme.of(context).on_surface_color,
             ),
           ),
           const Spacer(),
@@ -231,9 +231,9 @@ class _ShiftAddPageState extends ConsumerState<ShiftAddPage> {
               // 현재 선택된 날짜에서 연속 입력 시작
               // 이미 연속 입력 모드이므로 별도 동작 없음
             },
-            child: const Icon(
+            child: Icon(
               CupertinoIcons.add,
-              color: AppTheme.primary_color,
+              color: AppTheme.of(context).primary_color,
             ),
           ),
         ],
@@ -253,38 +253,42 @@ class _ShiftAddPageState extends ConsumerState<ShiftAddPage> {
       daysOfWeekHeight: 32,
       rowHeight: 48,
       daysOfWeekStyle: DaysOfWeekStyle(
-        weekdayStyle: AppTheme.body_small.copyWith(
-          color: AppTheme.on_surface_color,
+        weekdayStyle: AppTheme.of(context).body_small.copyWith(
+          color: AppTheme.of(context).on_surface_color,
           fontWeight: FontWeight.w600,
         ),
-        weekendStyle: AppTheme.body_small.copyWith(
-          color: CupertinoColors.systemRed,
+        weekendStyle: AppTheme.of(context).body_small.copyWith(
+          color: CupertinoColors.systemRed.resolveFrom(context),
           fontWeight: FontWeight.w600,
         ),
       ),
       calendarStyle: CalendarStyle(
         outsideDaysVisible: true,
         outsideTextStyle: TextStyle(
-          color: AppTheme.on_surface_color.withValues(alpha: 0.25),
+          color: AppTheme.of(context).on_surface_color.withValues(alpha: 0.25),
         ),
         todayDecoration: BoxDecoration(
-          color: AppTheme.primary_color.withValues(alpha: 0.25),
+          color: AppTheme.of(context).primary_color.withValues(alpha: 0.25),
           shape: BoxShape.circle,
         ),
-        todayTextStyle: const TextStyle(
-          color: AppTheme.primary_color,
+        todayTextStyle: TextStyle(
+          color: AppTheme.of(context).primary_color,
           fontWeight: FontWeight.bold,
         ),
-        selectedDecoration: const BoxDecoration(
-          color: AppTheme.primary_color,
+        selectedDecoration: BoxDecoration(
+          color: AppTheme.of(context).primary_color,
           shape: BoxShape.circle,
         ),
-        selectedTextStyle: const TextStyle(
-          color: CupertinoColors.white,
+        selectedTextStyle: TextStyle(
+          color: AppTheme.of(context).on_primary_color,
           fontWeight: FontWeight.bold,
         ),
-        weekendTextStyle: const TextStyle(color: CupertinoColors.systemRed),
-        defaultTextStyle: const TextStyle(color: AppTheme.on_surface_color),
+        weekendTextStyle: TextStyle(
+          color: CupertinoColors.systemRed.resolveFrom(context),
+        ),
+        defaultTextStyle: TextStyle(
+          color: AppTheme.of(context).on_surface_color,
+        ),
       ),
       selectedDayPredicate: (day) {
         return isSameDay(_selected_day, day);
@@ -325,26 +329,31 @@ class _ShiftAddPageState extends ConsumerState<ShiftAddPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(12),
-      decoration: AppTheme.cardDecoration(radius: AppTheme.input_radius),
+      decoration: AppTheme.of(
+        context,
+      ).cardDecoration(radius: AppTheme.input_radius),
       child: Row(
         children: [
-          Text(dateFormat.format(_selected_day), style: AppTheme.heading_small),
+          Text(
+            dateFormat.format(_selected_day),
+            style: AppTheme.of(context).heading_small,
+          ),
           const SizedBox(width: 12),
           if (currentShift != null && shiftInfo != null) ...[
             ShiftBadge(shift_type: currentShift, size: 20, show_label: true),
             const Spacer(),
             Text(
               shiftInfo.timeDisplay,
-              style: AppTheme.body_small.copyWith(
-                color: AppTheme.on_surface_variant_color,
+              style: AppTheme.of(context).body_small.copyWith(
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
             ),
           ] else ...[
             const Spacer(),
             Text(
               '근무를 선택하세요',
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_variant_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
             ),
           ],
@@ -358,13 +367,13 @@ class _ShiftAddPageState extends ConsumerState<ShiftAddPage> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.symmetric(vertical: 20),
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Column(
         children: [
           Text(
             '근무 유형 선택',
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
           const SizedBox(height: 16),
@@ -375,8 +384,8 @@ class _ShiftAddPageState extends ConsumerState<ShiftAddPage> {
           const SizedBox(height: 12),
           Text(
             '버튼을 누르면 다음 날로 자동 이동합니다',
-            style: AppTheme.body_small.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_small.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
         ],

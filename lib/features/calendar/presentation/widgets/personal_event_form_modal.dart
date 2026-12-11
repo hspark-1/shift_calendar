@@ -226,8 +226,10 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
       text: TextSpan(
         text: value,
         style: MediaQuery.boldTextOf(context)
-            ? AppTheme.body_large.copyWith(fontWeight: FontWeight.bold)
-            : AppTheme.body_large,
+            ? AppTheme.of(
+                context,
+              ).body_large.copyWith(fontWeight: FontWeight.bold)
+            : AppTheme.of(context).body_large,
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
@@ -584,7 +586,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                 key: const Key('personal-event-sheet'),
                 height: sheet_height,
                 child: ColoredBox(
-                  color: AppTheme.surface_color,
+                  color: AppTheme.of(context).surface_color,
                   child: Column(
                     children: [
                       _buildSheetHeader(),
@@ -682,7 +684,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
             width: 36,
             height: 4,
             decoration: BoxDecoration(
-              color: AppTheme.outline_variant_color,
+              color: AppTheme.of(context).outline_variant_color,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -696,7 +698,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                 child: Text(
                   widget.initial_event == null ? '개인 일정 추가' : '개인 일정 수정',
                   textAlign: TextAlign.center,
-                  style: AppTheme.body_large.copyWith(
+                  style: AppTheme.of(context).body_large.copyWith(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
                   ),
@@ -709,10 +711,10 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                 onPressed: _is_saving ? null : _requestLeave,
                 child: Semantics(
                   label: widget.initial_event == null ? '일정 추가 닫기' : '일정 수정 닫기',
-                  child: const Icon(
+                  child: Icon(
                     CupertinoIcons.xmark,
                     size: 20,
-                    color: AppTheme.on_surface_variant_color,
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
               ),
@@ -729,8 +731,8 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
     children: [
       Text(
         '일정 제목',
-        style: AppTheme.body_medium.copyWith(
-          color: AppTheme.on_surface_variant_color,
+        style: AppTheme.of(context).body_medium.copyWith(
+          color: AppTheme.of(context).on_surface_variant_color,
         ),
       ),
       const SizedBox(height: 4),
@@ -750,7 +752,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
   );
 
   Widget _buildDivider() =>
-      Container(height: 0.5, color: AppTheme.outline_variant_color);
+      Container(height: 0.5, color: AppTheme.of(context).outline_variant_color);
 
   Widget _buildTimeSection() => Column(
     key: _time_key,
@@ -758,14 +760,14 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
     children: [
       Text(
         '날짜와 시간',
-        style: AppTheme.body_medium.copyWith(
-          color: AppTheme.on_surface_variant_color,
+        style: AppTheme.of(context).body_medium.copyWith(
+          color: AppTheme.of(context).on_surface_variant_color,
         ),
       ),
       const SizedBox(height: 8),
       Row(
         children: [
-          Expanded(child: Text('종일', style: AppTheme.body_large)),
+          Expanded(child: Text('종일', style: AppTheme.of(context).body_large)),
           CupertinoSwitch(
             key: const Key('personal-event-all-day'),
             value: _all_day,
@@ -830,8 +832,8 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
         final inline_values = constraints.maxWidth >= values_width;
         final label_widget = Text(
           label,
-          style: AppTheme.body_large.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_large.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
           ),
         );
         final values = inline_values
@@ -879,13 +881,13 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
       key: key,
       minimumSize: const Size(48, 48),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      color: filled ? AppTheme.surface_container_low_color : null,
+      color: filled ? AppTheme.of(context).surface_container_low_color : null,
       borderRadius: AppTheme.input_border_radius,
       onPressed: on_pressed,
       child: Text(
         value,
         textAlign: TextAlign.center,
-        style: AppTheme.body_large,
+        style: AppTheme.of(context).body_large,
       ),
     ),
   );
@@ -899,27 +901,27 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
       children: [
         Text(
           '공개 범위',
-          style: AppTheme.body_medium.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_medium.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
           ),
         ),
         const SizedBox(height: 12),
         CupertinoSlidingSegmentedControl<bool>(
           key: const Key('personal-event-visibility-mode'),
           groupValue: _is_private,
-          backgroundColor: AppTheme.surface_container_low_color,
-          thumbColor: AppTheme.surface_color,
+          backgroundColor: AppTheme.of(context).surface_container_low_color,
+          thumbColor: AppTheme.of(context).surface_color,
           padding: const EdgeInsets.all(4),
           children: {
             false: Padding(
               key: const Key('event-visibility-friends'),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              child: Text('친구에게 공개', style: AppTheme.body_large),
+              child: Text('친구에게 공개', style: AppTheme.of(context).body_large),
             ),
             true: Padding(
               key: const Key('event-visibility-private'),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              child: Text('나만 보기', style: AppTheme.body_large),
+              child: Text('나만 보기', style: AppTheme.of(context).body_large),
             ),
           },
           onValueChanged: (value) {
@@ -942,8 +944,8 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
           liveRegion: true,
           child: Text(
             _visibility_description,
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
         ),
@@ -951,8 +953,8 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
           const SizedBox(height: 8),
           Text(
             '기존 레벨 0 일정은 저장할 때 레벨 1 이상으로 변경돼요.',
-            style: AppTheme.body_small.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_small.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
         ],
@@ -979,19 +981,21 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
           },
           child: Row(
             children: [
-              const ExcludeSemantics(
+              ExcludeSemantics(
                 child: Icon(
                   CupertinoIcons.text_alignleft,
                   size: 22,
-                  color: AppTheme.on_surface_variant_color,
+                  color: AppTheme.of(context).on_surface_variant_color,
                 ),
               ),
               const SizedBox(width: 14),
-              Expanded(child: Text('장소·메모', style: AppTheme.body_large)),
+              Expanded(
+                child: Text('장소·메모', style: AppTheme.of(context).body_large),
+              ),
               Text(
                 '선택',
-                style: AppTheme.body_medium.copyWith(
-                  color: AppTheme.on_surface_variant_color,
+                style: AppTheme.of(context).body_medium.copyWith(
+                  color: AppTheme.of(context).on_surface_variant_color,
                 ),
               ),
               const SizedBox(width: 12),
@@ -1000,7 +1004,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                     ? CupertinoIcons.chevron_up
                     : CupertinoIcons.chevron_down,
                 size: 16,
-                color: AppTheme.on_surface_variant_color,
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
             ],
           ),
@@ -1038,8 +1042,8 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
         children: [
           Text(
             label,
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
           const SizedBox(height: 4),
@@ -1072,17 +1076,17 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
           : TextInputAction.done,
       onSubmitted: on_submitted,
       scrollPadding: const EdgeInsets.all(24),
-      style: AppTheme.body_large.copyWith(fontSize: font_size),
-      placeholderStyle: AppTheme.body_large.copyWith(
+      style: AppTheme.of(context).body_large.copyWith(fontSize: font_size),
+      placeholderStyle: AppTheme.of(context).body_large.copyWith(
         fontSize: font_size,
-        color: AppTheme.on_surface_variant_color,
+        color: AppTheme.of(context).on_surface_variant_color,
       ),
       decoration: BoxDecoration(
         border: multiline || font_size == 26
             ? null
-            : const Border(
+            : Border(
                 bottom: BorderSide(
-                  color: AppTheme.outline_variant_color,
+                  color: AppTheme.of(context).outline_variant_color,
                   width: 0.5,
                 ),
               ),
@@ -1097,7 +1101,9 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
       liveRegion: true,
       child: Text(
         message,
-        style: AppTheme.body_medium.copyWith(color: AppTheme.error_text_color),
+        style: AppTheme.of(
+          context,
+        ).body_medium.copyWith(color: AppTheme.of(context).error_text_color),
       ),
     ),
   );
@@ -1126,17 +1132,17 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
           key: const Key('personal-event-save-button'),
           minimumSize: const Size(48, 52),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          color: AppTheme.primary_color,
+          color: AppTheme.of(context).primary_color,
           disabledColor: _is_saving
-              ? AppTheme.primary_color
-              : AppTheme.surface_container_low_color,
+              ? AppTheme.of(context).primary_color
+              : AppTheme.of(context).surface_container_low_color,
           borderRadius: AppTheme.input_border_radius,
           onPressed: _is_saving || !_has_changes ? null : _save,
           child: _is_saving
               ? Semantics(
                   label: '일정 저장 중',
-                  child: const CupertinoActivityIndicator(
-                    color: AppTheme.surface_color,
+                  child: CupertinoActivityIndicator(
+                    color: AppTheme.of(context).on_primary_color,
                   ),
                 )
               : Text(
@@ -1146,10 +1152,10 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                       ? '일정 저장'
                       : '변경사항 저장',
                   textAlign: TextAlign.center,
-                  style: AppTheme.body_large.copyWith(
+                  style: AppTheme.of(context).body_large.copyWith(
                     color: _has_changes
-                        ? AppTheme.surface_color
-                        : AppTheme.on_surface_variant_color,
+                        ? AppTheme.of(context).on_primary_color
+                        : AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
         ),

@@ -41,7 +41,7 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
   @override
   Widget build(BuildContext context) {
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         automaticallyImplyLeading: false,
         border: null,
@@ -49,16 +49,16 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
           minimumSize: const Size(40, 40),
           padding: EdgeInsets.zero,
           onPressed: _is_updating ? null : () => Navigator.of(context).pop(),
-          child: const Icon(
+          child: Icon(
             CupertinoIcons.back,
-            color: AppTheme.on_surface_color,
+            color: AppTheme.of(context).on_surface_color,
             size: 28,
           ),
         ),
         middle: Text(
           '친구 정보',
-          style: AppTheme.heading_small.copyWith(
-            color: AppTheme.on_surface_color,
+          style: AppTheme.of(context).heading_small.copyWith(
+            color: AppTheme.of(context).on_surface_color,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -70,12 +70,12 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
               ? const CupertinoActivityIndicator(radius: 9)
               : Text(
                   '저장',
-                  style: AppTheme.body_medium.copyWith(
+                  style: AppTheme.of(context).body_medium.copyWith(
                     color: _hasChanges()
-                        ? AppTheme.primary_dark_color
-                        : AppTheme.on_surface_variant_color.withValues(
-                            alpha: 0.45,
-                          ),
+                        ? AppTheme.of(context).primary_dark_color
+                        : AppTheme.of(
+                            context,
+                          ).on_surface_variant_color.withValues(alpha: 0.45),
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -114,8 +114,11 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
           height: 96,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: AppTheme.surface_container_color,
-            border: Border.all(color: AppTheme.surface_color, width: 4),
+            color: AppTheme.of(context).surface_container_color,
+            border: Border.all(
+              color: AppTheme.of(context).surface_color,
+              width: 4,
+            ),
             boxShadow: [
               BoxShadow(
                 color: CupertinoColors.black.withValues(alpha: 0.05),
@@ -127,10 +130,10 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
           child: ClipOval(
             child: ProfileImage(
               image_url: widget.friend.profileImageUrl ?? '',
-              fallback: const Icon(
+              fallback: Icon(
                 CupertinoIcons.person_fill,
                 size: 40,
-                color: AppTheme.outline_color,
+                color: AppTheme.of(context).outline_color,
               ),
             ),
           ),
@@ -138,10 +141,9 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
         const SizedBox(height: 16),
         Text(
           widget.friend.name,
-          style: AppTheme.heading_large.copyWith(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-          ),
+          style: AppTheme.of(
+            context,
+          ).heading_large.copyWith(fontSize: 24, fontWeight: FontWeight.w700),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
@@ -149,8 +151,8 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
         const SizedBox(height: 6),
         Text(
           widget.friend.email,
-          style: AppTheme.body_large.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_large.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
             fontWeight: FontWeight.w400,
           ),
           maxLines: 1,
@@ -187,17 +189,17 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 CupertinoIcons.info_circle,
-                color: AppTheme.primary_color,
+                color: AppTheme.of(context).primary_color,
                 size: 20,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: RichText(
                   text: TextSpan(
-                    style: AppTheme.body_medium.copyWith(
-                      color: AppTheme.on_surface_variant_color,
+                    style: AppTheme.of(context).body_medium.copyWith(
+                      color: AppTheme.of(context).on_surface_variant_color,
                       fontWeight: FontWeight.w400,
                     ),
                     children: [
@@ -205,8 +207,8 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
                       TextSpan(
                         text:
                             '레벨 $_selected_level: ${_levelDescription(_selected_level)}',
-                        style: AppTheme.body_medium.copyWith(
-                          color: AppTheme.on_surface_color,
+                        style: AppTheme.of(context).body_medium.copyWith(
+                          color: AppTheme.of(context).on_surface_color,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -244,8 +246,10 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
                   alignment: Alignment.centerRight,
                   child: CupertinoSwitch(
                     value: _can_view,
-                    activeTrackColor: AppTheme.primary_color,
-                    inactiveTrackColor: AppTheme.surface_container_high_color,
+                    activeTrackColor: AppTheme.of(context).primary_color,
+                    inactiveTrackColor: AppTheme.of(
+                      context,
+                    ).surface_container_high_color,
                     onChanged: _is_updating
                         ? null
                         : (value) => setState(() => _can_view = value),
@@ -257,8 +261,8 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
           const SizedBox(height: 12),
           Text(
             '비활성화하면 이 친구가 내 캘린더를 볼 수 없습니다. 친구 관계는 유지됩니다.',
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
               fontWeight: FontWeight.w400,
             ),
           ),
@@ -269,23 +273,23 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
 
   Widget _buildDeleteSection() {
     return CupertinoButton(
-      color: const Color(0xFFFFDAD6).withValues(alpha: 0.58),
+      color: AppTheme.of(context).error_container_color.withValues(alpha: 0.58),
       borderRadius: AppTheme.input_border_radius,
       padding: const EdgeInsets.symmetric(vertical: 14),
       onPressed: _is_updating ? null : () => _showDeleteConfirmation(),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
+          Icon(
             CupertinoIcons.person_badge_minus,
-            color: AppTheme.accent_red_color,
+            color: AppTheme.of(context).accent_red_color,
             size: 22,
           ),
           const SizedBox(width: 8),
           Text(
             '친구 삭제',
-            style: AppTheme.body_large.copyWith(
-              color: AppTheme.accent_red_color,
+            style: AppTheme.of(context).body_large.copyWith(
+              color: AppTheme.of(context).accent_red_color,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -297,14 +301,18 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
   Widget _buildSectionTitle({required IconData icon, required String title}) {
     return Row(
       children: [
-        Icon(icon, color: AppTheme.on_surface_variant_color, size: 20),
+        Icon(
+          icon,
+          color: AppTheme.of(context).on_surface_variant_color,
+          size: 20,
+        ),
         const SizedBox(width: 10),
         Flexible(
           child: Text(
             title,
-            style: AppTheme.body_large.copyWith(
+            style: AppTheme.of(context).body_large.copyWith(
               fontWeight: FontWeight.w700,
-              color: AppTheme.on_surface_variant_color,
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -316,10 +324,12 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
 
   BoxDecoration _settingsCardDecoration() {
     return BoxDecoration(
-      color: AppTheme.surface_color,
+      color: AppTheme.of(context).surface_color,
       borderRadius: BorderRadius.circular(AppTheme.card_radius),
       border: Border.all(
-        color: AppTheme.outline_variant_color.withValues(alpha: 0.50),
+        color: AppTheme.of(
+          context,
+        ).outline_variant_color.withValues(alpha: 0.50),
         width: 1,
       ),
       boxShadow: [

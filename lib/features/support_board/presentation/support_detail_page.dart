@@ -301,13 +301,13 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
                 child: Semantics(
                   liveRegion: true,
                   child: SupportPanel(
-                    color: support_accent_surface,
+                    color: AppTheme.of(context).info_container_color,
                     child: Row(
                       children: [
-                        const ExcludeSemantics(
+                        ExcludeSemantics(
                           child: Icon(
                             CupertinoIcons.check_mark_circled,
-                            color: AppTheme.primary_dark_color,
+                            color: AppTheme.of(context).primary_dark_color,
                             size: 20,
                           ),
                         ),
@@ -332,7 +332,7 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
                 header: true,
                 child: Text(
                   detail.is_mine ? '대화 내역' : '공개 답변',
-                  style: AppTheme.heading_small,
+                  style: AppTheme.of(context).heading_small,
                 ),
               ),
             ),
@@ -394,7 +394,9 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
     onPressed: _busy ? null : action,
     child: Text(
       label,
-      style: AppTheme.body_medium.copyWith(color: AppTheme.primary_dark_color),
+      style: AppTheme.of(
+        context,
+      ).body_medium.copyWith(color: AppTheme.of(context).primary_dark_color),
     ),
   );
 }
@@ -464,8 +466,8 @@ class _PostContent extends StatelessWidget {
         children: [
           Text(
             supportCategoryLabel(post.category),
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.primary_dark_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).primary_dark_color,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -474,7 +476,7 @@ class _PostContent extends StatelessWidget {
             header: true,
             child: Text(
               post.title,
-              style: AppTheme.heading_medium.copyWith(fontSize: 22),
+              style: AppTheme.of(context).heading_medium.copyWith(fontSize: 22),
             ),
           ),
           const SizedBox(height: 8),
@@ -492,15 +494,17 @@ class _PostContent extends StatelessWidget {
             const SizedBox(height: 12),
             SupportPostStatus(post: post),
           ],
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: SizedBox(
               width: double.infinity,
               height: 1,
-              child: ColoredBox(color: AppTheme.surface_container_high_color),
+              child: ColoredBox(
+                color: AppTheme.of(context).surface_container_high_color,
+              ),
             ),
           ),
-          Text(detail.body, style: AppTheme.body_large),
+          Text(detail.body, style: AppTheme.of(context).body_large),
           if (post.publication_status == 'PENDING') ...[
             const SizedBox(height: 16),
             const SupportNotice('운영자 승인 전에는 다른 사용자가 이 문의를 볼 수 없습니다.'),
@@ -527,7 +531,9 @@ class _ReplyTile extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: SupportPanel(
-      color: reply.developer ? support_accent_surface : AppTheme.surface_color,
+      color: reply.developer
+          ? AppTheme.of(context).info_container_color
+          : AppTheme.of(context).surface_color,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -538,7 +544,7 @@ class _ReplyTile extends StatelessWidget {
                   reply.developer
                       ? CupertinoIcons.chat_bubble_fill
                       : CupertinoIcons.person_crop_circle,
-                  color: AppTheme.primary_dark_color,
+                  color: AppTheme.of(context).primary_dark_color,
                   size: 18,
                 ),
               ),
@@ -546,9 +552,9 @@ class _ReplyTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   reply.developer ? '개발자 답변' : '내 추가 설명',
-                  style: AppTheme.body_medium.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTheme.of(
+                    context,
+                  ).body_medium.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -563,7 +569,7 @@ class _ReplyTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Text(reply.body, style: AppTheme.body_large),
+          Text(reply.body, style: AppTheme.of(context).body_large),
           if (report != null) report!,
         ],
       ),

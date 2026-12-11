@@ -108,13 +108,16 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.title, style: AppTheme.heading_small),
+                      Text(
+                        widget.title,
+                        style: AppTheme.of(context).heading_small,
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         widget.is_elapsed && _selected_time == Duration.zero
                             ? '근무 시작보다 최소 1분 일찍 울려야 해요.'
                             : widget.selection_hint,
-                        style: AppTheme.body_small,
+                        style: AppTheme.of(context).body_small,
                       ),
                     ],
                   ),
@@ -122,10 +125,10 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                 CupertinoButton(
                   padding: const EdgeInsets.all(8),
                   onPressed: _cancel,
-                  child: const Icon(
+                  child: Icon(
                     CupertinoIcons.xmark,
                     size: 19,
-                    color: AppTheme.on_surface_variant_color,
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
               ],
@@ -152,9 +155,9 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                     child: Text(
                       label,
                       textAlign: TextAlign.center,
-                      style: AppTheme.body_small.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: AppTheme.of(
+                        context,
+                      ).body_small.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
               ],
@@ -168,7 +171,7 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
               child: ClipRRect(
                 borderRadius: AppTheme.card_border_radius,
                 child: ColoredBox(
-                  color: AppTheme.surface_container_low_color,
+                  color: AppTheme.of(context).surface_container_low_color,
                   child: widget.is_elapsed
                       ? _ElapsedTimeWheels(
                           value: _selected_time,
@@ -181,7 +184,9 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                           initialDateTime: _toPickerDateTime(_selected_time),
                           use24hFormat: true,
                           itemExtent: 44,
-                          backgroundColor: AppTheme.surface_container_low_color,
+                          backgroundColor: AppTheme.of(
+                            context,
+                          ).surface_container_low_color,
                           onDateTimeChanged: (date) {
                             setState(() {
                               _selected_time = Duration(
@@ -204,13 +209,13 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
             Expanded(
               child: CupertinoButton(
                 padding: const EdgeInsets.symmetric(vertical: 13),
-                color: AppTheme.surface_container_color,
+                color: AppTheme.of(context).surface_container_color,
                 borderRadius: AppTheme.input_border_radius,
                 onPressed: _cancel,
-                child: const Text(
+                child: Text(
                   '취소',
                   style: TextStyle(
-                    color: AppTheme.on_surface_variant_color,
+                    color: AppTheme.of(context).on_surface_variant_color,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -222,7 +227,7 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
               child: CupertinoButton(
                 key: const ValueKey('time-picker-apply'),
                 padding: const EdgeInsets.symmetric(vertical: 13),
-                color: AppTheme.primary_color,
+                color: AppTheme.of(context).primary_color,
                 borderRadius: AppTheme.input_border_radius,
                 onPressed: widget.is_elapsed && _selected_time == Duration.zero
                     ? null
@@ -230,8 +235,8 @@ class _TimePickerSheetState extends State<TimePickerSheet> {
                 child: Text(
                   compact_actions ? '적용' : '선택한 시간 적용',
                   semanticsLabel: '선택한 시간 적용',
-                  style: const TextStyle(
-                    color: CupertinoColors.white,
+                  style: TextStyle(
+                    color: AppTheme.of(context).on_primary_color,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -334,7 +339,7 @@ class _ElapsedTimeWheelsState extends State<_ElapsedTimeWheels> {
       child: Text(
         index.toString().padLeft(2, '0'),
         semanticsLabel: '$index$unit',
-        style: AppTheme.body_large,
+        style: AppTheme.of(context).body_large,
       ),
     ),
   );

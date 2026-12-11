@@ -94,7 +94,7 @@ class LevelSelector extends StatelessWidget {
               child: Container(
                 height: height,
                 decoration: BoxDecoration(
-                  color: AppTheme.surface_container_color,
+                  color: AppTheme.of(context).surface_container_color,
                   borderRadius: AppTheme.input_border_radius,
                 ),
                 child: Stack(
@@ -110,7 +110,7 @@ class LevelSelector extends StatelessWidget {
                       width: segment_width,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: AppTheme.primary_color,
+                          color: AppTheme.of(context).primary_color,
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
@@ -144,8 +144,12 @@ class LevelSelector extends StatelessWidget {
                                       '$level',
                                       style: TextStyle(
                                         color: level == selected_level
-                                            ? CupertinoColors.white
-                                            : AppTheme.on_surface_color,
+                                            ? AppTheme.of(
+                                                context,
+                                              ).on_primary_color
+                                            : AppTheme.of(
+                                                context,
+                                              ).on_surface_color,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
                                         height: 1.2,

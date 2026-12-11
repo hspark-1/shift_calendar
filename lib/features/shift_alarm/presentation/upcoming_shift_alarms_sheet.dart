@@ -54,7 +54,10 @@ class _UpcomingShiftAlarmsSheetState
           children: [
             Semantics(
               header: true,
-              child: const Text('예약된 출근 알람', style: AppTheme.heading_small),
+              child: Text(
+                '예약된 출근 알람',
+                style: AppTheme.of(context).heading_small,
+              ),
             ),
             const SizedBox(height: 16),
             if (_action_error case final message?) _message(message),
@@ -124,7 +127,7 @@ class _UpcomingShiftAlarmsSheetState
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: AppTheme.surface_container_low_color,
+        color: AppTheme.of(context).surface_container_low_color,
         borderRadius: AppTheme.input_border_radius,
       ),
       child: Column(
@@ -137,7 +140,7 @@ class _UpcomingShiftAlarmsSheetState
                 header: true,
                 child: Text(
                   '${_workDate(first)} · ${first.name}${first.start?.isNotEmpty == true ? ' · ${first.start} 출근' : ''}',
-                  style: AppTheme.heading_small,
+                  style: AppTheme.of(context).heading_small,
                 ),
               ),
             ),
@@ -148,7 +151,7 @@ class _UpcomingShiftAlarmsSheetState
                 group == null
                     ? _dateTimeLabel(detail.at.toLocal())
                     : '${_dateTimeLabel(detail.at.toLocal())} · ${_phaseLabel(detail.phase)}',
-                style: AppTheme.body_large,
+                style: AppTheme.of(context).body_large,
               ),
             ),
           if (group != null && available && !can_restore)
@@ -257,7 +260,7 @@ class _UpcomingShiftAlarmsSheetState
 
   Widget _message(String message) => Semantics(
     liveRegion: true,
-    child: Text(message, style: AppTheme.body_medium),
+    child: Text(message, style: AppTheme.of(context).body_medium),
   );
 
   String _dateTimeLabel(DateTime local) =>

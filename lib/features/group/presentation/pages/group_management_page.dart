@@ -49,7 +49,7 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
     final group = detail_state.group;
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: const CupertinoNavigationBar(middle: Text('그룹 정보')),
       child: AppTabBody(
         child: SafeArea(child: _buildBody(detail_state, group)),
@@ -115,14 +115,14 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
   Widget _buildGroupHeader(GroupDetail group, bool can_manage) {
     return Container(
       padding: const EdgeInsets.all(AppTheme.spacing_md),
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Row(
         children: [
           Container(
             width: 48,
             height: 48,
-            decoration: const BoxDecoration(
-              color: AppTheme.surface_container_color,
+            decoration: BoxDecoration(
+              color: AppTheme.of(context).surface_container_color,
               shape: BoxShape.circle,
             ),
             child: const Icon(CupertinoIcons.person_3_fill),
@@ -134,15 +134,15 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
               children: [
                 Text(
                   group.name,
-                  style: AppTheme.body_large.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTheme.of(
+                    context,
+                  ).body_large.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${group.member_count}명 · ${group.timezone}',
-                  style: AppTheme.body_small.copyWith(
-                    color: AppTheme.on_surface_variant_color,
+                  style: AppTheme.of(context).body_small.copyWith(
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
               ],
@@ -163,7 +163,7 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
   Widget _buildMembersSection(GroupDetail group) {
     final current_user_id = ref.watch(authProvider).user?.id;
     return Container(
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -171,7 +171,9 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
             child: Text(
               '멤버 ${group.member_count}명',
-              style: AppTheme.body_medium.copyWith(fontWeight: FontWeight.w700),
+              style: AppTheme.of(
+                context,
+              ).body_medium.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           for (final member in group.members)
@@ -199,8 +201,8 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
           Container(
             width: 38,
             height: 38,
-            decoration: const BoxDecoration(
-              color: AppTheme.surface_container_color,
+            decoration: BoxDecoration(
+              color: AppTheme.of(context).surface_container_color,
               shape: BoxShape.circle,
             ),
             child: ExcludeSemantics(
@@ -220,15 +222,15 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
               member.user_id == current_user_id
                   ? '${member.name} (나)'
                   : member.name,
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).on_surface_color,
               ),
             ),
           ),
           Text(
             _roleLabel(member.role),
-            style: AppTheme.body_small.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_small.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
           if (processing) ...[
@@ -236,10 +238,10 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
             const CupertinoActivityIndicator(radius: 8),
           ] else if (has_actions) ...[
             const SizedBox(width: 8),
-            const Icon(
+            Icon(
               CupertinoIcons.chevron_forward,
               size: 14,
-              color: AppTheme.outline_variant_color,
+              color: AppTheme.of(context).outline_variant_color,
             ),
           ],
         ],
@@ -270,7 +272,7 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
     if (state.error != null && state.invitations.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(AppTheme.spacing_md),
-        decoration: AppTheme.cardDecoration(),
+        decoration: AppTheme.of(context).cardDecoration(),
         child: Column(
           children: [
             const Text('대기 중인 초대를 불러오지 못했습니다.'),
@@ -294,7 +296,7 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
     }
     final friends = friend_state.friends;
     return Container(
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -302,7 +304,9 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
             child: Text(
               '대기 중인 초대 ${state.invitations.length}건',
-              style: AppTheme.body_medium.copyWith(fontWeight: FontWeight.w700),
+              style: AppTheme.of(
+                context,
+              ).body_medium.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
           for (final invitation in state.invitations)
@@ -313,7 +317,7 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
                   Expanded(
                     child: Text(
                       _friendName(friends, invitation.invitee_user_id),
-                      style: AppTheme.body_medium,
+                      style: AppTheme.of(context).body_medium,
                     ),
                   ),
                   CupertinoButton(
@@ -364,25 +368,29 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
         children: [
           CupertinoButton(
             key: const ValueKey('group-transfer-owner-button'),
-            color: AppTheme.surface_container_color,
+            color: AppTheme.of(context).surface_container_color,
             onPressed: group.members.length <= 1
                 ? null
                 : () => _chooseTransferTarget(group),
             child: Text(
               '소유권 이전',
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.on_surface_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).on_surface_color,
               ),
             ),
           ),
           const SizedBox(height: AppTheme.spacing_sm),
           CupertinoButton(
             key: const ValueKey('group-delete-button'),
-            color: CupertinoColors.systemRed.withValues(alpha: 0.1),
+            color: CupertinoColors.systemRed
+                .resolveFrom(context)
+                .withValues(alpha: 0.1),
             onPressed: () => _confirmDelete(group),
-            child: const Text(
+            child: Text(
               '그룹 삭제',
-              style: TextStyle(color: CupertinoColors.systemRed),
+              style: TextStyle(
+                color: CupertinoColors.systemRed.resolveFrom(context),
+              ),
             ),
           ),
         ],
@@ -391,11 +399,13 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
 
     return CupertinoButton(
       key: const ValueKey('group-leave-button'),
-      color: CupertinoColors.systemRed.withValues(alpha: 0.1),
+      color: CupertinoColors.systemRed
+          .resolveFrom(context)
+          .withValues(alpha: 0.1),
       onPressed: () => _confirmLeave(group),
-      child: const Text(
+      child: Text(
         '그룹 나가기',
-        style: TextStyle(color: CupertinoColors.systemRed),
+        style: TextStyle(color: CupertinoColors.systemRed.resolveFrom(context)),
       ),
     );
   }

@@ -200,7 +200,9 @@ class _AdminPostRow extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: DecoratedBox(
-      decoration: AppTheme.cardDecoration(radius: AppTheme.input_radius),
+      decoration: AppTheme.of(
+        context,
+      ).cardDecoration(radius: AppTheme.input_radius),
       child: CupertinoButton(
         minimumSize: support_button_size,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -213,9 +215,9 @@ class _AdminPostRow extends StatelessWidget {
                 children: [
                   Text(
                     post.title,
-                    style: AppTheme.body_large.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: AppTheme.of(
+                      context,
+                    ).body_large.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
                   Wrap(
@@ -493,7 +495,7 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(post.title, style: AppTheme.heading_small),
+              Text(post.title, style: AppTheme.of(context).heading_small),
               const SizedBox(height: 12),
               _AdminMetadata(
                 post: post,
@@ -501,7 +503,7 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
                 copied: _id_copied,
               ),
               const SizedBox(height: 12),
-              Text(thread.body, style: AppTheme.body_large),
+              Text(thread.body, style: AppTheme.of(context).body_large),
             ],
           ),
         ),
@@ -513,7 +515,7 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('문의 처리', style: AppTheme.heading_small),
+                Text('문의 처리', style: AppTheme.of(context).heading_small),
                 const SizedBox(height: 8),
                 if (_error case final message?)
                   SupportNotice(message, error: true),
@@ -543,7 +545,7 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('대화 이력', style: AppTheme.heading_small),
+              Text('대화 이력', style: AppTheme.of(context).heading_small),
               if (thread.has_older_replies)
                 const SupportNotice('최근 100개를 최신순으로 표시합니다.')
               else if (thread.replies.isEmpty)
@@ -576,7 +578,7 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(reply.body, style: AppTheme.body_medium),
+                    Text(reply.body, style: AppTheme.of(context).body_medium),
                   ],
                 ),
               ),
@@ -590,7 +592,7 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const SizedBox(height: 8),
-      const Text('공식 답변 작성', style: AppTheme.body_large),
+      Text('공식 답변 작성', style: AppTheme.of(context).body_large),
       const SizedBox(height: 8),
       Semantics(
         label: '공식 답변 내용',
@@ -602,9 +604,11 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
           keyboardType: TextInputType.multiline,
           minLines: 3,
           maxLines: 8,
-          style: AppTheme.body_medium,
+          style: AppTheme.of(context).body_medium,
           padding: const EdgeInsets.all(12),
-          decoration: AppTheme.cardDecoration(radius: AppTheme.input_radius),
+          decoration: AppTheme.of(
+            context,
+          ).cardDecoration(radius: AppTheme.input_radius),
           onChanged: (_) => setState(() {}),
         ),
       ),

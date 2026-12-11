@@ -1,5 +1,13 @@
 # 프로젝트 컨텍스트
 
+## 앱 전체 다크모드 및 기기별 화면 모드 (2026-12-08, ADR-0145)
+
+- **Behavior change(UI):** `APP_DARK_MODE_ENABLED` 기본 true. 최초/미등록/잘못된 저장값에서는 시스템 밝기를 따르며 설정 → 화면 → 다크 모드 설정의 팝업에서 시스템 설정 따르기·라이트·다크 선택. 목록 행에는 메뉴 이름만 표시하고 현재 선택값 보조 문구는 숨긴다. 이전 라이트 고정은 `--dart-define=APP_DARK_MODE_ENABLED=false`로 복원하고 행을 숨긴다. 로컬 SharedPreferences 문자열 `app_appearance_v1`은 계정과 독립되어 로그아웃 및 재실행에도 유지한다. 모드 저장 실패 시 이전 모드 복원 및 오류 안내, 저장 중 중복 선택 방지.
+- `main.dart`에서 첫 Flutter frame 전에 저장 모드를 복원해 기존 ProviderScope에 주입하고 `ShiftMateApp`이 OS 밝기/고대비와 선택 모드로 CupertinoApp.theme을 생성한다. 기존 API 업데이트 게이트/AuthWrapper/탭·nested Navigator와 위젯 key를 보존한다. 화면은 `AppTheme.of(context)`의 불변 `AppThemeTokens`를 사용하고 새 UI에서 정적 라이트 색상/스타일 직접 참조 금지. 기존 정적 라이트 상수는 팔레트 및 레거시 회귀 기준에 한정. 반경/폰트 family/간격 상수 유지. 기본 다크 표면 #12141C/#1E212A, 글자 #E8EAF0/보조 #B7BEC9, primary #9ED0FF/on-primary #002E52. 에러/성공 등 배경·전경, 고대비 재질, translucent surface 분리.
+- 내/친구/실제 그룹/미리보기 캘린더는 `CalendarDateRole`로 평일/토요일/휴일을 전달하고 shared CalendarMonthView에서 밝기에 맞게 렌더한다. 오늘 캡슐 크기/선택 outline/기간·공개 조건·기존 레이아웃 유지. 다크 인접 월 날짜 opacity 0.7 및 어두운 근무 표시 경계/명도 대비 보정(원본색 유지). `AppTheme.brand_color`는 고정 원본 #0061A4(근무 생성·알람 전달 기본값), 색상 휠/근무 사용자 base_color, color_intensity, 고정 흰색 혼합·API 최종색은 테마와 독립. 사용자 ARGB/농도/공유 권한/DB/API·알람과 위젯 동기화 정책 불변. iOS 위젯은 기존 시스템 colorScheme 유지.
+- 파일 역할/의존성/사용 예: [다크모드 계획 및 실제 구현 7절](DARK_MODE_IMPLEMENTATION_PLAN.md#7-구현-결과-2026-12-08-adr-0145)에 신규 app_appearance enum/store/provider, app_theme_tokens, Android values/values-night 런치 색 및 iOS 색 asset, 신규 test/core/theme 및7개 렌더 PNG의 역할·사용 예·검증 명령 기록. 기존 main_tab_page_test.dart·widget_test.dart는 실제 앱 모드/OS 전환·작성 중 일정·선택 날짜/탭/route·API 요청수·계정 전환 보존 및 최초 복원/복구 gate를 검증한다.
+- 화면 증거(모의 데이터/실제 위젯 390×844): [월간 다크](../output/dark_mode_preview_2026-12-08/appearance-calendar-dark.png), [상세 다크](../output/dark_mode_preview_2026-12-08/appearance-calendar-detail-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-calendar-detail-light.png), [일정 작성 다크](../output/dark_mode_preview_2026-12-08/appearance-event-form-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-event-form-light.png), [설정 다크](../output/dark_mode_preview_2026-12-08/appearance-settings-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-settings-light.png). 실기기/배포는 별도. 테스트 결과 WORKLOG 참조. 롤백은 false 빌드 gate 또는 이번 UI/테마/네이티브 색 리소스·테스트/문서 diff만 원복한다.
+
 ## 다른 기기에서 완료된 가입 복구 (2026-12-08, ADR-0144)
 
 - **Behavior change**: 카카오·네이버·Google·Apple 로그인은 모두 `AuthWrapper → ProfileSetupPage`를 사용한다. 가입 완료 요청이 `PROFILE_ALREADY_COMPLETED`로 거절되면 `AuthNotifier`가 기존 `GET /auth/profile`에서 같은 사용자 ID와 `requires_profile_setup: false`를 확인한다.
@@ -1089,7 +1097,7 @@
   `../design/design prompt/DESIGN.md`,
   `../design/design prompt/flutter_fe_development_prompt_shift_harmony.md`)를 따른다.
 - 앱 구조는 기존 Flutter Cupertino 기반을 유지하고, Material 3 전환은 하지 않는다.
-- 공용 색/타이포/반경/보더 토큰은 `lib/core/theme/app_theme.dart`에 둔다.
+- 공용 팔레트/타이포/보더 토큰은 `lib/core/theme/app_theme_tokens.dart`, 접근 facade·형태/간격은 `app_theme.dart`에 둔다. 화면은 `AppTheme.of(context)`로 실제 Cupertino 밝기에 맞는 값만 사용한다(ADR-0145).
 - Cafe24 폰트는 사용자 요청으로 재활성화했다. 본문·버튼·탭·피커는
   `AppTheme.default_font_family` (`Cafe24SsurroundAir`), 공용 제목은
   `AppTheme.heading_font_family` (`Cafe24Ssurround`)를 사용한다.
@@ -1098,26 +1106,23 @@
   `License-Ssurround.pdf`와 `License-SsurroundAir.pdf`는 라이선스 원본 보관용이며 runtime 의존성은 없다.
 - ADR-0028 구성을 재적용하며 ADR-0029의 해제 상태는 종료했다.
   기존 fontWeight는 유지하므로 굵은 본문도 Air를 사용하고 필요하면 굵기를 합성한다.
-- 핵심 토큰:
+- 핵심 토큰(라이트 기준, 다크 대응값은 ADR-0145 계획 7절과 실제 AppThemeTokens):
   - 배경: `#F8F9FB`
   - Primary: `#0061A4`
   - Surface: `#FFFFFF`
   - Surface container: `#F2F4F6`, `#ECEEF0`, `#E0E3E5`
   - Text: `#191C1E`, 보조 텍스트 `#414750`
   - Outline: `#C1C7D2`
-- 카드/섹션은 흰색 surface + 16px radius + 얇은 outline을 기본으로 한다.
+- 카드/섹션은 현재 테마 surface(라이트 흰색/다크 #1E212A) + 16px radius + 얇은 outline을 기본으로 한다.
   무거운 shadow는 쓰지 않고, 선택/상태 강조는 색상 tint와 border로 표현한다.
 - 입력/작은 컨트롤은 12px radius, badge/chip은 pill 성격의 16px radius를 사용한다.
 - 근무 타입 색상, 공휴일 빨간색, 성공/오류/소셜 로그인 브랜드 색처럼 의미가 있는 색은
   공용 surface 규칙과 별도로 유지한다.
 - 파일 역할/의존성/사용 예:
-  - `lib/core/theme/app_theme.dart`: Shift Harmony 공용 토큰과 `CupertinoThemeData`,
-    `cardDecoration()` helper를 제공한다. 페이지/위젯은 배경, 카드, outline, 텍스트 색을
-    직접 하드코딩하지 않고 이 토큰을 우선 사용한다. `surface_container_highest_color`
-    (`#E0E3E5`)는 비활성/최대치 도달 버튼 배경처럼 더 높은 surface 상태에 사용한다.
-    `readableForegroundColor()`는 실제 배경과 선호 전경색의 WCAG 대비율을 계산해 4.5:1을
-    만족하면 선호색을 유지하고, 부족하면 `on_surface_color`와 `surface_color` 중 대비가 높은
-    색을 반환한다. 옅은 사용자 정의 근무 색상 위의 코드처럼 동적 배경의 텍스트에 사용한다.
+  - `lib/core/theme/app_theme.dart`와 `app_theme_tokens.dart`: Shift Harmony의 정적 형태·라이트 기준 및 context 기반 공용 표시 토큰과 `CupertinoThemeData`를 제공한다.
+    `AppTheme.of(context).cardDecoration()`·`AppTheme.of(context).body_large`처럼 사용한다. 페이지/위젯은 색·타이포를 직접 하드코딩하지 않는다.
+    `surface_container_highest_color`는 비활성/최대치 도달 버튼 배경처럼 더 높은 surface 상태에 사용한다.
+    `theme.readableForegroundColor(fill, canvas_color: parent)`는 합성 배경의 상대휘도 대비를 계산해 4.5:1을 만족하는 선호색, 고정 밝은/어두운 ink, 필요 시 black/white를 선택한다. 사용자 정의 근무 색상 및 농도 저장과는 독립이며 어두운 근무 dot의 표시 경계는 markerOutlineColor로 보완한다.
   - `lib/core/utils/korean_holidays.dart`: 한국천문연구원 특일 정보 API의 요청 월 앞뒤 1개월
     공휴일을 조회하는 앱 공용 데이터 원천이다. 날짜·이름과 조회 완료 월을 메모리에 병합하고
     `SharedPreferences`의 `korean_holidays_cache_v1` JSON에 저장한다. `main.dart`는 앱 시작 시
@@ -1376,10 +1381,10 @@
     행 배경/구분선을 `ClipRRect`로 먼저 클리핑하고, `foregroundDecoration`이 primary
     tint 1px outline을 마지막에 그려 같은 크기의 내부 surface가 border를 덮지 않게 한다.
     실제 표시 항목은 프로필 편집, `ShiftTemplateSettingsPage`로 이동하는 근무 패턴 설정,
-    문의 게시판, 고객지원(외부 웹), 개인정보처리방침, 버전 정보, 로그아웃, 회원 탈퇴이다. 회원 탈퇴는 로그아웃 아래의 별도 destructive 액션으로 노출하고,
+    화면(다크 모드 설정, ADR-0145), 문의 게시판, 고객지원(외부 웹), 개인정보처리방침, 버전 정보, 로그아웃, 회원 탈퇴이다. 회원 탈퇴는 로그아웃 아래의 별도 destructive 액션으로 노출하고,
     일정·근무표·친구·그룹 정보 삭제와 복구 불가를 최종 확인한 뒤만 요청한다.
     요청 중에는 로그아웃과 탈퇴 버튼을 모두 비활성화해 중복 요청을 막는다.
-    프로필 편집은 상단 2026-11-10 절의 실제 편집 route를 사용한다. 기본 알림 설정, 다크 모드, 언어 및 지역, 글꼴 크기, 비밀번호 변경,
+    프로필 편집은 상단 2026-11-10 절의 실제 편집 route를 사용한다. 과거 미지원 메뉴 중 다크 모드는 ADR-0145로 실제 화면 모드를 제공하며, 기본 알림 설정, 언어 및 지역, 글꼴 크기, 비밀번호 변경,
     로그인 생체 인증, 공지사항과 미지원 고객 센터는 UI에서 제거했다. 후속으로 실제 `/support` 페이지를 여는 고객지원 행과 앱 내 문의 게시판 행을 추가했다. 버전 정보는
     `AppConstants.app_version`을 표시한다.
 

@@ -147,8 +147,8 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
       child: Container(
         key: const ValueKey('add-friend-visible-surface'),
         clipBehavior: Clip.antiAlias,
-        decoration: const BoxDecoration(
-          color: AppTheme.surface_color,
+        decoration: BoxDecoration(
+          color: AppTheme.of(context).surface_color,
           borderRadius: _sheet_radius,
         ),
         child: animate
@@ -165,14 +165,15 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
     );
   }
 
-  TextStyle get _supportingStyle =>
-      AppTheme.body_medium.copyWith(color: AppTheme.on_surface_variant_color);
+  TextStyle get _supportingStyle => AppTheme.of(
+    context,
+  ).body_medium.copyWith(color: AppTheme.of(context).on_surface_variant_color);
 
   Widget _buildSearchInput() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('이메일 또는 전화번호', style: AppTheme.body_medium),
+        Text('이메일 또는 전화번호', style: AppTheme.of(context).body_medium),
         const SizedBox(height: 8),
         TapRegion(
           onTapOutside: (_) => _focus_node.unfocus(),
@@ -186,9 +187,9 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                 focusNode: _focus_node,
                 enabled: !_is_sending,
                 placeholder: '입력해주세요',
-                style: AppTheme.body_large,
-                placeholderStyle: AppTheme.body_large.copyWith(
-                  color: AppTheme.outline_color,
+                style: AppTheme.of(context).body_large,
+                placeholderStyle: AppTheme.of(context).body_large.copyWith(
+                  color: AppTheme.of(context).outline_color,
                 ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -200,14 +201,14 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                 enableSuggestions: false,
                 textCapitalization: TextCapitalization.none,
                 decoration: BoxDecoration(
-                  color: AppTheme.surface_container_low_color,
+                  color: AppTheme.of(context).surface_container_low_color,
                   borderRadius: AppTheme.input_border_radius,
                   border: Border.all(
                     color: _validation_message != null
-                        ? AppTheme.error_text_color
+                        ? AppTheme.of(context).error_text_color
                         : _focus_node.hasFocus
-                        ? AppTheme.primary_color
-                        : AppTheme.surface_container_low_color,
+                        ? AppTheme.of(context).primary_color
+                        : AppTheme.of(context).surface_container_low_color,
                   ),
                 ),
                 onSubmitted: (_) => _searchUser(),
@@ -227,11 +228,13 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                               },
                         child: Semantics(
                           label: '입력 지우기',
-                          child: const ExcludeSemantics(
+                          child: ExcludeSemantics(
                             child: Icon(
                               CupertinoIcons.xmark_circle_fill,
                               size: 20,
-                              color: AppTheme.on_surface_variant_color,
+                              color: AppTheme.of(
+                                context,
+                              ).on_surface_variant_color,
                             ),
                           ),
                         ),
@@ -275,7 +278,9 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
       child: Text(
         message,
         key: key,
-        style: AppTheme.body_medium.copyWith(color: AppTheme.error_text_color),
+        style: AppTheme.of(
+          context,
+        ).body_medium.copyWith(color: AppTheme.of(context).error_text_color),
       ),
     );
   }
@@ -283,7 +288,7 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
   Widget _buildDraggableHeader() {
     return DecoratedBox(
       key: const ValueKey('add-friend-header-background'),
-      decoration: const BoxDecoration(color: AppTheme.surface_color),
+      decoration: BoxDecoration(color: AppTheme.of(context).surface_color),
       child: Listener(
         onPointerCancel: (_) => _cancelSheetDrag(),
         child: GestureDetector(
@@ -308,7 +313,7 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                 width: 36,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: AppTheme.outline_variant_color,
+                  color: AppTheme.of(context).outline_variant_color,
                   borderRadius: BorderRadius.circular(2.5),
                 ),
               ),
@@ -322,7 +327,7 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                         '친구 추가',
                         key: const ValueKey('add-friend-modal-title'),
                         textAlign: TextAlign.center,
-                        style: AppTheme.heading_small,
+                        style: AppTheme.of(context).heading_small,
                       ),
                     ),
                     CupertinoButton(
@@ -332,11 +337,13 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                       onPressed: () => Navigator.of(context).pop(),
                       child: Semantics(
                         label: '친구 추가 닫기',
-                        child: const ExcludeSemantics(
+                        child: ExcludeSemantics(
                           child: Icon(
                             CupertinoIcons.xmark,
                             size: 20,
-                            color: AppTheme.on_surface_variant_color,
+                            color: AppTheme.of(
+                              context,
+                            ).on_surface_variant_color,
                           ),
                         ),
                       ),
@@ -363,13 +370,13 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
               height: 64,
               child: ClipOval(
                 child: ColoredBox(
-                  color: AppTheme.surface_container_color,
+                  color: AppTheme.of(context).surface_container_color,
                   child: ProfileImage(
                     image_url: user.profileImageUrl ?? '',
-                    fallback: const Icon(
+                    fallback: Icon(
                       CupertinoIcons.person_fill,
                       size: 30,
-                      color: AppTheme.outline_color,
+                      color: AppTheme.of(context).outline_color,
                     ),
                   ),
                 ),
@@ -381,7 +388,7 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
         Text(
           user.name,
           textAlign: TextAlign.center,
-          style: AppTheme.heading_small,
+          style: AppTheme.of(context).heading_small,
         ),
         const SizedBox(height: 4),
         Text(user.email, textAlign: TextAlign.center, style: _supportingStyle),
@@ -463,24 +470,24 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
       key: key,
       minimumSize: const Size(52, 52),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      color: AppTheme.primary_color,
-      disabledColor: AppTheme.primary_color,
+      color: AppTheme.of(context).primary_color,
+      disabledColor: AppTheme.of(context).primary_color,
       borderRadius: AppTheme.input_border_radius,
       onPressed: on_pressed,
       child: loading_label == null
           ? Text(
               label,
               textAlign: TextAlign.center,
-              style: AppTheme.body_large.copyWith(
-                color: AppTheme.surface_color,
+              style: AppTheme.of(context).body_large.copyWith(
+                color: AppTheme.of(context).on_primary_color,
                 fontWeight: FontWeight.w600,
               ),
             )
           : Semantics(
               liveRegion: true,
               label: loading_label,
-              child: const CupertinoActivityIndicator(
-                color: AppTheme.surface_color,
+              child: CupertinoActivityIndicator(
+                color: AppTheme.of(context).on_primary_color,
               ),
             ),
     );

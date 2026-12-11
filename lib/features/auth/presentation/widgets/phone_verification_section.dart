@@ -102,10 +102,10 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
     liveRegion: true,
     child: Text(
       message,
-      style: AppTheme.body_medium.copyWith(
+      style: AppTheme.of(context).body_medium.copyWith(
         color: error
-            ? AppTheme.error_text_color
-            : AppTheme.on_surface_variant_color,
+            ? AppTheme.of(context).error_text_color
+            : AppTheme.of(context).on_surface_variant_color,
       ),
     ),
   );
@@ -146,11 +146,13 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
       key: const Key('phone_send_button'),
       minimumSize: Size(44, show_code ? 48 : 56),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      color: show_code ? null : AppTheme.primary_color,
+      color: show_code ? null : AppTheme.of(context).primary_color,
       disabledColor:
-          !show_code && state.stage == PhoneVerificationStage.checking
-          ? AppTheme.primary_color
-          : AppTheme.surface_container_highest_color,
+          !show_code &&
+              (state.stage == PhoneVerificationStage.checking ||
+                  state.stage == PhoneVerificationStage.sending)
+          ? AppTheme.of(context).primary_color
+          : AppTheme.of(context).surface_container_highest_color,
       borderRadius: AppTheme.input_border_radius,
       onPressed: can_send ? _sendCode : null,
       child:
@@ -167,18 +169,18 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
                     child: CupertinoActivityIndicator(
                       radius: 8,
                       color: show_code
-                          ? AppTheme.on_surface_variant_color
-                          : AppTheme.surface_color,
+                          ? AppTheme.of(context).on_surface_variant_color
+                          : AppTheme.of(context).on_primary_color,
                     ),
                   ),
                   Text(
                     state.stage == PhoneVerificationStage.checking
                         ? '번호 확인 중'
                         : '인증번호 전송 중',
-                    style: AppTheme.body_medium.copyWith(
+                    style: AppTheme.of(context).body_medium.copyWith(
                       color: show_code
-                          ? AppTheme.on_surface_variant_color
-                          : AppTheme.surface_color,
+                          ? AppTheme.of(context).on_surface_variant_color
+                          : AppTheme.of(context).on_primary_color,
                     ),
                   ),
                 ],
@@ -191,12 +193,12 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
                   ? '인증번호 다시 받기'
                   : '인증번호 받기',
               textAlign: TextAlign.center,
-              style: AppTheme.body_medium.copyWith(
+              style: AppTheme.of(context).body_medium.copyWith(
                 color: can_send
                     ? (show_code
-                          ? AppTheme.primary_dark_color
-                          : AppTheme.surface_color)
-                    : AppTheme.on_surface_variant_color,
+                          ? AppTheme.of(context).primary_dark_color
+                          : AppTheme.of(context).on_primary_color)
+                    : AppTheme.of(context).on_surface_variant_color,
               ),
             ),
     );
@@ -231,11 +233,13 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
           placeholder: '6자리 숫자',
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppTheme.background_color,
+            color: AppTheme.of(context).background_color,
             borderRadius: AppTheme.input_border_radius,
-            border: Border.all(color: AppTheme.outline_variant_color),
+            border: Border.all(
+              color: AppTheme.of(context).control_outline_color,
+            ),
           ),
-          style: AppTheme.body_large,
+          style: AppTheme.of(context).body_large,
           onChanged: (_) => setState(() {}),
           onSubmitted: can_verify ? widget.onVerify : null,
         ),
@@ -246,27 +250,27 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
       minimumSize: const Size(44, 52),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       borderRadius: AppTheme.input_border_radius,
-      color: AppTheme.primary_color,
+      color: AppTheme.of(context).primary_color,
       disabledColor: state.stage == PhoneVerificationStage.verifying
-          ? AppTheme.primary_color
-          : AppTheme.surface_container_highest_color,
+          ? AppTheme.of(context).primary_color
+          : AppTheme.of(context).surface_container_highest_color,
       onPressed: can_verify
           ? () => widget.onVerify(_code_controller.text)
           : null,
       child: state.stage == PhoneVerificationStage.verifying
           ? Semantics(
               label: '인증 확인 중',
-              child: const CupertinoActivityIndicator(
-                color: AppTheme.surface_color,
+              child: CupertinoActivityIndicator(
+                color: AppTheme.of(context).on_primary_color,
               ),
             )
           : Text(
               state.awaiting_server ? '인증 결과 다시 확인' : '인증하기',
               textAlign: TextAlign.center,
-              style: AppTheme.body_medium.copyWith(
+              style: AppTheme.of(context).body_medium.copyWith(
                 color: can_verify
-                    ? AppTheme.surface_color
-                    : AppTheme.on_surface_variant_color,
+                    ? AppTheme.of(context).on_primary_color
+                    : AppTheme.of(context).on_surface_variant_color,
               ),
             ),
     );
@@ -298,7 +302,7 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
       key: const Key('phone_destination_summary'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: AppTheme.surface_container_low_color,
+        color: AppTheme.of(context).surface_container_low_color,
         borderRadius: AppTheme.input_border_radius,
       ),
       child: LayoutBuilder(
@@ -318,7 +322,7 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
                             index < parts.length - 1
                                 ? '${parts[index]}-'
                                 : parts[index],
-                            style: AppTheme.body_medium,
+                            style: AppTheme.of(context).body_medium,
                           ),
                       ],
                     ),
@@ -327,16 +331,16 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
               : Text(
                   formatted_phone,
                   key: const Key('phone_destination_number'),
-                  style: AppTheme.body_medium,
+                  style: AppTheme.of(context).body_medium,
                 );
           final destination = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 '수신 번호',
-                style: AppTheme.body_medium.copyWith(
+                style: AppTheme.of(context).body_medium.copyWith(
                   fontSize: 12,
-                  color: AppTheme.on_surface_variant_color,
+                  color: AppTheme.of(context).on_surface_variant_color,
                 ),
               ),
               phone_value,
@@ -359,8 +363,8 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
                 : null,
             child: Text(
               '번호 변경',
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.primary_dark_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).primary_dark_color,
               ),
             ),
           );
@@ -418,10 +422,10 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
             liveRegion: true,
             child: Row(
               children: [
-                const ExcludeSemantics(
+                ExcludeSemantics(
                   child: Icon(
                     CupertinoIcons.checkmark_circle_fill,
-                    color: AppTheme.primary_dark_color,
+                    color: AppTheme.of(context).primary_dark_color,
                     size: 20,
                   ),
                 ),
@@ -430,8 +434,8 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
                   child: Text(
                     '휴대폰 인증 완료',
                     key: const Key('phone_verification_success'),
-                    style: AppTheme.body_medium.copyWith(
-                      color: AppTheme.primary_dark_color,
+                    style: AppTheme.of(context).body_medium.copyWith(
+                      color: AppTheme.of(context).primary_dark_color,
                     ),
                   ),
                 ),
@@ -442,16 +446,20 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
           ExcludeSemantics(
             child: Text.rich(
               key: const Key('phone_code_label'),
-              const TextSpan(
+              TextSpan(
                 text: '인증번호',
                 children: [
                   TextSpan(
                     text: ' *',
-                    style: TextStyle(color: AppTheme.error_text_color),
+                    style: TextStyle(
+                      color: AppTheme.of(context).error_text_color,
+                    ),
                   ),
                 ],
               ),
-              style: AppTheme.body_medium.copyWith(fontWeight: FontWeight.w600),
+              style: AppTheme.of(
+                context,
+              ).body_medium.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
           const SizedBox(height: 8),
@@ -466,8 +474,8 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
               Expanded(
                 child: Text(
                   '번호가 Google에 전송·저장돼요.',
-                  style: AppTheme.body_medium.copyWith(
-                    color: AppTheme.on_surface_variant_color,
+                  style: AppTheme.of(context).body_medium.copyWith(
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
               ),
@@ -478,8 +486,8 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
                 onPressed: _showNotice,
                 child: Text(
                   '자세히',
-                  style: AppTheme.body_medium.copyWith(
-                    color: AppTheme.primary_dark_color,
+                  style: AppTheme.of(context).body_medium.copyWith(
+                    color: AppTheme.of(context).primary_dark_color,
                   ),
                 ),
               ),
@@ -498,7 +506,10 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
                       _focusCode();
                     }
                   : null,
-              child: Text('인증번호 입력으로 돌아가기', style: AppTheme.body_medium),
+              child: Text(
+                '인증번호 입력으로 돌아가기',
+                style: AppTheme.of(context).body_medium,
+              ),
             ),
         ],
         if (widget.required_verification && state.error != null) ...[

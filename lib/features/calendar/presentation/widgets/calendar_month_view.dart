@@ -56,8 +56,8 @@ class CalendarMonthHeader extends StatelessWidget {
                   onPressed: onToday,
                   child: Text(
                     '오늘',
-                    style: AppTheme.body_medium.copyWith(
-                      color: AppTheme.primary_color,
+                    style: AppTheme.of(context).body_medium.copyWith(
+                      color: AppTheme.of(context).primary_color,
                     ),
                   ),
                 ),
@@ -83,7 +83,10 @@ class CalendarMonthHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
-                  child: Text(year_month, style: AppTheme.heading_small),
+                  child: Text(
+                    year_month,
+                    style: AppTheme.of(context).heading_small,
+                  ),
                 ),
                 const SizedBox(width: 4),
                 const Icon(CupertinoIcons.chevron_down, size: 12),
@@ -185,7 +188,7 @@ class CalendarMonthView<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final weekday_style = AppTheme.body_small;
+    final weekday_style = AppTheme.of(context).body_small;
     final weekday_height =
         MediaQuery.textScalerOf(context).scale(weekday_style.fontSize!) *
         weekday_style.height!;
@@ -255,20 +258,20 @@ class CalendarMonthView<T> extends StatelessWidget {
       onPageChanged: onUserPageChanged,
       onFormatChanged: onFormatChanged,
       daysOfWeekStyle: DaysOfWeekStyle(
-        weekdayStyle: AppTheme.body_small.copyWith(
-          color: AppTheme.on_surface_color,
+        weekdayStyle: AppTheme.of(context).body_small.copyWith(
+          color: AppTheme.of(context).on_surface_color,
           fontWeight: FontWeight.w600,
         ),
-        weekendStyle: AppTheme.body_small.copyWith(
-          color: AppTheme.accent_red_color,
+        weekendStyle: AppTheme.of(context).body_small.copyWith(
+          color: AppTheme.of(context).accent_red_color,
           fontWeight: FontWeight.w600,
         ),
       ),
       calendarStyle: CalendarStyle(
         tableBorder: is_month_overview
-            ? const TableBorder(
+            ? TableBorder(
                 horizontalInside: BorderSide(
-                  color: AppTheme.outline_variant_color,
+                  color: AppTheme.of(context).outline_variant_color,
                   width: 0.3,
                 ),
               )
@@ -279,9 +282,11 @@ class CalendarMonthView<T> extends StatelessWidget {
         canMarkersOverflow: true,
         outsideDaysVisible: true,
         outsideTextStyle: TextStyle(
-          color: AppTheme.on_surface_color.withValues(alpha: 0.25),
+          color: AppTheme.of(context).on_surface_color.withValues(alpha: 0.25),
         ),
-        defaultTextStyle: const TextStyle(color: AppTheme.on_surface_color),
+        defaultTextStyle: TextStyle(
+          color: AppTheme.of(context).on_surface_color,
+        ),
       ),
       calendarBuilders: CalendarBuilders<T>(
         markerBuilder: (context, date, _) {
@@ -306,14 +311,14 @@ class CalendarMonthView<T> extends StatelessWidget {
         },
         dowBuilder: (context, day) {
           final text_color = day.weekday == DateTime.sunday
-              ? AppTheme.accent_red_color
+              ? AppTheme.of(context).accent_red_color
               : day.weekday == DateTime.saturday
-              ? AppTheme.primary_color
-              : AppTheme.on_surface_variant_color;
+              ? AppTheme.of(context).primary_color
+              : AppTheme.of(context).on_surface_variant_color;
           return Center(
             child: Text(
               DateFormat('E', 'ko_KR').format(day),
-              style: AppTheme.body_small.copyWith(
+              style: AppTheme.of(context).body_small.copyWith(
                 color: text_color,
                 fontWeight: FontWeight.w600,
               ),
@@ -323,25 +328,32 @@ class CalendarMonthView<T> extends StatelessWidget {
         holidayBuilder: holiday_predicate == null
             ? null
             : (context, date, focused_day) => _buildDayCell(
+                context,
                 date: date,
                 presentation: presentationFor(date),
                 is_outside:
                     date.year != focused_day.year ||
                     date.month != focused_day.month,
               ),
-        defaultBuilder: (context, date, focused_day) =>
-            _buildDayCell(date: date, presentation: presentationFor(date)),
+        defaultBuilder: (context, date, focused_day) => _buildDayCell(
+          context,
+          date: date,
+          presentation: presentationFor(date),
+        ),
         outsideBuilder: (context, date, focused_day) => _buildDayCell(
+          context,
           date: date,
           presentation: presentationFor(date),
           is_outside: true,
         ),
         todayBuilder: (context, date, focused_day) => _buildDayCell(
+          context,
           date: date,
           presentation: presentationFor(date),
           is_today: true,
         ),
         selectedBuilder: (context, date, focused_day) => _buildDayCell(
+          context,
           date: date,
           presentation: presentationFor(date),
           is_today: isSameDay(date, today),
@@ -364,7 +376,8 @@ class CalendarMonthView<T> extends StatelessWidget {
         : KeyedSubtree(key: calendar_state_key, child: rendered_calendar);
   }
 
-  Widget _buildDayCell({
+  Widget _buildDayCell(
+    BuildContext context, {
     required DateTime date,
     required CalendarDayPresentation presentation,
     bool is_today = false,
@@ -372,22 +385,52 @@ class CalendarMonthView<T> extends StatelessWidget {
     bool is_outside = false,
   }) {
     final layout = _CellLayoutMetrics.from(cell_layout);
+    final theme = AppTheme.of(context);
     final outside_alpha = is_outside ? 0.4 : 1.0;
-    final today_color = presentation.date_color == AppTheme.accent_red_color
-        ? AppTheme.calendar_today_holiday_color
-        : presentation.date_color;
-    final today_highlight_color =
-        presentation.date_color == AppTheme.accent_red_color
-        ? AppTheme.accent_red_color
-        : AppTheme.primary_color;
+    final date_color = switch (presentation.date_role) {
+      CalendarDateRole.holiday => theme.accent_red_color,
+      CalendarDateRole.saturday => theme.primary_color,
+      CalendarDateRole.weekday => theme.on_surface_color,
+      null => presentation.date_color ?? theme.on_surface_color,
+    };
+    final is_holiday =
+        presentation.date_role == CalendarDateRole.holiday ||
+        (presentation.date_role == null &&
+            (date_color == theme.accent_red_color ||
+                date_color == AppTheme.light.accent_red_color));
+    final today_color = is_holiday
+        ? theme.calendar_today_holiday_color
+        : date_color;
+    final today_highlight_color = is_holiday
+        ? theme.accent_red_color
+        : theme.primary_color;
+    final cell_canvas = is_selected
+        ? Color.alphaBlend(
+            theme.primary_color.withValues(alpha: 0.08),
+            theme.background_color,
+          )
+        : theme.background_color;
+    final today_canvas = Color.alphaBlend(
+      today_highlight_color.withValues(alpha: 0.18),
+      theme.background_color,
+    );
+    final preferred_text_color = is_today
+        ? today_color
+        : date_color.withValues(
+            alpha: is_outside && theme.is_dark ? 0.7 : outside_alpha,
+          );
+    final text_color = theme.is_dark
+        ? theme.readableForegroundColor(
+            is_today ? today_canvas : cell_canvas,
+            preferred_color: preferred_text_color,
+          )
+        : preferred_text_color;
     final date_text = Text(
       '${date.day}',
       maxLines: 1,
       softWrap: false,
       style: TextStyle(
-        color: is_today
-            ? today_color
-            : presentation.date_color.withValues(alpha: outside_alpha),
+        color: text_color,
         fontFamily: is_today ? AppTheme.default_font_family : null,
         fontSize: is_today ? 16 : 14,
         fontWeight: is_selected || is_today
@@ -402,10 +445,7 @@ class CalendarMonthView<T> extends StatelessWidget {
             child: DecoratedBox(
               key: _dateKey('calendar-today-indicator', date),
               decoration: BoxDecoration(
-                color: Color.alphaBlend(
-                  today_highlight_color.withValues(alpha: 0.18),
-                  AppTheme.background_color,
-                ),
+                color: today_canvas,
                 borderRadius: BorderRadius.circular(AppTheme.chip_radius),
               ),
               child: Padding(
@@ -418,6 +458,8 @@ class CalendarMonthView<T> extends StatelessWidget {
           )
         : FittedBox(fit: BoxFit.scaleDown, child: date_text);
     final cell_content = _buildCellContent(
+      context,
+      canvas_color: cell_canvas,
       date: date,
       date_indicator: date_indicator,
       indicator: presentation.indicator,
@@ -441,11 +483,16 @@ class CalendarMonthView<T> extends StatelessWidget {
                 height: is_selected ? layout.selection_box_size : 0,
                 decoration: BoxDecoration(
                   color: is_selected
-                      ? AppTheme.primary_color.withValues(alpha: 0.08)
+                      ? AppTheme.of(
+                          context,
+                        ).primary_color.withValues(alpha: 0.08)
                       : null,
                   borderRadius: BorderRadius.circular(AppTheme.radius_md),
                   border: is_selected
-                      ? Border.all(color: AppTheme.primary_dark_color, width: 2)
+                      ? Border.all(
+                          color: AppTheme.of(context).primary_dark_color,
+                          width: 2,
+                        )
                       : null,
                 ),
               ),
@@ -477,7 +524,9 @@ class CalendarMonthView<T> extends StatelessWidget {
     );
   }
 
-  Widget _buildCellContent({
+  Widget _buildCellContent(
+    BuildContext context, {
+    required Color canvas_color,
     required DateTime date,
     required Widget date_indicator,
     required CalendarDayIndicator? indicator,
@@ -491,7 +540,13 @@ class CalendarMonthView<T> extends StatelessWidget {
           if (indicator != null)
             Positioned(
               bottom: 0,
-              child: _buildIndicator(date, indicator, outside_alpha),
+              child: _buildIndicator(
+                context,
+                date,
+                indicator,
+                outside_alpha,
+                canvas_color,
+              ),
             ),
         ],
       );
@@ -510,7 +565,13 @@ class CalendarMonthView<T> extends StatelessWidget {
         height: _indicatorHeight,
         child: indicator == null
             ? null
-            : _buildIndicator(date, indicator, outside_alpha),
+            : _buildIndicator(
+                context,
+                date,
+                indicator,
+                outside_alpha,
+                canvas_color,
+              ),
       ),
     ];
     if (cell_layout == CalendarCellLayout.dots) {
@@ -573,8 +634,8 @@ class CalendarMonthView<T> extends StatelessWidget {
                     key: _dateKey('calendar-event-dot', date),
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(
-                      color: AppTheme.primary_color,
+                    decoration: BoxDecoration(
+                      color: AppTheme.of(context).primary_color,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -649,12 +710,15 @@ class CalendarMonthView<T> extends StatelessWidget {
                         maxLines: 1,
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTheme.body_small.copyWith(
+                        style: AppTheme.of(context).body_small.copyWith(
                           fontSize: 10,
                           height: 1.1,
-                          color: AppTheme.readableForegroundColor(
+                          color: AppTheme.of(context).readableForegroundColor(
                             segment.event.color.withValues(alpha: 0.12),
                             preferred_color: segment.event.color,
+                            canvas_color: AppTheme.of(context).is_dark
+                                ? AppTheme.of(context).background_color
+                                : AppTheme.light.surface_color,
                           ),
                         ),
                       ),
@@ -669,25 +733,36 @@ class CalendarMonthView<T> extends StatelessWidget {
   }
 
   Widget _buildIndicator(
+    BuildContext context,
     DateTime date,
     CalendarDayIndicator indicator,
     double opacity,
+    Color canvas_color,
   ) {
     return switch (indicator) {
       CalendarBadgeIndicator() => _CalendarDayBadge(
         badge: indicator,
         opacity: opacity,
+        canvas_color: canvas_color,
       ),
-      CalendarDotsIndicator() => _buildDotsIndicator(date, indicator, opacity),
+      CalendarDotsIndicator() => _buildDotsIndicator(
+        context,
+        date,
+        indicator,
+        opacity,
+        canvas_color,
+      ),
     };
   }
 
   /// 기존 날짜/행 치수를 유지하면서 실제 근무자 전원의 점을 표시한다.
   /// 한 줄이 좁아지면 간격을 줄이고, 다 들어가지 않으면 두 줄로 배치한다.
   Widget _buildDotsIndicator(
+    BuildContext context,
     DateTime date,
     CalendarDotsIndicator indicator,
     double opacity,
+    Color canvas_color,
   ) {
     if (indicator.colors.isEmpty) return const SizedBox.shrink();
     Widget row(int start, int end, double dot_size, double spacing) => Row(
@@ -702,6 +777,11 @@ class CalendarMonthView<T> extends StatelessWidget {
             height: dot_size,
             decoration: BoxDecoration(
               color: indicator.colors[index].withValues(alpha: opacity),
+              border: _markerBorder(
+                context,
+                indicator.colors[index].withValues(alpha: opacity),
+                canvas_color,
+              ),
               shape: BoxShape.circle,
             ),
           ),
@@ -766,6 +846,13 @@ class CalendarMonthView<T> extends StatelessWidget {
         );
       },
     );
+  }
+
+  Border? _markerBorder(BuildContext context, Color color, Color canvas_color) {
+    final outline = AppTheme.of(
+      context,
+    ).markerOutlineColor(color, canvas_color);
+    return outline == null ? null : Border.all(color: outline, width: 0.7);
   }
 
   Key? _dateKey(String? prefix, DateTime date) {
@@ -840,19 +927,36 @@ class _CalendarPageChangeBoundaryState
 }
 
 class _CalendarDayBadge extends StatelessWidget {
-  const _CalendarDayBadge({required this.badge, required this.opacity});
+  const _CalendarDayBadge({
+    required this.badge,
+    required this.opacity,
+    required this.canvas_color,
+  });
 
   final CalendarBadgeIndicator badge;
   final double opacity;
+  final Color canvas_color;
 
   @override
   Widget build(BuildContext context) {
+    final theme = AppTheme.of(context);
+    final badge_background = badge.color.withValues(alpha: opacity);
+    final outline = theme.markerOutlineColor(badge_background, canvas_color);
+    final foreground = theme.is_dark
+        ? theme.readableForegroundColor(
+            badge_background,
+            canvas_color: canvas_color,
+          )
+        : theme.readableForegroundColor(badge.color).withValues(alpha: opacity);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 44),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
         decoration: BoxDecoration(
-          color: badge.color.withValues(alpha: opacity),
+          color: badge_background,
+          border: outline == null
+              ? null
+              : Border.all(color: outline, width: 0.7),
           borderRadius: BorderRadius.circular(AppTheme.radius_sm),
         ),
         child: FittedBox(
@@ -860,9 +964,7 @@ class _CalendarDayBadge extends StatelessWidget {
           child: Text(
             badge.text,
             style: TextStyle(
-              color: AppTheme.readableForegroundColor(
-                badge.color,
-              ).withValues(alpha: opacity),
+              color: foreground,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),

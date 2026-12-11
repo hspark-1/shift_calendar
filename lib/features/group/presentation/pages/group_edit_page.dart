@@ -44,7 +44,7 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
     return PopScope(
       canPop: !_is_saving,
       child: CupertinoPageScaffold(
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         navigationBar: CupertinoNavigationBar(
           middle: const Text('그룹 정보 수정'),
           trailing: CupertinoButton(
@@ -63,11 +63,11 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
             children: [
               Container(
                 padding: const EdgeInsets.all(16),
-                decoration: AppTheme.cardDecoration(),
+                decoration: AppTheme.of(context).cardDecoration(),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('그룹 이름', style: AppTheme.body_medium),
+                    Text('그룹 이름', style: AppTheme.of(context).body_medium),
                     const SizedBox(height: 8),
                     CupertinoTextField(
                       key: const ValueKey('group-edit-name-field'),
@@ -75,23 +75,23 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
                       enabled: !_is_saving,
                       maxLength: 50,
                       placeholder: '그룹 이름을 입력하세요',
-                      style: AppTheme.body_large,
+                      style: AppTheme.of(context).body_large,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.surface_container_low_color,
+                        color: AppTheme.of(context).surface_container_low_color,
                         borderRadius: AppTheme.input_border_radius,
                       ),
                     ),
                     if (_name_error != null)
                       Text(
                         _name_error!,
-                        style: AppTheme.body_medium.copyWith(
-                          color: AppTheme.accent_red_color,
+                        style: AppTheme.of(context).body_medium.copyWith(
+                          color: AppTheme.of(context).accent_red_color,
                         ),
                       ),
                     if (AppConstants.group_edit_timezone_enabled) ...[
                       const SizedBox(height: 24),
-                      Text('시간대', style: AppTheme.body_medium),
+                      Text('시간대', style: AppTheme.of(context).body_medium),
                       const SizedBox(height: 8),
                       CupertinoButton(
                         key: const ValueKey('group-edit-timezone-field'),
@@ -99,7 +99,7 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
                           horizontal: 12,
                           vertical: 12,
                         ),
-                        color: AppTheme.surface_container_low_color,
+                        color: AppTheme.of(context).surface_container_low_color,
                         borderRadius: AppTheme.input_border_radius,
                         onPressed: _is_saving ? null : _selectTimezone,
                         child: Row(
@@ -107,7 +107,7 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
                             Expanded(
                               child: Text(
                                 groupTimezoneLabel(_selected_timezone),
-                                style: AppTheme.body_large,
+                                style: AppTheme.of(context).body_large,
                               ),
                             ),
                             const Icon(CupertinoIcons.chevron_right, size: 18),
@@ -117,8 +117,8 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
                       const SizedBox(height: 8),
                       Text(
                         '캘린더 날짜와 이벤트 시간은 이 시간대를 기준으로 표시됩니다.',
-                        style: AppTheme.body_medium.copyWith(
-                          color: AppTheme.on_surface_variant_color,
+                        style: AppTheme.of(context).body_medium.copyWith(
+                          color: AppTheme.of(context).on_surface_variant_color,
                         ),
                       ),
                     ],

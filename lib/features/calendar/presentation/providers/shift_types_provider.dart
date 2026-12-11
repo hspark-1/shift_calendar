@@ -11,7 +11,7 @@ ShiftTypeInfo shiftTypeInfoFromApiModel(ShiftTypeApiModel api_model) {
   return ShiftTypeInfo(
     code: api_model.code,
     name: api_model.name,
-    color: api_model.colorValue ?? CupertinoColors.systemGrey,
+    color: api_model.colorValue ?? const Color(0xFF8E8E93),
     sort_order: api_model.sortOrder ?? 0,
     start_time: api_model.startTimeDisplay,
     end_time: api_model.endTimeDisplay,
@@ -116,5 +116,5 @@ final shiftTypeOrderProvider = Provider<List<String>>((ref) {
 /// 근무 타입 색상 가져오기 헬퍼
 Color getShiftColor(WidgetRef ref, String code) {
   final shiftTypesMap = ref.read(shiftTypesMapProvider);
-  return shiftTypesMap[code]?.color ?? CupertinoColors.systemGrey;
+  return shiftTypesMap[code]?.color ?? const Color(0xFF8E8E93);
 }

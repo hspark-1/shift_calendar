@@ -33,15 +33,19 @@ class CalendarDotsIndicator extends CalendarDayIndicator {
 }
 
 /// 도메인 데이터를 공용 날짜 셀이 이해할 수 있는 표시 정보로 변환한 값.
+enum CalendarDateRole { weekday, saturday, holiday }
+
 class CalendarDayPresentation {
   const CalendarDayPresentation({
-    required this.date_color,
+    this.date_color,
+    this.date_role,
     this.indicator,
     this.semantic_label,
     this.events = const [],
   });
 
-  final Color date_color;
+  final Color? date_color;
+  final CalendarDateRole? date_role;
   final CalendarDayIndicator? indicator;
   final String? semantic_label;
   final List<CalendarEventPresentation> events;

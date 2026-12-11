@@ -239,12 +239,12 @@ class _ShiftTemplateSettingsPageState
     final hasReachedMaxShiftTypes = state.shiftTypes.length >= _maxShiftTypes;
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         middle: Text(
           '근무 패턴 설정',
-          style: AppTheme.heading_small.copyWith(
-            color: AppTheme.on_surface_color,
+          style: AppTheme.of(context).heading_small.copyWith(
+            color: AppTheme.of(context).on_surface_color,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -284,8 +284,8 @@ class _ShiftTemplateSettingsPageState
                       const SizedBox(height: 10),
                       Text(
                         '근무 타입은 최대 $_maxShiftTypes개까지 설정할 수 있습니다.\n기존 타입을 삭제하면 다시 추가할 수 있어요.',
-                        style: AppTheme.body_small.copyWith(
-                          color: AppTheme.on_surface_variant_color,
+                        style: AppTheme.of(context).body_small.copyWith(
+                          color: AppTheme.of(context).on_surface_variant_color,
                           fontWeight: FontWeight.w600,
                         ),
                         textAlign: TextAlign.center,
@@ -309,7 +309,9 @@ class _ShiftTemplateSettingsPageState
           children: [
             Text(
               _getErrorMessage(error),
-              style: const TextStyle(color: CupertinoColors.destructiveRed),
+              style: TextStyle(
+                color: CupertinoColors.destructiveRed.resolveFrom(context),
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -330,8 +332,8 @@ class _ShiftTemplateSettingsPageState
       children: [
         Text(
           '근무 타입',
-          style: AppTheme.body_large.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_large.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -339,13 +341,13 @@ class _ShiftTemplateSettingsPageState
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: AppTheme.primary_color,
+            color: AppTheme.of(context).primary_color,
             borderRadius: BorderRadius.circular(AppTheme.chip_radius),
           ),
           child: Text(
             '$count개 설정됨',
-            style: AppTheme.body_small.copyWith(
-              color: AppTheme.surface_color,
+            style: AppTheme.of(context).body_small.copyWith(
+              color: AppTheme.of(context).on_primary_color,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -358,17 +360,17 @@ class _ShiftTemplateSettingsPageState
     final isDisabled =
         state.is_loading || state.shiftTypes.length >= _maxShiftTypes;
     final backgroundColor = isDisabled
-        ? AppTheme.surface_container_highest_color
-        : AppTheme.primary_dark_color;
+        ? AppTheme.of(context).surface_container_highest_color
+        : AppTheme.of(context).primary_dark_color;
     final foregroundColor = isDisabled
-        ? AppTheme.on_surface_variant_color
-        : AppTheme.surface_color;
+        ? AppTheme.of(context).on_surface_variant_color
+        : AppTheme.of(context).on_primary_color;
 
     return CupertinoButton(
       padding: EdgeInsets.zero,
       minimumSize: Size.zero,
       color: backgroundColor,
-      disabledColor: AppTheme.surface_container_highest_color,
+      disabledColor: AppTheme.of(context).surface_container_highest_color,
       borderRadius: BorderRadius.circular(AppTheme.card_radius),
       onPressed: isDisabled ? null : _addShiftType,
       child: SizedBox(
@@ -380,7 +382,7 @@ class _ShiftTemplateSettingsPageState
             const SizedBox(width: 12),
             Text(
               '근무 타입 추가',
-              style: AppTheme.body_large.copyWith(
+              style: AppTheme.of(context).body_large.copyWith(
                 color: foregroundColor,
                 fontWeight: FontWeight.w700,
               ),

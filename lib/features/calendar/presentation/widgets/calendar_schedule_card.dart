@@ -242,7 +242,7 @@ class CalendarScheduleCard extends StatelessWidget {
 
     final card = Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: AppTheme.cardDecoration(),
+      decoration: AppTheme.of(context).cardDecoration(),
       child: ClipRRect(
         borderRadius: AppTheme.card_border_radius,
         child: Column(
@@ -368,14 +368,14 @@ class CalendarScheduleHeader extends StatelessWidget {
               children: [
                 Text(
                   DateFormat('M월 d일 EEEE', 'ko_KR').format(selected_date),
-                  style: AppTheme.heading_small,
+                  style: AppTheme.of(context).heading_small,
                 ),
                 if (holiday_name != null)
                   Text(
                     holiday_name!,
                     key: const ValueKey('selected-day-holiday-name'),
-                    style: AppTheme.body_small.copyWith(
-                      color: AppTheme.accent_red_color,
+                    style: AppTheme.of(context).body_small.copyWith(
+                      color: AppTheme.of(context).accent_red_color,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -399,9 +399,12 @@ class CalendarScheduleHeader extends StatelessWidget {
         horizontal: AppTheme.spacing_md,
         vertical: AppTheme.spacing_sm,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: AppTheme.outline_variant_color, width: 0.5),
+          bottom: BorderSide(
+            color: AppTheme.of(context).outline_variant_color,
+            width: 0.5,
+          ),
         ),
       ),
       child: content,
@@ -462,16 +465,16 @@ class CalendarScheduleSummaryChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
         color: is_primary
-            ? AppTheme.primary_color.withValues(alpha: 0.08)
-            : AppTheme.surface_container_low_color,
+            ? AppTheme.of(context).primary_color.withValues(alpha: 0.08)
+            : AppTheme.of(context).surface_container_low_color,
         borderRadius: BorderRadius.circular(AppTheme.chip_radius),
       ),
       child: Text(
         label,
-        style: AppTheme.body_small.copyWith(
+        style: AppTheme.of(context).body_small.copyWith(
           color: is_primary
-              ? AppTheme.primary_dark_color
-              : AppTheme.on_surface_variant_color,
+              ? AppTheme.of(context).primary_dark_color
+              : AppTheme.of(context).on_surface_variant_color,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -499,7 +502,14 @@ class CalendarScheduleItem extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         borderRadius: AppTheme.input_border_radius,
-        border: Border(left: BorderSide(color: color, width: 4)),
+        border: Border(
+          left: BorderSide(
+            color: AppTheme.of(
+              context,
+            ).markerBorderColor(color, AppTheme.of(context).background_color),
+            width: 4,
+          ),
+        ),
       ),
       child: child,
     );
@@ -534,7 +544,20 @@ class CalendarWorkShiftItem extends StatelessWidget {
           Container(
             width: 10,
             height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: switch (AppTheme.of(context).markerOutlineColor(
+                color,
+                Color.alphaBlend(
+                  color.withValues(alpha: 0.08),
+                  AppTheme.of(context).surface_color,
+                ),
+              )) {
+                final Color outline => Border.all(color: outline, width: 0.7),
+                null => null,
+              },
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -543,16 +566,16 @@ class CalendarWorkShiftItem extends StatelessWidget {
               children: [
                 Text(
                   work_shift.shiftTypeName,
-                  style: AppTheme.body_medium.copyWith(
+                  style: AppTheme.of(context).body_medium.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.on_surface_color,
+                    color: AppTheme.of(context).on_surface_color,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   formatWorkShiftTime(work_shift),
-                  style: AppTheme.body_small.copyWith(
-                    color: AppTheme.on_surface_variant_color,
+                  style: AppTheme.of(context).body_small.copyWith(
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
               ],
@@ -615,15 +638,15 @@ class CalendarEventItem extends StatelessWidget {
     final date_range = _dateRangeLabel();
 
     return CalendarScheduleItem(
-      color: AppTheme.primary_color,
+      color: AppTheme.of(context).primary_color,
       include_margin: include_margin,
       child: Row(
         children: [
           Container(
             width: 10,
             height: 10,
-            decoration: const BoxDecoration(
-              color: AppTheme.primary_color,
+            decoration: BoxDecoration(
+              color: AppTheme.of(context).primary_color,
               shape: BoxShape.circle,
             ),
           ),
@@ -634,17 +657,17 @@ class CalendarEventItem extends StatelessWidget {
               children: [
                 Text(
                   event.title,
-                  style: AppTheme.body_medium.copyWith(
+                  style: AppTheme.of(context).body_medium.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.on_surface_color,
+                    color: AppTheme.of(context).on_surface_color,
                   ),
                 ),
                 if (date_range != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     date_range,
-                    style: AppTheme.body_small.copyWith(
-                      color: AppTheme.on_surface_variant_color,
+                    style: AppTheme.of(context).body_small.copyWith(
+                      color: AppTheme.of(context).on_surface_variant_color,
                     ),
                   ),
                 ],
@@ -655,15 +678,15 @@ class CalendarEventItem extends StatelessWidget {
                   children: [
                     Text(
                       time_text,
-                      style: AppTheme.body_small.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      style: AppTheme.of(context).body_small.copyWith(
+                        color: AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                     if (event.place != null && event.place!.isNotEmpty) ...[
                       Text(
                         '• ${event.place}',
-                        style: AppTheme.body_small.copyWith(
-                          color: AppTheme.on_surface_variant_color,
+                        style: AppTheme.of(context).body_small.copyWith(
+                          color: AppTheme.of(context).on_surface_variant_color,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -674,8 +697,8 @@ class CalendarEventItem extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     event.memo!,
-                    style: AppTheme.body_small.copyWith(
-                      color: AppTheme.on_surface_variant_color,
+                    style: AppTheme.of(context).body_small.copyWith(
+                      color: AppTheme.of(context).on_surface_variant_color,
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -706,13 +729,13 @@ class CalendarEmptySchedule extends StatelessWidget {
           Icon(
             CupertinoIcons.calendar,
             size: 32,
-            color: AppTheme.outline_variant_color,
+            color: AppTheme.of(context).outline_variant_color,
           ),
           const SizedBox(height: 6),
           Text(
             '등록된 일정이 없습니다',
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
         ],

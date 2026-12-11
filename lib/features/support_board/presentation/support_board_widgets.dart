@@ -10,12 +10,9 @@ import '../../../core/theme/app_theme.dart';
 import '../domain/support_board.dart';
 
 const support_button_size = Size(48, 48);
-const support_accent_surface = Color(0xFFEAF3FB);
-const support_success_surface = Color(0xFFE7F4EC);
-const support_success_text = Color(0xFF17623C);
-const support_secondary_text = TextStyle(
+TextStyle supportSecondaryText(BuildContext context) => TextStyle(
   fontFamily: AppTheme.default_font_family,
-  color: AppTheme.on_surface_variant_color,
+  color: AppTheme.of(context).on_surface_variant_color,
   fontSize: 14,
   height: 1.5,
 );
@@ -46,10 +43,10 @@ class SupportScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
     backgroundColor: header == null
-        ? AppTheme.background_color
-        : AppTheme.surface_color,
+        ? AppTheme.of(context).background_color
+        : AppTheme.of(context).surface_color,
     navigationBar: CupertinoNavigationBar(
-      backgroundColor: AppTheme.surface_color,
+      backgroundColor: AppTheme.of(context).surface_color,
       automaticBackgroundVisibility: header == null,
       transitionBetweenRoutes: false,
       trailing: trailing,
@@ -60,7 +57,7 @@ class SupportScaffold extends StatelessWidget {
         title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppTheme.heading_small.copyWith(fontSize: 18),
+        style: AppTheme.of(context).heading_small.copyWith(fontSize: 18),
       ),
     ),
     child: SafeArea(
@@ -81,8 +78,8 @@ class SupportScaffold extends StatelessWidget {
               Expanded(
                 child: ColoredBox(
                   color: header == null
-                      ? AppTheme.background_color
-                      : AppTheme.surface_container_color,
+                      ? AppTheme.of(context).background_color
+                      : AppTheme.of(context).surface_container_color,
                   child: CustomScrollView(
                     key: scroll_key,
                     keyboardDismissBehavior:
@@ -110,10 +107,12 @@ class SupportScaffold extends StatelessWidget {
               ),
               if (footer case final action?)
                 DecoratedBox(
-                  decoration: const BoxDecoration(
-                    color: AppTheme.surface_color,
+                  decoration: BoxDecoration(
+                    color: AppTheme.of(context).surface_color,
                     border: Border(
-                      top: BorderSide(color: AppTheme.surface_container_color),
+                      top: BorderSide(
+                        color: AppTheme.of(context).surface_container_color,
+                      ),
                     ),
                   ),
                   child: SafeArea(
@@ -140,23 +139,21 @@ class SupportSection extends StatelessWidget {
 }
 
 class SupportPanel extends StatelessWidget {
-  const SupportPanel({
-    super.key,
-    required this.child,
-    this.color = AppTheme.surface_color,
-  });
+  const SupportPanel({super.key, required this.child, this.color});
 
   final Widget child;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: color,
+      color: color ?? AppTheme.of(context).surface_color,
       borderRadius: AppTheme.card_border_radius,
-      border: Border.all(color: AppTheme.surface_container_high_color),
+      border: Border.all(
+        color: AppTheme.of(context).surface_container_high_color,
+      ),
     ),
     child: child,
   );
@@ -173,9 +170,9 @@ class SupportNotice extends StatelessWidget {
     liveRegion: error,
     child: Text(
       message,
-      style: support_secondary_text.copyWith(
-        color: error ? AppTheme.error_text_color : null,
-      ),
+      style: supportSecondaryText(
+        context,
+      ).copyWith(color: error ? AppTheme.of(context).error_text_color : null),
     ),
   );
 }
@@ -213,15 +210,19 @@ class SupportChoice extends StatelessWidget {
     child: CupertinoButton(
       minimumSize: support_button_size,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      color: selected ? AppTheme.primary_color : AppTheme.surface_color,
+      color: selected
+          ? AppTheme.of(context).primary_color
+          : AppTheme.of(context).surface_color,
       borderRadius: BorderRadius.circular(AppTheme.input_radius),
       onPressed: on_select,
       child: Text(
         label,
         textAlign: TextAlign.center,
-        style: AppTheme.body_medium.copyWith(
+        style: AppTheme.of(context).body_medium.copyWith(
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? AppTheme.surface_color : AppTheme.on_surface_color,
+          color: selected
+              ? AppTheme.of(context).on_primary_color
+              : AppTheme.of(context).on_surface_color,
         ),
       ),
     ),
@@ -325,7 +326,9 @@ class SupportSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: AppTheme.cardDecoration(radius: AppTheme.input_radius),
+    decoration: AppTheme.of(
+      context,
+    ).cardDecoration(radius: AppTheme.input_radius),
     child: CupertinoButton(
       minimumSize: support_button_size,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -337,10 +340,10 @@ class SupportSelector extends StatelessWidget {
           Flexible(
             child: Text(
               value,
-              style: AppTheme.body_medium.copyWith(
+              style: AppTheme.of(context).body_medium.copyWith(
                 color: on_pressed == null
-                    ? AppTheme.on_surface_variant_color
-                    : AppTheme.primary_dark_color,
+                    ? AppTheme.of(context).on_surface_variant_color
+                    : AppTheme.of(context).primary_dark_color,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -393,11 +396,17 @@ class SupportPostStatus extends StatelessWidget {
     final workflow = supportWorkflowLabel(post.workflow_status);
     final publication = supportPublicationLabel(post.publication_status);
     final (background, foreground) = switch (post.workflow_status) {
-      'ANSWERED' => (support_success_surface, support_success_text),
-      'IN_REVIEW' => (support_accent_surface, AppTheme.primary_dark_color),
+      'ANSWERED' => (
+        AppTheme.of(context).success_container_color,
+        AppTheme.of(context).success_text_color,
+      ),
+      'IN_REVIEW' => (
+        AppTheme.of(context).info_container_color,
+        AppTheme.of(context).primary_dark_color,
+      ),
       _ => (
-        AppTheme.surface_container_low_color,
-        AppTheme.on_surface_variant_color,
+        AppTheme.of(context).surface_container_low_color,
+        AppTheme.of(context).on_surface_variant_color,
       ),
     };
     return Wrap(
@@ -415,14 +424,15 @@ class SupportPostStatus extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Text(
                 workflow,
-                style: AppTheme.body_small.copyWith(
+                style: AppTheme.of(context).body_small.copyWith(
                   color: foreground,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
-        if (publication != null) Text(publication, style: AppTheme.body_small),
+        if (publication != null)
+          Text(publication, style: AppTheme.of(context).body_small),
       ],
     );
   }
@@ -540,7 +550,7 @@ class SupportPostTile extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppTheme.surface_color,
+        color: AppTheme.of(context).surface_color,
         borderRadius: radius,
       ),
       child: Column(
@@ -558,9 +568,9 @@ class SupportPostTile extends StatelessWidget {
                     children: [
                       Text(
                         supportCategoryLabel(post.category),
-                        style: AppTheme.body_small.copyWith(
+                        style: AppTheme.of(context).body_small.copyWith(
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.primary_dark_color,
+                          color: AppTheme.of(context).primary_dark_color,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -568,7 +578,7 @@ class SupportPostTile extends StatelessWidget {
                         post.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTheme.body_large.copyWith(
+                        style: AppTheme.of(context).body_large.copyWith(
                           fontWeight: FontWeight.w700,
                           height: 1.35,
                         ),
@@ -580,11 +590,11 @@ class SupportPostTile extends StatelessWidget {
                         runSpacing: 4,
                         children: [
                           if (!mine)
-                            const Text('익명', style: AppTheme.body_small),
+                            Text('익명', style: AppTheme.of(context).body_small),
                           if (date != null)
                             Text(
                               DateFormat('yyyy.MM.dd').format(date.toLocal()),
-                              style: AppTheme.body_small,
+                              style: AppTheme.of(context).body_small,
                             ),
                           if (mine) SupportPostStatus(post: post),
                         ],
@@ -593,30 +603,32 @@ class SupportPostTile extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text(
                           '최근 답변 ${supportDate(reply_at)}',
-                          style: AppTheme.body_small,
+                          style: AppTheme.of(context).body_small,
                         ),
                       ],
                     ],
                   ),
                 ),
                 const SizedBox(width: 12),
-                const ExcludeSemantics(
+                ExcludeSemantics(
                   child: Icon(
                     CupertinoIcons.chevron_right,
                     size: 14,
-                    color: AppTheme.outline_color,
+                    color: AppTheme.of(context).outline_color,
                   ),
                 ),
               ],
             ),
           ),
           if (!last)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: SizedBox(
                 height: 1,
                 width: double.infinity,
-                child: ColoredBox(color: AppTheme.surface_container_color),
+                child: ColoredBox(
+                  color: AppTheme.of(context).surface_container_color,
+                ),
               ),
             ),
         ],

@@ -1,5 +1,15 @@
 # 아키텍처 결정사항
 
+## ADR-0145: Cupertino 표시 모드와 원본 근무색을 분리한다
+
+- 배경(문제): 앱 루트는 라이트 고정이었고 선언된 darkTheme에도 정적 라이트 스타일/표면이 남았다. 근무 원본색·농도는 기존 서버 저장 계약에 의해 고정 흰색 혼합을 사용한다.
+- 선택지(대안): Flutter 루트에서 darkTheme만 선택 / 페이지별 다크 분기 및 MaterialApp 전환 / 기존 Cupertino·Riverpod 유지, 불변 의미 토큰·context 접근과 기기 로컬 외관 저장.
+- 결정(무엇을 선택): 세 번째. `AppAppearance {system, light, dark}`를 SharedPreferences app_appearance_v1 문자열로 저장하고 계정과 독립된 Riverpod provider가 관리한다. 첫 Flutter frame 전에 복원, 실패 fallback system. `ShiftMateApp`에서만 선택을 brightness로 해석하고 모든 페이지에 같은 CupertinoTheme와 AppTheme.of(context)를 전달한다. 기본 system, gate APP_DARK_MODE_ENABLED 기본 true이며 false는 라이트 고정/설정 숨김. 원본 근무색/농도/brand 기본색은 UI 팔레트와 분리한다.
+- 근거(왜): 앱의 많은 Cupertino 커스텀 표면/텍스트·캘린더/모달을 동일한 의미색으로 전환할 수 있고 기존 route/widget state/API·데이터 계약을 유지한다. 명시적 on_primary/error 및 실제 canvas의 대비 보정, 날짜 의미 역할·다크 인접 월 가독성/근무색 표시 경계 보완으로 정보 손실을 줄인다.
+- 결과/영향(좋은 점/트레이드오프): **Behavior change** 기존 사용자도 OS 밝기 기본 반영, 설정에 세 모드 행 추가. CupertinoApp 및 native 시작 화면(시스템 외관)을 지원하고 사용자 override는 첫 Flutter frame부터 적용한다. 로그인·친구·그룹·캘린더·폼·알림·게시판·업데이트/알람 앱 UI의 정적 라이트 참조 제거. 원본 ARGB/농도, ACL/API/DB/계정·탭 상태, WidgetKit 및 알람 시스템 UI 유지. 저장 실패 이전 모드 복원, 라이트 롤백 gate 제공. [구현 결과/파일 역할/검증](DARK_MODE_IMPLEMENTATION_PLAN.md) 및 WORKLOG 참조.
+- 후속 UI 명칭(2026-12-08): 설정 목록의 ‘화면 표시’를 ‘화면’, ‘화면 모드’를 ‘다크 모드 설정’으로 변경하고 선택값 보조 문구를 숨긴다. 팝업 제목도 동일하게 표시하며 세 가지 선택 항목·체크·기존 저장 정책은 그대로다.
+- 추후 과제(언제 다시 평가): iOS/Android 실기기에서 런치 대비·시스템 바/키보드·보조기술을 인수할 때 재평가한다. OS 시작 화면에서 명시적 앱 모드까지 강제하거나 기기간 외관 동기화·WidgetKit 동기화 요구가 있을 때 별도 설계. 필요 시 gate false로 원복하고 저장값·데이터는 그대로 유지.
+
 ## ADR-0144: 이미 완료된 가입은 서버 프로필을 조회해 복구한다
 
 - 배경(문제) 한 기기에서 가입을 완료해도 다른 기기에 기존 가입 화면이 표시될 수 있다. 그 화면에서 가입 완료를 누르면 서버는 `PROFILE_ALREADY_COMPLETED`를 반환한다.

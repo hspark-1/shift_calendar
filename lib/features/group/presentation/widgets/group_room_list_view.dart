@@ -122,7 +122,7 @@ class _GroupRoomCard extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.all(AppTheme.spacing_md),
-          decoration: AppTheme.cardDecoration(),
+          decoration: AppTheme.of(context).cardDecoration(),
           child: Row(
             children: [
               _AvatarStack(members: group.members_preview),
@@ -135,24 +135,24 @@ class _GroupRoomCard extends StatelessWidget {
                       group.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body_medium.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: AppTheme.of(
+                        context,
+                      ).body_medium.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 5),
                     Text(
                       '${group.member_count}명 · ${_roleLabel(group.my_role)}',
-                      style: AppTheme.body_small.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      style: AppTheme.of(context).body_small.copyWith(
+                        color: AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 CupertinoIcons.chevron_forward,
                 size: 16,
-                color: AppTheme.outline_variant_color,
+                color: AppTheme.of(context).outline_variant_color,
               ),
             ],
           ),
@@ -193,8 +193,8 @@ class _AvatarStack extends StatelessWidget {
             Container(
               width: size,
               height: size,
-              decoration: const BoxDecoration(
-                color: AppTheme.surface_container_color,
+              decoration: BoxDecoration(
+                color: AppTheme.of(context).surface_container_color,
                 shape: BoxShape.circle,
               ),
               child: const Icon(CupertinoIcons.person_2, size: 17),
@@ -208,7 +208,10 @@ class _AvatarStack extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: _memberColor(visible[index].user_id),
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppTheme.surface_color, width: 2),
+                  border: Border.all(
+                    color: AppTheme.of(context).surface_color,
+                    width: 2,
+                  ),
                 ),
                 child: ExcludeSemantics(
                   child: ClipOval(
@@ -219,8 +222,11 @@ class _AvatarStack extends StatelessWidget {
                           visible[index].name.isEmpty
                               ? '?'
                               : visible[index].name[0],
-                          style: const TextStyle(
-                            color: AppTheme.surface_color,
+                          style: TextStyle(
+                            color: AppTheme.of(context).readableForegroundColor(
+                              _memberColor(visible[index].user_id),
+                              preferred_color: CupertinoColors.white,
+                            ),
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -255,23 +261,23 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverCenteredBody(
       children: [
-        const Icon(
+        Icon(
           CupertinoIcons.person_3,
           size: 64,
-          color: AppTheme.outline_variant_color,
+          color: AppTheme.of(context).outline_variant_color,
         ),
         const SizedBox(height: AppTheme.spacing_md),
         Text(
           '참여 중인 그룹이 없습니다',
           textAlign: TextAlign.center,
-          style: AppTheme.body_large,
+          style: AppTheme.of(context).body_large,
         ),
         const SizedBox(height: AppTheme.spacing_sm),
         Text(
           '새 그룹을 만들거나 받은 초대를 확인해보세요',
           textAlign: TextAlign.center,
-          style: AppTheme.body_small.copyWith(
-            color: AppTheme.on_surface_variant_color,
+          style: AppTheme.of(context).body_small.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
           ),
         ),
       ],
@@ -289,10 +295,10 @@ class _ErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverCenteredBody(
       children: [
-        const Icon(
+        Icon(
           CupertinoIcons.exclamationmark_circle,
           size: 48,
-          color: AppTheme.outline_color,
+          color: AppTheme.of(context).outline_color,
         ),
         const SizedBox(height: AppTheme.spacing_md),
         Text(message, textAlign: TextAlign.center),

@@ -33,11 +33,17 @@ import 'package:shift_mate/core/push/push_preference_remote_datasource.dart';
 import 'package:shift_mate/core/network/account_request_scope.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
+import 'package:shift_mate/core/theme/app_appearance.dart';
+import 'package:shift_mate/core/theme/app_appearance_provider.dart';
+import 'package:shift_mate/core/theme/app_appearance_store.dart';
+import 'package:shift_mate/features/app_update/application/app_update_controller.dart';
+import 'package:shift_mate/features/auth/presentation/pages/settings_page.dart';
 import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:shift_mate/features/auth/domain/entities/profile_image_upload.dart';
 import 'package:shift_mate/features/auth/domain/entities/user.dart';
 import 'package:shift_mate/features/auth/presentation/providers/auth_provider.dart';
 import 'package:shift_mate/features/calendar/data/models/event_api_model.dart';
+import 'package:shift_mate/features/calendar/data/models/work_shift_api_model.dart';
 import 'package:shift_mate/features/calendar/data/services/calendar_service.dart';
 import 'package:shift_mate/features/calendar/presentation/pages/calendar_page.dart';
 import 'package:shift_mate/features/calendar/presentation/providers/shift_types_provider.dart';
@@ -127,15 +133,37 @@ class _SignupConflictRepository extends _LoginRepository {
 }
 
 class _CalendarService extends CalendarService {
-  _CalendarService() : super(Dio());
+  _CalendarService({this.work_shifts = const [], this.events = const []})
+    : super(Dio());
+  final List<WorkShiftApiModel> work_shifts;
+  final List<EventApiModel> events;
+  int reads = 0;
   @override
   Future<CalendarRangeResponse> getCalendarRange({
     required DateTime startDate,
     required DateTime endDate,
-  }) async => CalendarRangeResponse(
-    success: true,
-    data: CalendarRangeData(workShifts: [], events: []),
-  );
+  }) async {
+    reads++;
+    return CalendarRangeResponse(
+      success: true,
+      data: CalendarRangeData(
+        workShifts: work_shifts
+            .where(
+              (shift) =>
+                  !shift.workDate.isBefore(startDate) &&
+                  !shift.workDate.isAfter(endDate),
+            )
+            .toList(),
+        events: events
+            .where(
+              (event) =>
+                  !event.endAt.isBefore(startDate) &&
+                  !event.startAt.isAfter(endDate),
+            )
+            .toList(),
+      ),
+    );
+  }
 }
 
 class _FriendService extends FriendService {
@@ -501,6 +529,227 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
+
+  testWidgets(
+    '실제 앱 외관 설정·OS 변경·재실행용 저장과 탭/달력/route 상태를 보존한다',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final dispatcher = tester.binding.platformDispatcher;
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final service = _CalendarService(
+        work_shifts: [
+          for (var index = -6; index < 9; index++)
+            WorkShiftApiModel(
+              workShiftId: 'appearance-shift-$index',
+              workDate: today.add(Duration(days: index)),
+              shiftTypeCode: ['D', 'E', 'N', 'OFF'][index.abs() % 4],
+              shiftTypeName: ['데이', '이브닝', '나이트', '휴무'][index.abs() % 4],
+              shiftTypeColor: [
+                0xFF0061A4,
+                0xFFE8A87C,
+                0xFF352B70,
+                0xFFB9D8B4,
+              ][index.abs() % 4],
+              startTime: '07:00:00',
+              endTime: '15:00:00',
+              createdAt: now,
+              updatedAt: now,
+            ),
+        ],
+        events: [
+          EventApiModel(
+            eventId: 'appearance-event',
+            title: '친구와 저녁 약속',
+            allDay: false,
+            startAt: today.add(const Duration(hours: 18)),
+            endAt: today.add(const Duration(hours: 20)),
+            visibilityLevel: 1,
+          ),
+          EventApiModel(
+            eventId: 'appearance-event-range',
+            title: '교육 일정',
+            allDay: true,
+            startAt: today.subtract(const Duration(days: 3)),
+            endAt: today.subtract(const Duration(days: 1)),
+            visibilityLevel: 1,
+          ),
+        ],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(_AuthRepository()),
+          appUpdateControllerProvider.overrideWith(
+            (_) => AppUpdateController(repository: null),
+          ),
+          pushPreferencesEnabledProvider.overrideWithValue(false),
+          calendarServiceProvider.overrideWithValue(service),
+          friendServiceProvider.overrideWithValue(_FriendService()),
+          groupRepositoryProvider.overrideWithValue(_GroupRepository()),
+          shiftTypesProvider.overrideWith((_) async => []),
+          friendListProvider.overrideWith(
+            (_) => _FriendNotifier(with_friends: true),
+          ),
+          notificationProvider.overrideWith((_) => _NotificationNotifier()),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const RepaintBoundary(
+            key: ValueKey('main-tabs-capture'),
+            child: app_main.ShiftMateApp(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      CupertinoThemeData effectiveTheme() => CupertinoTheme.of(
+        tester.element(find.byType(CalendarPage, skipOffstage: false)),
+      );
+      expect(effectiveTheme().brightness, Brightness.dark);
+      expect(
+        effectiveTheme().scaffoldBackgroundColor,
+        AppTheme.dark.background_color,
+      );
+      final calendar_state = tester.state<CalendarPageState>(
+        find.byType(CalendarPage),
+      );
+      final tab_state = tester.state(find.byType(MainTabPage));
+      await _captureTabFrame(tester, 'appearance-calendar-dark');
+      tester.widget<TableCalendar>(find.byType(TableCalendar)).onDaySelected!(
+        today,
+        today,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('친구와 저녁 약속'), findsOneWidget);
+      expect(find.text('데이'), findsOneWidget);
+      await _captureTabFrame(tester, 'appearance-calendar-detail-dark');
+      final add_event = find.text('일정 추가하기...');
+      await tester.ensureVisible(add_event);
+      await tester.tap(add_event);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('personal-event-sheet')), findsOneWidget);
+      await _captureTabFrame(tester, 'appearance-event-form-dark');
+      final title_field = find.byKey(const Key('personal-event-title-field'));
+      await tester.enterText(title_field, '작성 중인 일정');
+      final draft = tester.widget<CupertinoTextField>(title_field).controller!;
+      draft.selection = TextSelection.collapsed(offset: draft.text.length);
+      tester.widget<CupertinoTextField>(title_field).focusNode?.unfocus();
+      dispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CupertinoTextField>(title_field).controller,
+        same(draft),
+      );
+      expect(draft.text, '작성 중인 일정');
+      expect(
+        CupertinoTheme.brightnessOf(tester.element(title_field)),
+        Brightness.light,
+      );
+      await _captureTabFrame(tester, 'appearance-event-form-light');
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(draft.text, '작성 중인 일정');
+      expect(
+        CupertinoTheme.brightnessOf(tester.element(title_field)),
+        Brightness.dark,
+      );
+      await _captureTabFrame(tester, 'appearance-event-form-dark');
+      app_main.rootNavigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      final initial_month = tester
+          .widget<TableCalendar>(find.byType(TableCalendar))
+          .focusedDay;
+      final api_reads = service.reads;
+      await tester.tap(find.byIcon(CupertinoIcons.gear));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsOneWidget);
+      void expectAppearanceRow() {
+        expect(find.text('화면'), findsOneWidget);
+        expect(find.text('다크 모드 설정'), findsOneWidget);
+        expect(find.text('화면 표시'), findsNothing);
+        expect(find.text('화면 모드'), findsNothing);
+        for (final mode in AppAppearance.values) {
+          expect(find.text(mode.label), findsNothing);
+        }
+      }
+
+      expectAppearanceRow();
+      await _captureTabFrame(tester, 'appearance-settings-dark');
+
+      Future<void> choose(AppAppearance appearance) async {
+        await tester.ensureVisible(find.text('다크 모드 설정'));
+        await tester.tap(find.text('다크 모드 설정'));
+        await tester.pumpAndSettle();
+        final sheet = find.byType(CupertinoActionSheet);
+        expect(sheet, findsOneWidget);
+        expect(
+          find.descendant(of: sheet, matching: find.text('다크 모드 설정')),
+          findsOneWidget,
+        );
+        for (final mode in AppAppearance.values) {
+          expect(
+            find.descendant(of: sheet, matching: find.text(mode.label)),
+            findsOneWidget,
+          );
+        }
+        await tester.tap(find.byKey(ValueKey('appearance-${appearance.name}')));
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsPage), findsOneWidget);
+        expectAppearanceRow();
+        expect(container.read(appearanceProvider), appearance);
+        expect(await AppAppearanceStore().load(), appearance);
+        expect(app_main.rootNavigatorKey.currentState!.canPop(), isTrue);
+        expect(tester.takeException(), isNull);
+      }
+
+      await choose(AppAppearance.light);
+      expect(effectiveTheme().brightness, Brightness.light);
+      expect(
+        effectiveTheme().scaffoldBackgroundColor,
+        AppTheme.light.background_color,
+      );
+      await _captureTabFrame(tester, 'appearance-settings-light');
+      await choose(AppAppearance.dark);
+      dispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(effectiveTheme().brightness, Brightness.dark);
+      await choose(AppAppearance.system);
+      expect(effectiveTheme().brightness, Brightness.light);
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(effectiveTheme().brightness, Brightness.dark);
+      dispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(effectiveTheme().brightness, Brightness.light);
+      app_main.rootNavigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(MainTabPage)), same(tab_state));
+      expect(
+        tester.state<CalendarPageState>(find.byType(CalendarPage)),
+        same(calendar_state),
+      );
+      expect(
+        tester.widget<TableCalendar>(find.byType(TableCalendar)).focusedDay,
+        initial_month,
+      );
+      expect(service.reads, api_reads);
+      expect(find.text('친구와 저녁 약속'), findsOneWidget);
+      expect(find.text('데이'), findsOneWidget);
+      await _captureTabFrame(tester, 'appearance-calendar-detail-light');
+      final calendar = tester.widget<TableCalendar>(find.byType(TableCalendar));
+      expect(calendar.selectedDayPredicate?.call(today), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+    skip: !AppConstants.dark_mode_enabled,
+  );
 
   for (final screen_size in [
     const Size(375, 667),
@@ -1325,8 +1574,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(
+      await container
+          .read(appearanceProvider.notifier)
+          .setAppearance(AppAppearance.dark),
+      isTrue,
+    );
     await container.read(authProvider.notifier).logout();
     await tester.pumpAndSettle();
+    expect(container.read(appearanceProvider), AppAppearance.dark);
+    expect(await AppAppearanceStore().load(), AppAppearance.dark);
     expect(find.byType(LoginPage), findsOneWidget);
     expect(find.byType(MainTabPage), findsNothing);
     expect(find.text('열린 설정'), findsNothing);

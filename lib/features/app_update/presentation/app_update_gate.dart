@@ -89,8 +89,8 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate>
   Widget build(BuildContext context) {
     final state = ref.watch(appUpdateControllerProvider);
     if (!state.initialized) {
-      return const ColoredBox(
-        color: AppTheme.background_color,
+      return ColoredBox(
+        color: AppTheme.of(context).background_color,
         child: Center(child: CupertinoActivityIndicator()),
       );
     }
@@ -107,7 +107,7 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate>
             child: PopScope(
               canPop: false,
               child: CupertinoPageScaffold(
-                backgroundColor: AppTheme.background_color,
+                backgroundColor: AppTheme.of(context).background_color,
                 child: SafeArea(
                   child: LayoutBuilder(
                     builder: (context, constraints) => SingleChildScrollView(
@@ -122,22 +122,22 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate>
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Icon(
+                              Icon(
                                 CupertinoIcons.arrow_down_circle,
-                                color: AppTheme.primary_color,
+                                color: AppTheme.of(context).primary_color,
                                 size: 64,
                               ),
                               const SizedBox(height: AppTheme.spacing_lg),
-                              const Text(
+                              Text(
                                 '업데이트가 필요해요',
                                 textAlign: TextAlign.center,
-                                style: AppTheme.heading_medium,
+                                style: AppTheme.of(context).heading_medium,
                               ),
                               const SizedBox(height: AppTheme.spacing_md),
                               Text(
                                 state.policy!.message,
                                 textAlign: TextAlign.center,
-                                style: AppTheme.body_large,
+                                style: AppTheme.of(context).body_large,
                               ),
                               const SizedBox(height: AppTheme.spacing_xl),
                               if (ref.watch(directApkChannelProvider))
@@ -167,7 +167,7 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate>
                                         ? '스토어를 열지 못했어요. 잠시 후 다시 시도해 주세요.'
                                         : '업데이트 정보를 확인하지 못했어요. 네트워크 연결 후 다시 확인해 주세요.',
                                     textAlign: TextAlign.center,
-                                    style: AppTheme.body_medium,
+                                    style: AppTheme.of(context).body_medium,
                                   ),
                               ],
                             ],

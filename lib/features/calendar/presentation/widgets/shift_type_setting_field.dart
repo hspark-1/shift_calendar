@@ -28,7 +28,7 @@ class ShiftTypeSettingField extends StatelessWidget {
     return CupertinoButton(
       minimumSize: const Size(44, 56),
       padding: const EdgeInsets.all(14),
-      color: AppTheme.surface_color,
+      color: AppTheme.of(context).surface_color,
       borderRadius: AppTheme.input_border_radius,
       onPressed: onPressed,
       child: Row(
@@ -39,24 +39,24 @@ class ShiftTypeSettingField extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: AppTheme.body_medium.copyWith(
-                    color: AppTheme.on_surface_variant_color,
+                  style: AppTheme.of(context).body_medium.copyWith(
+                    color: AppTheme.of(context).on_surface_variant_color,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   value,
                   key: value_key,
-                  style: AppTheme.body_large.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTheme.of(
+                    context,
+                  ).body_large.copyWith(fontWeight: FontWeight.w600),
                 ),
                 if (detail != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     detail!,
-                    style: AppTheme.body_medium.copyWith(
-                      color: AppTheme.primary_dark_color,
+                    style: AppTheme.of(context).body_medium.copyWith(
+                      color: AppTheme.of(context).primary_dark_color,
                     ),
                   ),
                 ],
@@ -68,7 +68,7 @@ class ShiftTypeSettingField extends StatelessWidget {
             Icon(
               trailing_icon,
               size: 16,
-              color: AppTheme.on_surface_variant_color,
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ],
         ],

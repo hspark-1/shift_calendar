@@ -109,7 +109,7 @@ class _PickerSheetFrameState extends State<PickerSheetFrame> {
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           child: ColoredBox(
-            color: AppTheme.surface_color,
+            color: AppTheme.of(context).surface_color,
             child: SafeArea(
               top: false,
               child: Column(
@@ -146,7 +146,7 @@ class _PickerSheetFrameState extends State<PickerSheetFrame> {
                             width: 38,
                             height: 5,
                             decoration: BoxDecoration(
-                              color: AppTheme.outline_variant_color,
+                              color: AppTheme.of(context).outline_variant_color,
                               borderRadius: AppTheme.input_border_radius,
                             ),
                           ),

@@ -365,11 +365,11 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
         : buildGroupPreviewDayData(_selected_day!);
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         // 달력 아래 구성원 목록의 스크롤과 헤더 배경을 분리한다.
         automaticBackgroundVisibility: false,
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         border: null,
         middle: const Text('우리 병동'),
         trailing: Semantics(
@@ -378,22 +378,22 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
             key: const ValueKey('group-preview-member-count'),
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
-              color: AppTheme.primary_color.withValues(alpha: 0.08),
+              color: AppTheme.of(context).primary_color.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(AppTheme.chip_radius),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   CupertinoIcons.person_2_fill,
                   size: 14,
-                  color: AppTheme.primary_dark_color,
+                  color: AppTheme.of(context).primary_dark_color,
                 ),
                 const SizedBox(width: AppTheme.spacing_xs),
                 Text(
                   '${group_preview_members.length}명',
-                  style: AppTheme.body_small.copyWith(
-                    color: AppTheme.primary_dark_color,
+                  style: AppTheme.of(context).body_small.copyWith(
+                    color: AppTheme.of(context).primary_dark_color,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -409,7 +409,7 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
             key_prefix: 'group-preview',
             calendar: Container(
               key: const ValueKey('group-preview-calendar-section'),
-              color: AppTheme.background_color,
+              color: AppTheme.of(context).background_color,
               child: _buildCalendarViewport(),
             ),
             schedule: selected_day_data == null
@@ -452,13 +452,13 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
           final working_member_days = day_data.members
               .where((member_day) => member_day.is_working)
               .toList(growable: false);
-          final date_color = date.weekday == DateTime.sunday
-              ? AppTheme.accent_red_color
+          final date_role = date.weekday == DateTime.sunday
+              ? CalendarDateRole.holiday
               : date.weekday == DateTime.saturday
-              ? AppTheme.primary_color
-              : AppTheme.on_surface_color;
+              ? CalendarDateRole.saturday
+              : CalendarDateRole.weekday;
           return CalendarDayPresentation(
-            date_color: date_color,
+            date_role: date_role,
             events: [
               for (final member_day in day_data.members)
                 for (var index = 0; index < member_day.events.length; index++)
@@ -504,7 +504,7 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
       child: Container(
         key: const ValueKey('group-preview-selected-day-detail'),
         margin: const EdgeInsets.symmetric(horizontal: AppTheme.spacing_md),
-        decoration: AppTheme.cardDecoration(),
+        decoration: AppTheme.of(context).cardDecoration(),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -549,9 +549,9 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
   }
 
   Widget _buildMemberDayCard(GroupPreviewMemberDay member_day) {
-    final badge_text_color = AppTheme.readableForegroundColor(
+    final badge_text_color = AppTheme.of(context).readableForegroundColor(
       member_day.shift_color,
-      preferred_color: AppTheme.surface_color,
+      preferred_color: CupertinoColors.white,
     );
     final shift_description = member_day.is_working
         ? '${member_day.shift_name} · ${member_day.shift_time_text}'
@@ -598,9 +598,9 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
                       member_day.member.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body_medium.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: AppTheme.of(
+                        context,
+                      ).body_medium.copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 3),
                     Row(
@@ -627,8 +627,10 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTheme.body_small.copyWith(
-                              color: AppTheme.on_surface_variant_color,
+                            style: AppTheme.of(context).body_small.copyWith(
+                              color: AppTheme.of(
+                                context,
+                              ).on_surface_variant_color,
                             ),
                           ),
                         ),
@@ -651,7 +653,7 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
                 child: Text(
                   member_day.shift_code,
                   textAlign: TextAlign.center,
-                  style: AppTheme.body_small.copyWith(
+                  style: AppTheme.of(context).body_small.copyWith(
                     color: badge_text_color,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -694,18 +696,22 @@ class _GroupCalendarPreviewPageState extends State<GroupCalendarPreviewPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.surface_container_low_color,
+        color: AppTheme.of(context).surface_container_low_color,
         borderRadius: BorderRadius.circular(AppTheme.chip_radius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(event.icon, size: 13, color: AppTheme.on_surface_variant_color),
+          Icon(
+            event.icon,
+            size: 13,
+            color: AppTheme.of(context).on_surface_variant_color,
+          ),
           const SizedBox(width: 5),
           Text(
             '${event.time_text} ${event.title}',
-            style: AppTheme.body_small.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_small.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),

@@ -2,12 +2,17 @@
 
 import 'package:flutter/cupertino.dart';
 
+import 'app_theme_tokens.dart';
+
 /// Shift Harmony 디자인 토큰 기반 Cupertino 테마 설정
 class AppTheme {
   AppTheme._();
 
-  /// Shift Harmony 컬러 토큰
-  static const Color primary_color = Color(0xFF0061A4);
+  /// 고정 브랜드 원본색. API/알람/근무 기본색은 모드와 무관하다.
+  static const Color brand_color = Color(0xFF0061A4);
+  // 옛 라이트 토큰은 팔레트 구성과 레거시 테스트의 기준값으로만 사용한다.
+  // 화면 코드는 반드시 AppTheme.of(context)를 통해 실제 표시 테마에 접근한다.
+  static const Color primary_color = brand_color;
   static const Color primary_dark_color = Color(0xFF00497D);
   static const Color secondary_color = CupertinoColors.systemGrey;
   static const Color accent_red_color = Color(0xFFE53935);
@@ -158,18 +163,26 @@ class AppTheme {
         preferred_color,
         opaque_background,
       );
-      if (_contrastRatio(opaque_preferred, opaque_background) >=
+      if (contrastRatio(opaque_preferred, opaque_background) >=
           minimum_contrast_ratio) {
         return preferred_color;
       }
     }
 
-    final light_contrast = _contrastRatio(light_color, opaque_background);
-    final dark_contrast = _contrastRatio(dark_color, opaque_background);
-    return dark_contrast >= light_contrast ? dark_color : light_color;
+    final light_contrast = contrastRatio(light_color, opaque_background);
+    final dark_contrast = contrastRatio(dark_color, opaque_background);
+    if (dark_contrast >= minimum_contrast_ratio ||
+        light_contrast >= minimum_contrast_ratio) {
+      return dark_contrast >= light_contrast ? dark_color : light_color;
+    }
+    // 중간 명도의 임의 근무색에서도 4.5:1을 확보할 수 있는 고정 ink.
+    return contrastRatio(CupertinoColors.black, opaque_background) >=
+            contrastRatio(CupertinoColors.white, opaque_background)
+        ? CupertinoColors.black
+        : CupertinoColors.white;
   }
 
-  static double _contrastRatio(Color first_color, Color second_color) {
+  static double contrastRatio(Color first_color, Color second_color) {
     final first_luminance = first_color.computeLuminance();
     final second_luminance = second_color.computeLuminance();
     final lighter_luminance = first_luminance >= second_luminance
@@ -181,52 +194,69 @@ class AppTheme {
     return (lighter_luminance + 0.05) / (darker_luminance + 0.05);
   }
 
-  /// Cupertino의 기존 크기와 색상을 유지하며 폰트를 연결한다.
-  static CupertinoTextThemeData _buildTextTheme(Color text_color) {
-    final defaults = CupertinoTextThemeData(primaryColor: text_color);
-    return defaults.copyWith(
-      textStyle: body_large,
-      navTitleTextStyle: heading_small,
-      navLargeTitleTextStyle: heading_large,
-      actionTextStyle: defaults.actionTextStyle.copyWith(
-        fontFamily: default_font_family,
-      ),
-      actionSmallTextStyle: defaults.actionSmallTextStyle.copyWith(
-        fontFamily: default_font_family,
-      ),
-      tabLabelTextStyle: defaults.tabLabelTextStyle.copyWith(
-        fontFamily: default_font_family,
-      ),
-      navActionTextStyle: defaults.navActionTextStyle.copyWith(
-        fontFamily: default_font_family,
-      ),
-      pickerTextStyle: defaults.pickerTextStyle.copyWith(
-        fontFamily: default_font_family,
-      ),
-      dateTimePickerTextStyle: defaults.dateTimePickerTextStyle.copyWith(
-        fontFamily: default_font_family,
+  static const light = AppThemeTokens(Brightness.light);
+  static const dark = AppThemeTokens(Brightness.dark);
+
+  static AppThemeTokens of(BuildContext context) =>
+      CupertinoTheme.brightnessOf(context) == Brightness.dark ? dark : light;
+
+  /// 모드가 OS와 다르더라도 기본 컨트롤, 텍스트 및 헤더 색을 일치시킨다.
+  static CupertinoThemeData themeFor(
+    Brightness brightness, {
+    bool? high_contrast,
+  }) {
+    final tokens = brightness == Brightness.dark ? dark : light;
+    final defaults = CupertinoTextThemeData(
+      primaryColor: tokens.on_surface_color,
+    );
+    final translucent_bar = tokens.is_dark
+        ? const Color(0xE61E212A)
+        : const Color(0xE6FFFFFF);
+    final Color bar_color = high_contrast == null
+        ? CupertinoDynamicColor.withBrightnessAndContrast(
+            color: translucent_bar,
+            darkColor: translucent_bar,
+            highContrastColor: tokens.surface_color,
+            darkHighContrastColor: tokens.surface_color,
+          )
+        : high_contrast
+        ? tokens.surface_color
+        : translucent_bar;
+    return CupertinoThemeData(
+      brightness: brightness,
+      primaryColor: tokens.primary_color,
+      primaryContrastingColor: tokens.on_primary_color,
+      scaffoldBackgroundColor: tokens.background_color,
+      barBackgroundColor: bar_color,
+      textTheme: defaults.copyWith(
+        textStyle: tokens.body_large,
+        navTitleTextStyle: tokens.heading_small,
+        navLargeTitleTextStyle: tokens.heading_large,
+        actionTextStyle: defaults.actionTextStyle.copyWith(
+          fontFamily: default_font_family,
+        ),
+        actionSmallTextStyle: defaults.actionSmallTextStyle.copyWith(
+          fontFamily: default_font_family,
+        ),
+        tabLabelTextStyle: defaults.tabLabelTextStyle.copyWith(
+          fontFamily: default_font_family,
+          color: tokens.on_surface_variant_color,
+        ),
+        navActionTextStyle: defaults.navActionTextStyle.copyWith(
+          fontFamily: default_font_family,
+        ),
+        pickerTextStyle: defaults.pickerTextStyle.copyWith(
+          fontFamily: default_font_family,
+          color: tokens.on_surface_color,
+        ),
+        dateTimePickerTextStyle: defaults.dateTimePickerTextStyle.copyWith(
+          fontFamily: default_font_family,
+          color: tokens.on_surface_color,
+        ),
       ),
     );
   }
 
-  /// Cupertino 테마 데이터
-  static CupertinoThemeData get lightTheme {
-    return CupertinoThemeData(
-      brightness: Brightness.light,
-      primaryColor: primary_color,
-      scaffoldBackgroundColor: background_color,
-      barBackgroundColor: navigation_bar_color,
-      textTheme: _buildTextTheme(on_surface_color),
-    );
-  }
-
-  static CupertinoThemeData get darkTheme {
-    return CupertinoThemeData(
-      brightness: Brightness.dark,
-      primaryColor: primary_color,
-      scaffoldBackgroundColor: dark_background_color,
-      barBackgroundColor: navigation_bar_color,
-      textTheme: _buildTextTheme(CupertinoColors.white),
-    );
-  }
+  static CupertinoThemeData get lightTheme => themeFor(Brightness.light);
+  static CupertinoThemeData get darkTheme => themeFor(Brightness.dark);
 }

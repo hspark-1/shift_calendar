@@ -90,14 +90,14 @@ class ApkUpdatePanel extends ConsumerWidget {
           Text(
             '현재 v${installed_info.version} (${installed_info.display_build_number})',
             textAlign: TextAlign.center,
-            style: AppTheme.body_medium,
+            style: AppTheme.of(context).body_medium,
           ),
         if (newer && active_target != null) ...[
           const SizedBox(height: AppTheme.spacing_sm),
           Text(
             '최신 v${active_target.version} (${active_target.display_build_number}) · ${_size(active_target.size_bytes)}',
             textAlign: TextAlign.center,
-            style: AppTheme.body_large,
+            style: AppTheme.of(context).body_large,
           ),
         ],
         if (phase == ApkUpdatePhase.downloading) ...[
@@ -109,16 +109,20 @@ class ApkUpdatePanel extends ConsumerWidget {
               borderRadius: BorderRadius.circular(6),
               child: Stack(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     height: 8,
                     width: double.infinity,
-                    child: ColoredBox(color: AppTheme.outline_variant_color),
+                    child: ColoredBox(
+                      color: AppTheme.of(context).outline_variant_color,
+                    ),
                   ),
                   FractionallySizedBox(
                     widthFactor: progress,
-                    child: const SizedBox(
+                    child: SizedBox(
                       height: 8,
-                      child: ColoredBox(color: AppTheme.primary_color),
+                      child: ColoredBox(
+                        color: AppTheme.of(context).primary_color,
+                      ),
                     ),
                   ),
                 ],
@@ -138,7 +142,7 @@ class ApkUpdatePanel extends ConsumerWidget {
             child: Text(
               status,
               textAlign: TextAlign.center,
-              style: AppTheme.body_medium,
+              style: AppTheme.of(context).body_medium,
             ),
           ),
         ],
@@ -256,7 +260,7 @@ class _ApkUpdatePageState extends ConsumerState<ApkUpdatePage> {
         if (did_pop) unawaited(controller.abandon());
       },
       child: CupertinoPageScaffold(
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         navigationBar: const CupertinoNavigationBar(middle: Text('업데이트')),
         child: SafeArea(
           child: Center(
@@ -264,20 +268,20 @@ class _ApkUpdatePageState extends ConsumerState<ApkUpdatePage> {
               padding: const EdgeInsets.all(AppTheme.spacing_lg),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ExcludeSemantics(
                       child: Icon(
                         CupertinoIcons.arrow_down_circle,
                         size: 64,
-                        color: AppTheme.primary_color,
+                        color: AppTheme.of(context).primary_color,
                       ),
                     ),
                     SizedBox(height: AppTheme.spacing_md),
                     Text(
                       '업데이트 확인',
-                      style: AppTheme.heading_medium,
+                      style: AppTheme.of(context).heading_medium,
                       textAlign: TextAlign.center,
                     ),
                     SizedBox(height: AppTheme.spacing_lg),

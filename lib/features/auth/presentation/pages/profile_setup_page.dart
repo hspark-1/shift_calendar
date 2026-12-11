@@ -584,9 +584,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     return PopScope<void>(
       canPop: !_is_busy,
       child: CupertinoPageScaffold(
-        backgroundColor: AppTheme.surface_color,
+        backgroundColor: AppTheme.of(context).surface_color,
         navigationBar: CupertinoNavigationBar(
-          backgroundColor: AppTheme.surface_color,
+          backgroundColor: AppTheme.of(context).surface_color,
           border: null,
           automaticallyImplyLeading: !widget.is_editing && !_is_busy,
           leading: widget.is_editing
@@ -597,10 +597,10 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                   onPressed: _is_busy ? null : _requestLeave,
                   child: Semantics(
                     label: '뒤로가기',
-                    child: const Icon(
+                    child: Icon(
                       CupertinoIcons.chevron_back,
                       size: 26,
-                      color: AppTheme.primary_dark_color,
+                      color: AppTheme.of(context).primary_dark_color,
                     ),
                   ),
                 )
@@ -807,10 +807,12 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                             widget.is_editing
                                                 ? '비워두고 저장하면 근무 정보가 삭제돼요.'
                                                 : '직종과 소속 정보는 나중에 설정에서 추가할 수 있습니다.',
-                                            style: AppTheme.body_medium
+                                            style: AppTheme.of(context)
+                                                .body_medium
                                                 .copyWith(
-                                                  color: AppTheme
-                                                      .on_surface_variant_color,
+                                                  color: AppTheme.of(
+                                                    context,
+                                                  ).on_surface_variant_color,
                                                 ),
                                           ),
                                         ],
@@ -871,10 +873,12 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                         height: 72,
                         clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
-                          color: AppTheme.surface_container_low_color,
+                          color: AppTheme.of(
+                            context,
+                          ).surface_container_low_color,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: AppTheme.outline_variant_color,
+                            color: AppTheme.of(context).outline_variant_color,
                           ),
                         ),
                         child: _selected_profile_image != null
@@ -884,10 +888,10 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                               )
                             : ProfileImage(
                                 image_url: image_url ?? '',
-                                fallback: const Icon(
+                                fallback: Icon(
                                   CupertinoIcons.person_fill,
                                   size: 30,
-                                  color: AppTheme.outline_color,
+                                  color: AppTheme.of(context).outline_color,
                                 ),
                               ),
                       ),
@@ -898,17 +902,17 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                           width: 28,
                           height: 28,
                           decoration: BoxDecoration(
-                            color: AppTheme.primary_color,
+                            color: AppTheme.of(context).primary_color,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: AppTheme.surface_color,
+                              color: AppTheme.of(context).surface_color,
                               width: 2,
                             ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             CupertinoIcons.camera_fill,
                             size: 14,
-                            color: AppTheme.surface_color,
+                            color: AppTheme.of(context).on_primary_color,
                           ),
                         ),
                       ),
@@ -925,9 +929,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
               children: [
                 Text(
                   '프로필 사진',
-                  style: AppTheme.body_large.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTheme.of(
+                    context,
+                  ).body_large.copyWith(fontWeight: FontWeight.w600),
                 ),
                 CupertinoButton(
                   key: const Key('profile_edit_photo_button'),
@@ -946,18 +950,18 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                       Flexible(
                         child: Text(
                           _is_picking_image ? '사진 불러오는 중' : '사진 변경',
-                          style: AppTheme.body_medium.copyWith(
-                            color: AppTheme.primary_dark_color,
+                          style: AppTheme.of(context).body_medium.copyWith(
+                            color: AppTheme.of(context).primary_dark_color,
                           ),
                         ),
                       ),
                       if (!_is_picking_image) ...[
                         const SizedBox(width: 4),
-                        const ExcludeSemantics(
+                        ExcludeSemantics(
                           child: Icon(
                             CupertinoIcons.chevron_right,
                             size: 12,
-                            color: AppTheme.primary_dark_color,
+                            color: AppTheme.of(context).primary_dark_color,
                           ),
                         ),
                       ],
@@ -989,7 +993,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
               Expanded(
                 child: Text(
                   title,
-                  style: AppTheme.heading_small.copyWith(fontSize: 18),
+                  style: AppTheme.of(
+                    context,
+                  ).heading_small.copyWith(fontSize: 18),
                 ),
               ),
               if (optional)
@@ -999,13 +1005,13 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.surface_container_low_color,
+                    color: AppTheme.of(context).surface_container_low_color,
                     borderRadius: AppTheme.input_border_radius,
                   ),
                   child: Text(
                     '선택',
-                    style: AppTheme.body_medium.copyWith(
-                      color: AppTheme.on_surface_variant_color,
+                    style: AppTheme.of(context).body_medium.copyWith(
+                      color: AppTheme.of(context).on_surface_variant_color,
                     ),
                   ),
                 ),
@@ -1013,7 +1019,10 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
           ),
         ),
         const SizedBox(height: 16),
-        Container(height: 1, color: AppTheme.surface_container_high_color),
+        Container(
+          height: 1,
+          color: AppTheme.of(context).surface_container_high_color,
+        ),
         const SizedBox(height: 20),
         ...children,
       ],
@@ -1025,7 +1034,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       key: const Key('profile_edit_account_section'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.surface_container_low_color,
+        color: AppTheme.of(context).surface_container_low_color,
         borderRadius: AppTheme.card_border_radius,
       ),
       child: Column(
@@ -1034,11 +1043,11 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
         children: [
           Row(
             children: [
-              const ExcludeSemantics(
+              ExcludeSemantics(
                 child: Icon(
                   CupertinoIcons.lock,
                   size: 16,
-                  color: AppTheme.on_surface_variant_color,
+                  color: AppTheme.of(context).on_surface_variant_color,
                 ),
               ),
               const SizedBox(width: 8),
@@ -1047,23 +1056,23 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                   header: true,
                   child: Text(
                     '계정 정보',
-                    style: AppTheme.body_medium.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AppTheme.of(
+                      context,
+                    ).body_medium.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text('이메일', style: AppTheme.body_medium),
+          Text('이메일', style: AppTheme.of(context).body_medium),
           const SizedBox(height: 4),
-          Text(_initial_user.email, style: AppTheme.body_large),
+          Text(_initial_user.email, style: AppTheme.of(context).body_large),
           const SizedBox(height: 8),
           Text(
             '로그인에 사용하는 이메일은 변경할 수 없어요.',
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
         ],
@@ -1076,8 +1085,8 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       '휴대폰 인증을 완료하면 저장할 수 있어요.',
       key: const Key('profile_phone_verification_required'),
       textAlign: TextAlign.center,
-      style: AppTheme.body_medium.copyWith(
-        color: AppTheme.on_surface_variant_color,
+      style: AppTheme.of(context).body_medium.copyWith(
+        color: AppTheme.of(context).on_surface_variant_color,
       ),
     );
   }
@@ -1089,7 +1098,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
       child: Text(
         _save_error!,
         key: const Key('profile_edit_save_error'),
-        style: AppTheme.body_medium.copyWith(color: AppTheme.error_text_color),
+        style: AppTheme.of(
+          context,
+        ).body_medium.copyWith(color: AppTheme.of(context).error_text_color),
       ),
     );
   }
@@ -1098,10 +1109,12 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     return Container(
       key: const Key('profile_setup_bottom_action'),
       padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 12),
-      decoration: const BoxDecoration(
-        color: AppTheme.surface_color,
+      decoration: BoxDecoration(
+        color: AppTheme.of(context).surface_color,
         border: Border(
-          top: BorderSide(color: AppTheme.surface_container_high_color),
+          top: BorderSide(
+            color: AppTheme.of(context).surface_container_high_color,
+          ),
         ),
       ),
       child: Column(
@@ -1125,28 +1138,28 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
             child: CupertinoButton(
               key: const Key('profile_setup_submit_button'),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              color: AppTheme.primary_color,
+              color: AppTheme.of(context).primary_color,
               disabledColor: _is_loading
-                  ? AppTheme.primary_color
-                  : AppTheme.surface_container_highest_color,
+                  ? AppTheme.of(context).primary_color
+                  : AppTheme.of(context).surface_container_highest_color,
               borderRadius: AppTheme.input_border_radius,
               onPressed: _can_save ? _handleSave : null,
               child: _is_loading
                   ? Semantics(
                       label: '저장 중',
-                      child: const CupertinoActivityIndicator(
-                        color: CupertinoColors.white,
+                      child: CupertinoActivityIndicator(
+                        color: AppTheme.of(context).on_primary_color,
                       ),
                     )
                   : Text(
                       widget.is_editing
                           ? (_save_error == null ? '변경사항 저장' : '다시 저장')
                           : '가입 완료',
-                      style: AppTheme.body_large.copyWith(
+                      style: AppTheme.of(context).body_large.copyWith(
                         fontWeight: FontWeight.w600,
                         color: _can_save || _is_loading
-                            ? AppTheme.surface_color
-                            : AppTheme.on_surface_variant_color,
+                            ? AppTheme.of(context).on_primary_color
+                            : AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
             ),
@@ -1213,22 +1226,22 @@ class _ProfileField extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           decoration: BoxDecoration(
             color: focus_node.hasFocus
-                ? AppTheme.surface_color
-                : AppTheme.surface_container_low_color,
+                ? AppTheme.of(context).surface_color
+                : AppTheme.of(context).surface_container_low_color,
             borderRadius: AppTheme.input_border_radius,
             border: Border.all(
               color: error_text != null
-                  ? AppTheme.error_text_color
+                  ? AppTheme.of(context).error_text_color
                   : focus_node.hasFocus
-                  ? AppTheme.primary_color
-                  : AppTheme.outline_color,
+                  ? AppTheme.of(context).primary_color
+                  : AppTheme.of(context).outline_color,
               width: focus_node.hasFocus ? 1.5 : 0.5,
             ),
           ),
-          style: AppTheme.body_large,
-          placeholderStyle: AppTheme.body_large.copyWith(
-            color: AppTheme.outline_color,
-          ),
+          style: AppTheme.of(context).body_large,
+          placeholderStyle: AppTheme.of(
+            context,
+          ).body_large.copyWith(color: AppTheme.of(context).outline_color),
         ),
       ),
     );
@@ -1242,13 +1255,17 @@ class _ProfileField extends StatelessWidget {
               text: label,
               children: [
                 if (required_field)
-                  const TextSpan(
+                  TextSpan(
                     text: ' *',
-                    style: TextStyle(color: AppTheme.error_text_color),
+                    style: TextStyle(
+                      color: AppTheme.of(context).error_text_color,
+                    ),
                   ),
               ],
             ),
-            style: AppTheme.body_medium.copyWith(fontWeight: FontWeight.w600),
+            style: AppTheme.of(
+              context,
+            ).body_medium.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         const SizedBox(height: 8),
@@ -1285,8 +1302,8 @@ class _ProfileField extends StatelessWidget {
             liveRegion: true,
             child: Text(
               error_text!,
-              style: AppTheme.body_medium.copyWith(
-                color: AppTheme.error_text_color,
+              style: AppTheme.of(context).body_medium.copyWith(
+                color: AppTheme.of(context).error_text_color,
               ),
             ),
           ),
@@ -1303,14 +1320,14 @@ class _PrivacyNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ExcludeSemantics(
             child: Icon(
               CupertinoIcons.shield_lefthalf_fill,
               size: 18,
-              color: AppTheme.on_surface_variant_color,
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
           SizedBox(width: 9),
@@ -1320,7 +1337,7 @@ class _PrivacyNotice extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: AppTheme.on_surface_variant_color,
+                color: AppTheme.of(context).on_surface_variant_color,
               ),
             ),
           ),

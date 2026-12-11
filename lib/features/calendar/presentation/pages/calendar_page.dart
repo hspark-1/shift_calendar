@@ -550,7 +550,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
       navigationBar: CupertinoNavigationBar(
         // 달력 아래 일정 목록의 스크롤과 헤더 배경을 분리한다.
         automaticBackgroundVisibility: false,
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         border: null,
         middle: const Text('캘린더'),
         trailing: CupertinoButton(
@@ -565,7 +565,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
       ),
       child: AppTabBody(
         child: ColoredBox(
-          color: AppTheme.background_color,
+          color: AppTheme.of(context).background_color,
           child: SafeArea(
             bottom: false,
             child: Stack(
@@ -677,14 +677,14 @@ class CalendarPageState extends ConsumerState<CalendarPage>
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: _is_shift_add_mode
-                ? AppTheme.primary_color.withValues(alpha: 0.15)
-                : AppTheme.surface_container_low_color,
+                ? AppTheme.of(context).primary_color.withValues(alpha: 0.15)
+                : AppTheme.of(context).surface_container_low_color,
             borderRadius: BorderRadius.circular(AppTheme.input_radius),
           ),
           child: Icon(
             _is_shift_add_mode ? CupertinoIcons.xmark : CupertinoIcons.add,
             size: 20,
-            color: AppTheme.primary_color,
+            color: AppTheme.of(context).primary_color,
           ),
         ),
       ),
@@ -1150,7 +1150,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
         : CalendarBadgeIndicator(text: badge_text, color: badge_color);
     final events = _visibleEventsFor(date);
     return CalendarDayPresentation(
-      date_color: _getCalendarDateColor(date),
+      date_role: _getCalendarDateRole(date),
       indicator: indicator,
       events: [
         for (final event in events)
@@ -1159,7 +1159,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
             title: event.title,
             start_at: event.startAt,
             end_at: event.endAt,
-            color: AppTheme.primary_color,
+            color: AppTheme.of(context).primary_color,
           ),
       ],
     );
@@ -1184,14 +1184,14 @@ class CalendarPageState extends ConsumerState<CalendarPage>
 
   void _closeDetail() => setState(() => _selected_day = null);
 
-  Color _getCalendarDateColor(DateTime date) {
+  CalendarDateRole _getCalendarDateRole(DateTime date) {
     if (_isHoliday(date) || date.weekday == DateTime.sunday) {
-      return AppTheme.accent_red_color;
+      return CalendarDateRole.holiday;
     }
     if (date.weekday == DateTime.saturday) {
-      return AppTheme.primary_color;
+      return CalendarDateRole.saturday;
     }
-    return AppTheme.on_surface_color;
+    return CalendarDateRole.weekday;
   }
 
   /// 선택된 날짜 정보 위젯 (스케줄 화면 + 근무 설정 overlay)
@@ -1258,17 +1258,17 @@ class CalendarPageState extends ConsumerState<CalendarPage>
         onPressed: _showPersonalEventModal,
         child: Row(
           children: [
-            const Icon(
+            Icon(
               CupertinoIcons.plus_circle,
               size: 24,
-              color: AppTheme.primary_color,
+              color: AppTheme.of(context).primary_color,
             ),
             const SizedBox(width: AppTheme.spacing_sm),
             Flexible(
               child: Text(
                 '일정 추가하기...',
-                style: AppTheme.body_medium.copyWith(
-                  color: AppTheme.primary_color,
+                style: AppTheme.of(context).body_medium.copyWith(
+                  color: AppTheme.of(context).primary_color,
                 ),
               ),
             ),
@@ -1290,9 +1290,9 @@ class CalendarPageState extends ConsumerState<CalendarPage>
     return Container(
       key: const ValueKey('shift-add-card'),
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: AppTheme.cardDecoration(
-        color: AppTheme.surface_container_low_color,
-      ),
+      decoration: AppTheme.of(
+        context,
+      ).cardDecoration(color: AppTheme.of(context).surface_container_low_color),
       child: ClipRRect(
         borderRadius: AppTheme.card_border_radius,
         child: Column(
@@ -1337,8 +1337,8 @@ class CalendarPageState extends ConsumerState<CalendarPage>
                     Text(
                       '버튼을 누르면 다음 날로 자동 이동합니다',
                       textAlign: TextAlign.center,
-                      style: AppTheme.body_small.copyWith(
-                        color: AppTheme.outline_color,
+                      style: AppTheme.of(context).body_small.copyWith(
+                        color: AppTheme.of(context).outline_color,
                       ),
                     ),
                   ],
@@ -1355,8 +1355,8 @@ class CalendarPageState extends ConsumerState<CalendarPage>
     return Center(
       child: Text(
         '등록된 근무 타입이 없습니다',
-        style: AppTheme.body_medium.copyWith(
-          color: AppTheme.on_surface_variant_color,
+        style: AppTheme.of(context).body_medium.copyWith(
+          color: AppTheme.of(context).on_surface_variant_color,
         ),
       ),
     );
@@ -1369,19 +1369,19 @@ class CalendarPageState extends ConsumerState<CalendarPage>
         children: [
           Text(
             '근무 타입을 불러오지 못했습니다',
-            style: AppTheme.body_medium.copyWith(
-              color: AppTheme.on_surface_variant_color,
+            style: AppTheme.of(context).body_medium.copyWith(
+              color: AppTheme.of(context).on_surface_variant_color,
             ),
           ),
           const SizedBox(height: 8),
           CupertinoButton(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppTheme.primary_color,
+            color: AppTheme.of(context).primary_color,
             borderRadius: AppTheme.input_border_radius,
             onPressed: () => ref.invalidate(shiftTypesProvider),
-            child: const Text(
+            child: Text(
               '다시 시도',
-              style: TextStyle(color: CupertinoColors.white),
+              style: TextStyle(color: AppTheme.of(context).on_primary_color),
             ),
           ),
         ],
@@ -1395,14 +1395,14 @@ class CalendarPageState extends ConsumerState<CalendarPage>
       child: CupertinoButton(
         minimumSize: const Size(44, 28),
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        color: AppTheme.primary_color,
+        color: AppTheme.of(context).primary_color,
         borderRadius: BorderRadius.circular(AppTheme.radius_md),
         onPressed: _completeShiftAddMode,
-        child: const Text(
+        child: Text(
           '완료',
           style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: CupertinoColors.white,
+            color: AppTheme.of(context).on_primary_color,
             fontSize: 14,
           ),
         ),
@@ -1426,7 +1426,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
           trailing: Icon(
             CupertinoIcons.chevron_left,
             size: 14,
-            color: AppTheme.outline_variant_color,
+            color: AppTheme.of(context).control_outline_color,
           ),
         ),
       ),
@@ -1478,7 +1478,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
                     : Icon(
                         CupertinoIcons.chevron_left,
                         size: 14,
-                        color: AppTheme.outline_variant_color,
+                        color: AppTheme.of(context).control_outline_color,
                       ),
               ),
             ),
@@ -1543,7 +1543,9 @@ class _RoundedDeleteDismissibleState extends State<_RoundedDeleteDismissible> {
               alignment: Alignment.centerRight,
               padding: const EdgeInsets.only(right: AppTheme.spacing_md),
               decoration: BoxDecoration(
-                color: CupertinoColors.systemRed.withValues(alpha: 0.1),
+                color: CupertinoColors.systemRed
+                    .resolveFrom(context)
+                    .withValues(alpha: 0.1),
                 borderRadius: AppTheme.input_border_radius,
               ),
               child: ClipRect(
@@ -1555,20 +1557,20 @@ class _RoundedDeleteDismissibleState extends State<_RoundedDeleteDismissible> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (widget.is_processing)
-                        const CupertinoActivityIndicator(
-                          color: CupertinoColors.systemRed,
+                        CupertinoActivityIndicator(
+                          color: CupertinoColors.systemRed.resolveFrom(context),
                         )
                       else
-                        const Icon(
+                        Icon(
                           CupertinoIcons.trash,
-                          color: CupertinoColors.systemRed,
+                          color: CupertinoColors.systemRed.resolveFrom(context),
                         ),
                       if (widget.show_delete_label && reveal_width >= 88) ...[
                         const SizedBox(width: 6),
                         Text(
                           widget.is_processing ? '삭제 중' : '삭제',
-                          style: AppTheme.body_small.copyWith(
-                            color: AppTheme.error_text_color,
+                          style: AppTheme.of(context).body_small.copyWith(
+                            color: AppTheme.of(context).error_text_color,
                           ),
                         ),
                       ],

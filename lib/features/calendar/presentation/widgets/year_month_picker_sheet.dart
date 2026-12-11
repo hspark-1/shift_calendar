@@ -104,8 +104,8 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
         438 + media.padding.bottom,
         math.max(0, media.size.height - media.padding.top - 12),
       ),
-      decoration: const BoxDecoration(
-        color: AppTheme.surface_color,
+      decoration: BoxDecoration(
+        color: AppTheme.of(context).surface_color,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -122,7 +122,7 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                       width: 38,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: AppTheme.outline_variant_color,
+                        color: AppTheme.of(context).outline_variant_color,
                         borderRadius: BorderRadius.circular(
                           AppTheme.chip_radius,
                         ),
@@ -132,15 +132,18 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                       padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
                       child: Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('날짜 이동', style: AppTheme.heading_small),
+                                Text(
+                                  '날짜 이동',
+                                  style: AppTheme.of(context).heading_small,
+                                ),
                                 SizedBox(height: 2),
                                 Text(
                                   '원하는 연도와 월을 선택하세요',
-                                  style: AppTheme.body_small,
+                                  style: AppTheme.of(context).body_small,
                                 ),
                               ],
                             ),
@@ -148,10 +151,12 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                           CupertinoButton(
                             padding: const EdgeInsets.all(8),
                             onPressed: () => Navigator.of(context).pop(),
-                            child: const Icon(
+                            child: Icon(
                               CupertinoIcons.xmark,
                               size: 19,
-                              color: AppTheme.on_surface_variant_color,
+                              color: AppTheme.of(
+                                context,
+                              ).on_surface_variant_color,
                             ),
                           ),
                         ],
@@ -181,13 +186,13 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                   Expanded(
                     child: CupertinoButton(
                       padding: const EdgeInsets.symmetric(vertical: 13),
-                      color: AppTheme.surface_container_color,
+                      color: AppTheme.of(context).surface_container_color,
                       borderRadius: AppTheme.input_border_radius,
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text(
+                      child: Text(
                         '취소',
                         style: TextStyle(
-                          color: AppTheme.on_surface_variant_color,
+                          color: AppTheme.of(context).on_surface_variant_color,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -199,14 +204,14 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                     child: CupertinoButton(
                       key: const ValueKey('year-month-picker-apply'),
                       padding: const EdgeInsets.symmetric(vertical: 13),
-                      color: AppTheme.primary_color,
+                      color: AppTheme.of(context).primary_color,
                       borderRadius: AppTheme.input_border_radius,
                       onPressed: _applySelection,
                       child: Text(
                         compact_actions ? '이동' : '선택한 달로 이동',
                         semanticsLabel: '선택한 달로 이동',
-                        style: const TextStyle(
-                          color: CupertinoColors.white,
+                        style: TextStyle(
+                          color: AppTheme.of(context).on_primary_color,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -230,7 +235,7 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
     for (final value in values) {
       painter.text = TextSpan(
         text: value,
-        style: AppTheme.body_large.copyWith(
+        style: AppTheme.of(context).body_large.copyWith(
           fontWeight: MediaQuery.boldTextOf(context)
               ? FontWeight.bold
               : FontWeight.w600,
@@ -245,7 +250,7 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
 
   Widget _wheelPanel(Widget child) => Container(
     decoration: BoxDecoration(
-      color: AppTheme.surface_container_low_color,
+      color: AppTheme.of(context).surface_container_low_color,
       borderRadius: AppTheme.card_border_radius,
     ),
     child: child,
@@ -304,9 +309,9 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                     Container(
                       width: 1,
                       height: 118,
-                      color: AppTheme.outline_variant_color.withValues(
-                        alpha: 0.65,
-                      ),
+                      color: AppTheme.of(
+                        context,
+                      ).outline_variant_color.withValues(alpha: 0.65),
                     ),
                     Expanded(flex: month_flex, child: _buildMonthPicker()),
                   ],
@@ -323,7 +328,9 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
     return Text(
       label,
       textAlign: TextAlign.center,
-      style: AppTheme.body_small.copyWith(fontWeight: FontWeight.w600),
+      style: AppTheme.of(
+        context,
+      ).body_small.copyWith(fontWeight: FontWeight.w600),
     );
   }
 
@@ -345,7 +352,9 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
         return Center(
           child: Text(
             '${widget.first_year + index}년',
-            style: AppTheme.body_large.copyWith(fontWeight: FontWeight.w600),
+            style: AppTheme.of(
+              context,
+            ).body_large.copyWith(fontWeight: FontWeight.w600),
           ),
         );
       },
@@ -370,7 +379,9 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
         return Center(
           child: Text(
             '${index + 1}월',
-            style: AppTheme.body_large.copyWith(fontWeight: FontWeight.w600),
+            style: AppTheme.of(
+              context,
+            ).body_large.copyWith(fontWeight: FontWeight.w600),
           ),
         );
       },
@@ -381,10 +392,10 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: AppTheme.primary_color.withValues(alpha: 0.09),
+        color: AppTheme.of(context).primary_color.withValues(alpha: 0.09),
         borderRadius: AppTheme.input_border_radius,
         border: Border.all(
-          color: AppTheme.primary_color.withValues(alpha: 0.18),
+          color: AppTheme.of(context).primary_color.withValues(alpha: 0.18),
         ),
       ),
     );

@@ -85,11 +85,11 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
         : detail_state.group?.member_count ?? 0;
 
     return CupertinoPageScaffold(
-      backgroundColor: AppTheme.background_color,
+      backgroundColor: AppTheme.of(context).background_color,
       navigationBar: CupertinoNavigationBar(
         // 달력 아래 구성원 목록의 스크롤과 헤더 배경을 분리한다.
         automaticBackgroundVisibility: false,
-        backgroundColor: AppTheme.background_color,
+        backgroundColor: AppTheme.of(context).background_color,
         border: null,
         middle: Text(title),
         trailing: Row(
@@ -99,13 +99,15 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
               key: const ValueKey('group-calendar-member-count'),
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                color: AppTheme.primary_color.withValues(alpha: 0.08),
+                color: AppTheme.of(
+                  context,
+                ).primary_color.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(AppTheme.chip_radius),
               ),
               child: Text(
                 '$member_count명',
-                style: AppTheme.body_small.copyWith(
-                  color: AppTheme.primary_dark_color,
+                style: AppTheme.of(context).body_small.copyWith(
+                  color: AppTheme.of(context).primary_dark_color,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -211,16 +213,16 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
           final visible_colors = [
             for (final shift in working_shifts)
               shift.shift_type_color == null
-                  ? AppTheme.outline_color
+                  ? AppTheme.of(context).outline_color
                   : Color(shift.shift_type_color!),
           ];
-          final date_color = date.weekday == DateTime.sunday
-              ? AppTheme.accent_red_color
+          final date_role = date.weekday == DateTime.sunday
+              ? CalendarDateRole.holiday
               : date.weekday == DateTime.saturday
-              ? AppTheme.primary_color
-              : AppTheme.on_surface_color;
+              ? CalendarDateRole.saturday
+              : CalendarDateRole.weekday;
           return CalendarDayPresentation(
-            date_color: date_color,
+            date_role: date_role,
             events: [
               for (final event in events)
                 CalendarEventPresentation(
@@ -234,7 +236,7 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
                     event.end_at,
                     tz.getLocation(state.group!.timezone),
                   ),
-                  color: AppTheme.primary_color,
+                  color: AppTheme.of(context).primary_color,
                 ),
             ],
             semantic_label:
@@ -284,7 +286,7 @@ class _GroupCalendarPageState extends ConsumerState<GroupCalendarPage> {
       child: Container(
         key: const ValueKey('group-calendar-selected-day-detail'),
         margin: const EdgeInsets.symmetric(horizontal: AppTheme.spacing_md),
-        decoration: AppTheme.cardDecoration(),
+        decoration: AppTheme.of(context).cardDecoration(),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -523,19 +525,21 @@ class _MemberDayCard extends StatelessWidget {
         member.calendar_access == CalendarAccess.denied ||
         member.calendar_access == CalendarAccess.unknown;
     final shift_color = shift?.shift_type_color == null
-        ? AppTheme.surface_container_color
+        ? AppTheme.of(context).surface_container_color
         : Color(shift!.shift_type_color!);
     return CalendarScheduleItem(
       key: ValueKey('group-calendar-member-${member.user_id}'),
-      color: denied ? AppTheme.outline_color : shift_color,
-      child: denied ? _buildDenied() : _buildVisible(shift_color: shift_color),
+      color: denied ? AppTheme.of(context).outline_color : shift_color,
+      child: denied
+          ? _buildDenied(context)
+          : _buildVisible(context, shift_color: shift_color),
     );
   }
 
-  Widget _buildDenied() {
+  Widget _buildDenied(BuildContext context) {
     return Row(
       children: [
-        _avatar(),
+        _avatar(context),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -543,37 +547,37 @@ class _MemberDayCard extends StatelessWidget {
             children: [
               Text(
                 member.name,
-                style: AppTheme.body_medium.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: AppTheme.of(
+                  context,
+                ).body_medium.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 3),
               Text(
                 '캘린더 공개 안 함',
-                style: AppTheme.body_small.copyWith(
-                  color: AppTheme.on_surface_variant_color,
+                style: AppTheme.of(context).body_small.copyWith(
+                  color: AppTheme.of(context).on_surface_variant_color,
                 ),
               ),
             ],
           ),
         ),
-        const Icon(
+        Icon(
           CupertinoIcons.lock_fill,
           size: 18,
-          color: AppTheme.outline_color,
+          color: AppTheme.of(context).outline_color,
         ),
       ],
     );
   }
 
-  Widget _buildVisible({required Color shift_color}) {
+  Widget _buildVisible(BuildContext context, {required Color shift_color}) {
     final visible_shift = shift;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            _avatar(),
+            _avatar(context),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -583,9 +587,9 @@ class _MemberDayCard extends StatelessWidget {
                     member.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTheme.body_medium.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AppTheme.of(
+                      context,
+                    ).body_medium.copyWith(fontWeight: FontWeight.w600),
                   ),
                   if (visible_shift != null) ...[
                     const SizedBox(height: 3),
@@ -594,8 +598,8 @@ class _MemberDayCard extends StatelessWidget {
                       '${_shiftTime(visible_shift)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTheme.body_small.copyWith(
-                        color: AppTheme.on_surface_variant_color,
+                      style: AppTheme.of(context).body_small.copyWith(
+                        color: AppTheme.of(context).on_surface_variant_color,
                       ),
                     ),
                   ],
@@ -613,10 +617,10 @@ class _MemberDayCard extends StatelessWidget {
                 child: Text(
                   visible_shift.shift_type_code,
                   textAlign: TextAlign.center,
-                  style: AppTheme.body_small.copyWith(
-                    color: AppTheme.readableForegroundColor(
+                  style: AppTheme.of(context).body_small.copyWith(
+                    color: AppTheme.of(context).readableForegroundColor(
                       shift_color,
-                      preferred_color: AppTheme.surface_color,
+                      preferred_color: CupertinoColors.white,
                     ),
                     fontWeight: FontWeight.w800,
                   ),
@@ -632,7 +636,7 @@ class _MemberDayCard extends StatelessWidget {
               children: [
                 for (var index = 0; index < events.length; index++) ...[
                   if (index > 0) const SizedBox(width: 6),
-                  _eventChip(events[index]),
+                  _eventChip(context, events[index]),
                 ],
               ],
             ),
@@ -642,7 +646,7 @@ class _MemberDayCard extends StatelessWidget {
     );
   }
 
-  Widget _avatar() {
+  Widget _avatar(BuildContext context) {
     final color = _memberColor(member.user_id);
     return Container(
       width: 44,
@@ -659,7 +663,15 @@ class _MemberDayCard extends StatelessWidget {
             fallback: Center(
               child: Text(
                 member.name.isEmpty ? '?' : member.name[0],
-                style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: AppTheme.of(context).is_dark
+                      ? AppTheme.of(context).readableForegroundColor(
+                          color.withValues(alpha: 0.1),
+                          preferred_color: color,
+                        )
+                      : color,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -668,20 +680,20 @@ class _MemberDayCard extends StatelessWidget {
     );
   }
 
-  Widget _eventChip(GroupCalendarEvent event) {
+  Widget _eventChip(BuildContext context, GroupCalendarEvent event) {
     final location = tz.getLocation(timezone);
     final local_start = tz.TZDateTime.from(event.start_at, location);
     final time = event.all_day ? '종일' : DateFormat('HH:mm').format(local_start);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.surface_container_low_color,
+        color: AppTheme.of(context).surface_container_low_color,
         borderRadius: BorderRadius.circular(AppTheme.chip_radius),
       ),
       child: Text(
         '$time ${event.title}',
-        style: AppTheme.body_small.copyWith(
-          color: AppTheme.on_surface_variant_color,
+        style: AppTheme.of(context).body_small.copyWith(
+          color: AppTheme.of(context).on_surface_variant_color,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
