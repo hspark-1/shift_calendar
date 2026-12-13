@@ -5,9 +5,8 @@
 
 출처: https://pub.dev/api/archives/naver_login_flutter-3.0.4.tar.gz 의 공식3.0.4.
 원본 archive SHA-256: `d5e9cfed5b5c9eba858655a878428dd464213fb904c883ed10035222d1ee4626` (기존 hosted pubspec.lock과 대조 일치).
-원본 BSD LICENSE를 유지한다. Dart/Android/Swift 호출 소스와 설정 CLI의 동작은 원본 그대로다.
-커밋 정리 과정에서 Android Gradle·Swift 3파일의 줄 끝 공백14곳만 제거했으며 줄 끝 공백을 제외한 원본 소스는 동일하다.
-수정은 package 버전3.0.4+shiftmate.1/publish_to:none, CocoaPods/SPM의 iOS15/네이버SDK5.2.1 pin이다.
+원본 BSD LICENSE를 유지한다. Dart/Swift 호출 소스와 설정 CLI는 upstream 3.0.4를 따른다.
+로컬 변경은 package 버전3.0.4+shiftmate.1/publish_to:none, CocoaPods/SPM의 iOS15/네이버SDK5.2.1 pin, Android 초기화 검증이다.
 원본의 예제·Gradle standalone wrapper·Android 단위 테스트는 앱 빌드 대상이 아니므로 포함하지 않는다.
 바이너리 framework·credential·기기 진단 자료는 포함하지 않는다.
 
@@ -16,7 +15,7 @@
 - lib/**: 기존 Dart API·MethodChannel·DTO/토큰 유틸리티. Flutter/plugin_platform_interface 의존.
 - ios/naver_login_flutter.podspec: CocoaPods 플러그인 소스/SDK 정확한 버전 선언.
 - ios/naver_login_flutter/Package.swift 및 Sources/**: SPM 선언과 기존 네이티브 bridge/Scene callback.
-- android/**: 기존 Gradle/R8 설정·manifest·Kotlin bridge. Android SDK 버전/행동은 원본과 동일하다.
+- android/**: Gradle/R8 설정·Manifest·Kotlin bridge. Android SDK 5.11.2를 사용하며 Manifest 설정이 비어 있거나 초기화에 실패하면 `logIn`에서 `NAVER_CONFIGURATION_ERROR`를 반환한다. SDK 디버그 로그와 Client ID·Secret 출력은 끈다.
 - bin/**: 기존 선택 설정 CLI. 앱 로그인/빌드에서는 실행하지 않는다.
 - pubspec.yaml/LICENSE: 로컬 패키지 메타데이터·원본 라이선스.
 

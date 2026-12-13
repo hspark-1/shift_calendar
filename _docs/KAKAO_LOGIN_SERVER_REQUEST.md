@@ -44,6 +44,7 @@ Flutter는 `POST /api/v1/auth/kakao`와 authorization code, `redirect_uri`를 �
 - iOS Bundle ID: `com.hspark.shiftmate`
 - Native callback scheme: `kakao${KAKAO_NATIVE_APP_KEY}://oauth`
 - Android는 사용하는 빌드 서명 key hash를 Kakao Native App Key의 앱 정보에 등록한다.
+- 2026-12-13 연결된 갤럭시의 Direct Debug APK 인증서를 검증하고, ShiftMate Stage의 네이티브 앱 키에 `com.hspark.shiftmate`용 해시를 등록했다. 패키지명과 입력한 해시가 저장된 것을 콘솔에서 확인했다. 서명 키가 바뀌면 해당 환경의 네이티브 키에서 새 APK의 서명 해시를 확인한다.
 - 현재 저장소의 Android Release는 임시로 Debug signing config를 사용한다. 운영 keystore 전환 후
   실제 Release key hash를 추가 등록해야 한다.
 

@@ -1638,6 +1638,7 @@ LoginPage
   - iOS 로컬: gitignored `ios/Flutter/Secrets.xcconfig`에
     `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`을 설정한다.
   - CI/CD: 같은 이름의 Gradle project property/Xcode build setting을 주입한다.
+- Android에서는 Manifest에서 읽은 네이버 Client ID·Secret·Name을 검증한 뒤 SDK를 초기화한다. 설정 누락 또는 초기화 예외가 발생하면 로그인 요청에서 `NAVER_CONFIGURATION_ERROR`를 즉시 돌려주고 Dart는 설정 오류 안내를 표시한다. 플러그인은 키 값과 SDK 디버그 로그를 출력하지 않는다. Android 키 변경 후에는 APK를 다시 빌드한다.
 - 로그아웃은 서버 refresh token 폐기 시도 후 카카오·네이버·Google SDK 로컬 세션을 각각 정리하고,
   소셜 SDK 오류 여부와 관계없이 앱 JWT를 삭제한다.
 

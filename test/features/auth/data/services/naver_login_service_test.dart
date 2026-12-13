@@ -55,6 +55,7 @@ NaverToken _token(String access_token) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('NaverLoginService', () {
     final network_error =
         'Network error. Detailed error description: URLSession internal error. Error Domain=NSURLErrorDomain Code=-1005 "The network connection was lost." NSURLFailingURLStringKey=https://nid.naver.com/oauth2.0/token';
@@ -99,6 +100,34 @@ void main() {
             'code',
             'NAVER_NETWORK_ERROR',
           ),
+        ),
+      );
+    });
+
+    test('Android 초기화 누락 결과를 채널에서 받아 설정 오류를 반환한다', () async {
+      const channel = MethodChannel('naver_login_flutter');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'logIn');
+        return {'status': 'error', 'errorMessage': 'NAVER_CONFIGURATION_ERROR'};
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await expectLater(
+        NaverLoginService().loginWithNaver(),
+        throwsA(
+          isA<ApiException>()
+              .having(
+                (error) => error.code,
+                'code',
+                'NAVER_CONFIGURATION_ERROR',
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                '네이버 로그인 설정을 확인할 수 없습니다.',
+              ),
         ),
       );
     });

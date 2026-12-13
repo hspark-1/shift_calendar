@@ -86,6 +86,12 @@ class NaverLoginService {
   ApiException _loginError(String? raw_message, {String? native_code}) {
     final message = raw_message?.trim().toLowerCase() ?? '';
     final code = native_code?.toLowerCase() ?? '';
+    if (message == 'naver_configuration_error') {
+      return ApiException(
+        code: 'NAVER_CONFIGURATION_ERROR',
+        message: '네이버 로그인 설정을 확인할 수 없습니다.',
+      );
+    }
     if (message.contains('cancel') || code.contains('cancel')) {
       return ApiException(
         code: 'NAVER_LOGIN_CANCELLED',

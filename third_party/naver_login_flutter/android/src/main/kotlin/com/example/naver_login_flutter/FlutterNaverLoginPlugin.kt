@@ -79,6 +79,7 @@ class FlutterNaverLoginPlugin : FlutterPlugin, MethodCallHandler, ActivityAware 
     private var activity: Activity? = null
 
     private lateinit var context: Context
+    private var sdk_initialized = false
 
     // pendingResult in login function
     // used to call flutter result in launcher
@@ -91,40 +92,18 @@ class FlutterNaverLoginPlugin : FlutterPlugin, MethodCallHandler, ActivityAware 
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "naver_login_flutter")
         channel.setMethodCallHandler(this)
 
-        NidOAuth.setLogEnabled(true)
-
-        try {
-            context.packageName?.let { packageName ->
-                val bundle = context.packageManager?.getApplicationInfo(
-                    packageName,
-                    PackageManager.GET_META_DATA
-                )?.metaData
-
-                if (bundle != null) {
-                    val clientId = bundle.getString("com.naver.sdk.clientId")
-                    val clientSecret = bundle.getString("com.naver.sdk.clientSecret")
-                    val clientName = bundle.getString("com.naver.sdk.clientName")
-
-                    println("=== Naver Login Plugin Registration ===")
-                    println("ClientID: $clientId")
-                    println("ClientSecret: $clientSecret")
-                    println("ClientName: $clientName")
-                    println("===================================")
-
-                    if (clientId != null && clientSecret != null && clientName != null) {
-                        try {
-                            NidOAuth.initialize(context, clientId, clientSecret, clientName)
-                            println("Naver Login SDK initialized successfully on plugin registration")
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            println("Failed to initialize Naver Login SDK: ${e.message}")
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            println("Error reading AndroidManifest.xml meta-data: ${e.message}")
+        sdk_initialized = try {
+            val metadata = context.packageManager.getApplicationInfo(
+                context.packageName,
+                PackageManager.GET_META_DATA
+            ).metaData
+            initializeSdk(
+                metadata?.getString("com.naver.sdk.clientId"),
+                metadata?.getString("com.naver.sdk.clientSecret"),
+                metadata?.getString("com.naver.sdk.clientName")
+            )
+        } catch (_: Exception) {
+            false
         }
     }
 
@@ -157,11 +136,12 @@ class FlutterNaverLoginPlugin : FlutterPlugin, MethodCallHandler, ActivityAware 
 
         when (FlutterPluginMethod.fromMethodName(call.method)) {
             FlutterPluginMethod.InitSdk -> {
-                @Suppress("UNCHECKED_CAST") val args = call.arguments as Map<String, String?>
-                val clientId = args["clientId"] as String
-                val clientName = args["clientName"] as String
-                val clientSecret = args["clientSecret"] as String
-                initSdk(result, clientId, clientName, clientSecret)
+                initSdk(
+                    result,
+                    call.argument<String>("clientId"),
+                    call.argument<String>("clientSecret"),
+                    call.argument<String>("clientName")
+                )
             }
             FlutterPluginMethod.LogIn -> login(result)
             FlutterPluginMethod.LogOut -> logout(result)
@@ -180,26 +160,32 @@ class FlutterNaverLoginPlugin : FlutterPlugin, MethodCallHandler, ActivityAware 
 
     // MARK: - Private Methods
 
-    private fun initSdk(result: Result, clientId: String, clientName: String, clientSecret: String) {
-        try {
-            NidOAuth.setLogEnabled(true)
-
-            println("Init SDK")
-            println("- clientId: $clientId")
-            println("- clientName: $clientName")
-            println("- clientSecret: $clientSecret")
-
-            NidOAuth.initialize(context, clientId, clientSecret, clientName)
-            sendResult(NaverLoginStatus.LOGGED_OUT, null, null, result)
-
-        } catch (e: Exception) {
-            e.printStackTrace()
-            result.error(
-                e.javaClass.simpleName,
-                "NaverIdLoginSDK.initialize failed. message: " + e.localizedMessage,
-                null
-            )
+    private fun initSdk(
+        result: Result,
+        client_id: String?,
+        client_secret: String?,
+        client_name: String?
+    ) {
+        val initialized = try {
+            initializeSdk(client_id, client_secret, client_name)
+        } catch (_: Exception) {
+            false
         }
+        if (!initialized) {
+            result.error("NAVER_CONFIGURATION_ERROR", null, null)
+            return
+        }
+        sdk_initialized = true
+        sendResult(NaverLoginStatus.LOGGED_OUT, null, null, result)
+    }
+
+    private fun initializeSdk(client_id: String?, client_secret: String?, client_name: String?): Boolean {
+        if (client_id.isNullOrBlank() || client_secret.isNullOrBlank() || client_name.isNullOrBlank()) {
+            return false
+        }
+        NidOAuth.setLogEnabled(false)
+        NidOAuth.initialize(context, client_id, client_secret, client_name)
+        return true
     }
 
     private suspend fun getCurrentAccount(result: Result) {
@@ -238,12 +224,8 @@ class FlutterNaverLoginPlugin : FlutterPlugin, MethodCallHandler, ActivityAware 
 
 
     private fun login(result: Result) {
-        // SDK 초기화 상태 확인
-        try {
-            val state = NidOAuth.getState()
-            println("Current SDK state: $state")
-        } catch (e: Exception) {
-            sendError("SDK not initialized. Please call initSdk first.", result)
+        if (!sdk_initialized) {
+            sendError("NAVER_CONFIGURATION_ERROR", result)
             return
         }
 
