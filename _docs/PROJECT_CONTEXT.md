@@ -1931,7 +1931,7 @@ FriendListPage → AddFriendModal
 
 ### 친구 캘린더 조회 흐름
 
-- **Behavior change(UI, ADR-0155)** — 친구 캘린더 상단에서 `내 근무 같이 보기`를 전환할 수 있다. 진입 시 계정별 기기 기본값을 적용하며 저장값이 없으면 끄기다. 화면의 아이콘은 현재 진입에 적용하고 `설정 → 화면 → 친구와 근무 비교` 스위치는 이후 진입 기본값을 저장한다. 친구 근무와 공개 일정에 내 근무표를 읽기 전용으로 추가한다. [친구 캘린더의 내 근무 비교](FRIEND_FEATURE_DESIGN.md#내-근무-같이-보기)
+- **Behavior change(UI, ADR-0155)** — 친구 캘린더 상단에서 `내 근무 같이 보기`를 전환할 수 있다. 진입 시 계정별 기기 기본값을 적용하며 저장값이 없으면 끄기다. 화면의 아이콘은 현재 진입에 적용하고 `설정 → 화면 → 내 근무 표시` 스위치는 이후 진입 기본값을 저장한다. 친구 근무와 공개 일정에 내 근무표를 읽기 전용으로 추가한다. [친구 캘린더의 내 근무 비교](FRIEND_FEATURE_DESIGN.md#내-근무-같이-보기)
 - [기기 기본값](../lib/features/friend/presentation/providers/friend_calendar_shift_preference.dart)은 기존 `SharedPreferences`의 `friend_calendar_show_own_shifts_v1_<account_id>` bool을 Riverpod 상태로 읽고 저장한다. `SettingsPage`는 `friendCalendarShiftPreferenceProvider(account_id).notifier`의 `setEnabled()`를 호출하고 `FriendCalendarPage`는 해당 계정의 저장값을 진입 시 복원한다. 읽기 실패는 끄기로 처리하며 저장 중에는 재조작을 잠그고 실패하면 이전 값을 복구한다.
 - [내 근무 비교 조회](../lib/features/friend/presentation/providers/friend_work_shift_comparison.dart)는 같은 계정·화면에서 `WorkShiftService.getWorkShifts()`와 `CalendarRangeState`의 날짜·월 캐시를 사용한다. 화면은 열람 성공 후 `FriendWorkShiftComparison.show(viewport)`를 호출하며 전월~다음 월 데이터를 `work_date`로 표시한다. 끄기는 진행 요청을 취소하고 성공 캐시를 화면 수명 동안 재사용한다. 친구 열람 거절·계정 변경·화면 폐기 때 `AccountRequestScope`를 취소하며 앞선 응답을 버린다. 본인 조회 실패는 친구 조회 상태와 독립적으로 처리한다.
 - **Behavior change(UI, ADR-0156)** — 비교 중 `CalendarCellLayout.comparison`은 친구의 채운 배지를 윗줄, 내 테두리 배지를 아랫줄에 배치한다. 한 사람의 근무만 있어도 같은 줄을 쓴다. 상세 행은 18dp를 더 확보하고, 월간 개요는 두 줄 아래에 개인 일정 막대를 최소 한 줄 배치할 높이를 확보한다. 화면 위 범례를 제거하고, 토글 ON/OFF는 같은 색상의 채운 아이콘과 윤곽 아이콘으로 구분한다. 로컬 TableCalendar의 `daySemanticsLabelBuilder`는 같은 날짜의 소유자와 전체 코드를 스크린리더에 전달한다.

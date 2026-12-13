@@ -709,12 +709,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _buildFriendCalendarShiftPreference(String account_id) {
-    const title = '친구와 근무 비교';
+    const title = '내 근무 표시';
     final provider = friendCalendarShiftPreferenceProvider(account_id);
     final preference = ref.watch(provider);
     return _buildSettingsRow(
       icon: CupertinoIcons.square_on_square,
       title: title,
+      // value: '친구 캘린더를 열 때 내 근무를 함께 보여줘요.',
       trailing: Semantics(
         label: title,
         child: ConstrainedBox(

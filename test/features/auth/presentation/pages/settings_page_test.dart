@@ -210,7 +210,8 @@ void main() {
     await _pumpSettings(tester, repository);
     final toggle = find.byKey(shift_default_switch);
     await tester.ensureVisible(toggle);
-    expect(find.text('친구와 근무 비교'), findsOneWidget);
+    expect(find.text('내 근무 표시'), findsOneWidget);
+    expect(find.text('친구 캘린더를 열 때 내 근무를 함께 보여줘요.'), findsNothing);
     expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
