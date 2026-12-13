@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
+import 'package:shift_mate/core/widgets/app_display_viewport.dart';
 import 'package:shift_mate/features/calendar/presentation/widgets/date_picker_sheet.dart';
 import 'package:shift_mate/features/calendar/presentation/widgets/time_picker_sheet.dart';
 
@@ -16,6 +17,7 @@ Future<void> openPicker(
   required ValueChanged<Object?> on_result,
   Size size = const Size(390, 844),
   double scale = 1,
+  double viewport_scale = 1,
   bool reduced_motion = false,
 }) async {
   await tester.binding.setSurfaceSize(size);
@@ -23,13 +25,26 @@ Future<void> openPicker(
   await tester.pumpWidget(
     CupertinoApp(
       theme: AppTheme.lightTheme,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(scale),
-          disableAnimations: reduced_motion,
-        ),
-        child: child!,
-      ),
+      builder: (context, child) {
+        final content = Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(scale),
+              disableAnimations: reduced_motion,
+            ),
+            child: child!,
+          ),
+        );
+        if (viewport_scale == 1) return content;
+        return AppDisplayViewport(
+          initial_metrics: (
+            reference_density: null,
+            horizontal_scale: viewport_scale,
+            vertical_scale: viewport_scale,
+          ),
+          child: content,
+        );
+      },
       home: CupertinoPageScaffold(
         child: Builder(
           builder: (context) => Center(
@@ -206,6 +221,32 @@ void main() {
       expect(controller.offset, lessThan(initial_offset));
       expect(tester.getTopLeft(sheet).dy, closeTo(top, 0.1));
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final distance in [119.0, 121.0]) {
+    testWidgets('화면 확대 보정 중에도 날짜 피커 손잡이 이동 $distance에서 닫기 기준을 유지한다', (
+      tester,
+    ) async {
+      final viewport_scale = 0.8;
+      var completions = 0;
+      await openPicker(
+        tester,
+        date: true,
+        size: const Size(390, 844) * viewport_scale,
+        viewport_scale: viewport_scale,
+        reduced_motion: true,
+        on_result: (_) => completions++,
+      );
+      final handle = find.byKey(const ValueKey('date-picker-handle'));
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await gesture.moveBy(const Offset(0, 24) * viewport_scale);
+      await tester.pump();
+      await gesture.moveBy(Offset(0, distance - 24) * viewport_scale);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(completions, distance >= 120 ? 1 : 0);
     });
   }
 

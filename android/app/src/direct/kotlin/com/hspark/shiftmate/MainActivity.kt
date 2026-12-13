@@ -1,9 +1,8 @@
 package com.hspark.shiftmate
 
-import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
-class MainActivity : FlutterActivity() {
+class MainActivity : ShiftMateFlutterActivity() {
     private var apk_installer: ApkUpdateInstaller? = null
 
     override fun configureFlutterEngine(flutter_engine: FlutterEngine) {

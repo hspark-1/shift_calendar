@@ -118,13 +118,12 @@ class _PickerSheetFrameState extends State<PickerSheetFrame> {
                     key: ValueKey('${widget.key_prefix}-handle'),
                     behavior: HitTestBehavior.opaque,
                     onVerticalDragDown: (details) =>
-                        _handle_start_y = details.globalPosition.dy,
+                        _handle_start_y = details.localPosition.dy,
                     onVerticalDragStart: (details) => setState(() {
                       _dragging = true;
                       _drag_offset =
-                          (details.globalPosition.dy -
-                                  (_handle_start_y ??
-                                      details.globalPosition.dy))
+                          (details.localPosition.dy -
+                                  (_handle_start_y ?? details.localPosition.dy))
                               .clamp(0, 180);
                     }),
                     onVerticalDragUpdate: (details) => setState(() {

@@ -1,5 +1,12 @@
 # 프로젝트 컨텍스트
 
+## 시스템 화면 확대와 글자 배율 (2026-12-13, ADR-0154)
+
+- **Behavior change(UI)** ShiftMate의 Flutter 화면은 기기별 기본 표시 크기에 맞춰 배치하고 시스템 글자 배율을 1.0으로 고정한다. Android는 `DENSITY_DEVICE_STABLE / DENSITY_DEFAULT`를 기준으로 사용한다. iOS는 화면의 `nativeBounds`와 UIKit `scale`을 사용하며, 화면 패널보다 큰 표준 UIKit 캔버스를 사용하는 1080×1920 Plus와 1080×2340 mini에는 각각 414×736pt와 375×812pt를 적용한다. 현재 앱 창 크기는 기준 배율로 환산하므로 분할 창과 폴더블의 가용 공간을 반영한다.
+- `ShiftMateApp → CupertinoApp.builder → AppDisplayViewport → AppUpdateGate → Navigator` 순서로 앱 전체에 적용한다. Flutter의 레이아웃 제약과 `MediaQuery`를 같은 좌표계로 변환하고 `FittedBox`에서 실제 창에 그린다. 안전영역, 키보드, 시스템 제스처 영역, 힌지 좌표를 함께 환산한다. 피커 손잡이의 끌기 시작점과 이동량은 시트 내부 좌표를 쓴다. 네이티브 기준값을 읽지 못하면 현재 창의 기본 제약으로 표시하고 글자 배율 1.0을 적용한다.
+- 파일 역할·의존성·사용 예 — [공용 viewport](../lib/core/widgets/app_display_viewport.dart)는 Flutter `MediaQuery`, `FittedBox`와 `shiftmate/display_metrics` 채널을 사용한다. 앱 시작 시 `readAppDisplayMetrics()` 결과를 `ShiftMateApp(initial_display_metrics: ...)`에 전달한다. [Android 공용 Activity](../android/app/src/main/kotlin/com/hspark/shiftmate/ShiftMateFlutterActivity.kt)는 Flutter Android embedding과 SDK `DisplayMetrics`를 사용하며 store/direct 양쪽 `MainActivity`가 상속한다. iOS [AppDelegate](../ios/Runner/AppDelegate.swift)는 기존 엔진 초기화 콜백에서 같은 채널을 등록하고 UIKit 화면 정보를 제공한다.
+- [Viewport 위젯 테스트](../test/core/widgets/app_display_viewport_test.dart)는 Flutter test와 모의 플랫폼 채널을 사용한다. 루트에서 `flutter test --no-pub test/core/widgets/app_display_viewport_test.dart test/widget_test.dart test/features/calendar/presentation/widgets/picker_sheet_drag_test.dart --dart-define=KAKAO_NATIVE_APP_KEY_STAGE=test-stage-key`로 배율 전환, 안전영역 및 터치 회귀를 확인한다. 영향과 롤백은 [WORKLOG](WORKLOG.md)를 따른다.
+
 ## 일반 로그아웃의 푸시 정리 의존성 (2026-12-12, ADR-0151)
 
 - `AuthWrapper`가 계정 푸시 설정을 구독하고 ON 또는 레거시 모드 진입 시 권한과 기기 동기화를 요청한다. `PushCoordinator`는 요청 시 현재 모드만 읽는다. 이 구조에서 `AuthNotifier.logout()`는 서버 요청 전에 푸시 세션을 종료할 수 있다.

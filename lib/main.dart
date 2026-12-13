@@ -16,6 +16,7 @@ import 'core/theme/app_appearance.dart';
 import 'core/theme/app_appearance_provider.dart';
 import 'core/theme/app_appearance_store.dart';
 import 'core/utils/korean_holidays.dart';
+import 'core/widgets/app_display_viewport.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 import 'features/auth/presentation/pages/profile_setup_page.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
@@ -76,6 +77,7 @@ void main() async {
   }
   final appearance_store = AppAppearanceStore();
   final initial_appearance = await appearance_store.load();
+  final initial_display_metrics = await readAppDisplayMetrics();
   runApp(
     ProviderScope(
       overrides: [
@@ -84,14 +86,16 @@ void main() async {
         pushFirebaseEnabledProvider.overrideWithValue(firebase_enabled),
         firebase_phone_auth_service_provider.overrideWithValue(phone_auth),
       ],
-      child: const ShiftMateApp(),
+      child: ShiftMateApp(initial_display_metrics: initial_display_metrics),
     ),
   );
 }
 
 /// 메인 앱 위젯
 class ShiftMateApp extends ConsumerStatefulWidget {
-  const ShiftMateApp({super.key});
+  const ShiftMateApp({super.key, this.initial_display_metrics});
+
+  final AppDisplayMetrics? initial_display_metrics;
 
   @override
   ConsumerState<ShiftMateApp> createState() => _ShiftMateAppState();
@@ -145,7 +149,10 @@ class _ShiftMateAppState extends ConsumerState<ShiftMateApp>
         brightness,
         high_contrast: MediaQuery.highContrastOf(context),
       ),
-      builder: (context, child) => AppUpdateGate(child: child!),
+      builder: (context, child) => AppDisplayViewport(
+        initial_metrics: widget.initial_display_metrics,
+        child: AppUpdateGate(child: child!),
+      ),
       home: const AuthWrapper(),
     );
   }
