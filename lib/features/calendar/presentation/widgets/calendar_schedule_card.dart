@@ -212,6 +212,8 @@ class CalendarScheduleCard extends StatelessWidget {
     required this.events,
     this.holiday_name,
     this.work_shift_item_builder,
+    this.additional_work_shift,
+    this.schedule_count_label = '일정',
     this.event_item_builder,
     this.footer,
     this.is_content_hidden = false,
@@ -227,6 +229,8 @@ class CalendarScheduleCard extends StatelessWidget {
   final List<EventApiModel> events;
   final String? holiday_name;
   final WorkShiftItemBuilder? work_shift_item_builder;
+  final Widget? additional_work_shift;
+  final String schedule_count_label;
   final EventItemBuilder? event_item_builder;
   final Widget? footer;
   final bool is_content_hidden;
@@ -252,6 +256,7 @@ class CalendarScheduleCard extends StatelessWidget {
             CalendarScheduleHeader(
               selected_date: selected_date,
               holiday_name: holiday_name,
+              schedule_count_label: schedule_count_label,
               total_count: is_content_hidden || is_loading || load_error != null
                   ? null
                   : total_count,
@@ -266,7 +271,7 @@ class CalendarScheduleCard extends StatelessWidget {
                       error: load_error,
                       onRetry: onRetry,
                     )
-                  : total_count == 0
+                  : total_count == 0 && additional_work_shift == null
                   ? const Center(
                       child: SingleChildScrollView(
                         physics: ClampingScrollPhysics(
@@ -286,6 +291,8 @@ class CalendarScheduleCard extends StatelessWidget {
                           if (work_shift != null)
                             work_shift_item_builder?.call(work_shift!, 0) ??
                                 CalendarWorkShiftItem(work_shift: work_shift!),
+                          if (additional_work_shift != null)
+                            additional_work_shift!,
                           ...List.generate(
                             events.length,
                             (index) =>
@@ -322,6 +329,7 @@ class CalendarScheduleHeader extends StatelessWidget {
     required this.selected_date,
     this.holiday_name,
     this.total_count,
+    this.schedule_count_label = '일정',
     this.trailing,
     this.summary_chips = const [],
     this.header_key = const ValueKey('selected-day-header'),
@@ -331,6 +339,7 @@ class CalendarScheduleHeader extends StatelessWidget {
   final DateTime selected_date;
   final String? holiday_name;
   final int? total_count;
+  final String schedule_count_label;
   final Widget? trailing;
   final List<CalendarScheduleSummaryChip> summary_chips;
   final Key header_key;
@@ -343,7 +352,7 @@ class CalendarScheduleHeader extends StatelessWidget {
       if (total_count != null)
         CalendarScheduleSummaryChip(
           key: const ValueKey('selected-day-schedule-count'),
-          label: '일정 $total_count개',
+          label: '$schedule_count_label $total_count개',
         ),
       if (trailing != null) trailing!,
     ];
@@ -527,11 +536,13 @@ class CalendarWorkShiftItem extends StatelessWidget {
     required this.work_shift,
     this.trailing,
     this.include_margin = true,
+    this.owner_label,
   });
 
   final WorkShiftApiModel work_shift;
   final Widget? trailing;
   final bool include_margin;
+  final String? owner_label;
 
   @override
   Widget build(BuildContext context) {
@@ -564,6 +575,13 @@ class CalendarWorkShiftItem extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (owner_label != null)
+                  Text(
+                    '$owner_label · ${work_shift.shiftTypeCode}',
+                    style: AppTheme.of(context).body_small.copyWith(
+                      color: AppTheme.of(context).on_surface_variant_color,
+                    ),
+                  ),
                 Text(
                   work_shift.shiftTypeName,
                   style: AppTheme.of(context).body_medium.copyWith(

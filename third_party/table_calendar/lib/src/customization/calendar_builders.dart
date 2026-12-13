@@ -1,5 +1,6 @@
 // Copyright 2019 Aleksander Woźniak
 // SPDX-License-Identifier: Apache-2.0
+// ShiftMate adds an optional day semantics label builder.
 
 import 'package:flutter/widgets.dart';
 import 'package:table_calendar/src/shared/utils.dart'
@@ -35,6 +36,10 @@ typedef HighlightBuilder = Widget? Function(
 class CalendarBuilders<T> {
   /// Custom builder for day cells, with a priority over any other builder.
   final FocusedDayBuilder? prioritizedBuilder;
+
+  /// Optional complete screen reader label for a day cell.
+  /// Returning null uses the default localized date label.
+  final String? Function(DateTime day)? daySemanticsLabelBuilder;
 
   /// Custom builder for a day cell that matches the current day.
   final FocusedDayBuilder? todayBuilder;
@@ -94,6 +99,7 @@ class CalendarBuilders<T> {
   /// Creates `CalendarBuilders` for `TableCalendar` widget.
   const CalendarBuilders({
     this.prioritizedBuilder,
+    this.daySemanticsLabelBuilder,
     this.todayBuilder,
     this.selectedBuilder,
     this.rangeStartBuilder,

@@ -19,6 +19,7 @@ import '../../../calendar/presentation/pages/shift_template_settings_page.dart';
 import '../../../app_update/application/apk_update_controller.dart';
 import '../../../app_update/domain/apk_update_channel.dart';
 import '../../../app_update/presentation/apk_update_panel.dart';
+import '../../../friend/presentation/providers/friend_calendar_shift_preference.dart';
 import '../../../shift_alarm/application/shift_alarm_coordinator.dart';
 import '../../../shift_alarm/data/shift_alarm_platform.dart';
 import '../../../shift_alarm/presentation/upcoming_shift_alarms_sheet.dart';
@@ -265,6 +266,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final auth_state = ref.watch(authProvider);
     final user = auth_state.user;
+    final show_calendar_preference =
+        auth_state.status == AuthStatus.authenticated &&
+        user != null &&
+        !auth_state.requires_profile_setup;
     final bottom_padding = MediaQuery.of(context).padding.bottom;
 
     return CupertinoPageScaffold(
@@ -315,16 +320,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 children: [_buildPushPreferenceRow()],
               ),
             ],
-            if (AppConstants.dark_mode_enabled) ...[
+            if (AppConstants.dark_mode_enabled || show_calendar_preference) ...[
               const SizedBox(height: 24),
               _buildSettingsSection(
                 title: '화면',
                 children: [
-                  _buildSettingsRow(
-                    icon: CupertinoIcons.moon_circle,
-                    title: '다크 모드 설정',
-                    onTap: _changing_appearance ? null : _selectAppearance,
-                  ),
+                  if (AppConstants.dark_mode_enabled)
+                    _buildSettingsRow(
+                      icon: CupertinoIcons.moon_circle,
+                      title: '다크 모드 설정',
+                      onTap: _changing_appearance ? null : _selectAppearance,
+                    ),
+                  if (show_calendar_preference)
+                    _buildFriendCalendarShiftPreference(user.id),
                 ],
               ),
             ],
@@ -696,6 +704,53 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: const Text('재시도'),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFriendCalendarShiftPreference(String account_id) {
+    const title = '친구와 근무 비교';
+    final provider = friendCalendarShiftPreferenceProvider(account_id);
+    final preference = ref.watch(provider);
+    return _buildSettingsRow(
+      icon: CupertinoIcons.square_on_square,
+      title: title,
+      trailing: Semantics(
+        label: title,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 51, minHeight: 48),
+          child: CupertinoSwitch(
+            key: const ValueKey('friend-calendar-own-shift-default-switch'),
+            value: preference.enabled,
+            activeTrackColor: AppTheme.of(context).primary_color,
+            onChanged:
+                preference.is_loading || preference.is_saving || _is_processing
+                ? null
+                : (enabled) async {
+                    final saved = await ref
+                        .read(provider.notifier)
+                        .setEnabled(enabled);
+                    if (!mounted ||
+                        saved ||
+                        ref.read(authProvider).user?.id != account_id) {
+                      return;
+                    }
+                    await showCupertinoDialog<void>(
+                      context: context,
+                      builder: (dialog_context) => CupertinoAlertDialog(
+                        title: const Text('기본 표시를 저장하지 못했어요'),
+                        content: const Text('이전 설정으로 돌아갔어요. 다시 시도해주세요.'),
+                        actions: [
+                          CupertinoDialogAction(
+                            onPressed: () => Navigator.pop(dialog_context),
+                            child: const Text('확인'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+          ),
+        ),
       ),
     );
   }

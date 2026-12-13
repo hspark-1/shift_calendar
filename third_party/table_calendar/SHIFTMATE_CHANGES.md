@@ -8,6 +8,7 @@
 - `lib/src/widgets/calendar_core.dart`: 21일 단위 페이지 수/이동·표시 범위와3행 추가.
 - `lib/src/table_calendar_base.dart`: 21일 기준 페이지 인덱스와3행 높이 추가.
 - `lib/src/table_calendar.dart` / `table_calendar_base.dart`: 기본 포맷 목록에3주 추가.
+- `lib/src/customization/calendar_builders.dart`와 `lib/src/widgets/cell_content.dart`: `daySemanticsLabelBuilder`가 값을 반환하면 해당 날짜의 스크린리더 라벨을 사용한다. null을 반환하거나 옵션을 생략하면 원래 날짜 라벨을 사용한다. 친구 캘린더 비교에서는 같은 날짜의 친구·본인 근무 코드를 읽는 데 사용한다.
 - `pubspec.yaml`: 현재 분석기가 경고하는 폐기된 author 필드만 제거했다. 원저자 저작권/라이선스와 README는 유지한다.
 
 수정한 Dart 파일 상단에 변경 고지를 남겼다. 기존1주/2주·월간 계산은 보존한다.

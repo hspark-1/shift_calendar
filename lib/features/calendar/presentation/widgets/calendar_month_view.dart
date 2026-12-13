@@ -176,15 +176,30 @@ class CalendarMonthView<T> extends StatelessWidget {
   final bool show_detail_event_markers;
   final int focus_revision;
 
+  static const _badgeHeight = 16.0;
   double get _dateSlotHeight => 28;
   double get _singleDotRowHeight => 8;
   double get _dotsOverviewTop => 10;
   double get _indicatorHeight => switch (cell_layout) {
-    CalendarCellLayout.badge => 16,
+    CalendarCellLayout.badge => _badgeHeight,
+    CalendarCellLayout.comparison => _CalendarComparisonBadges.height,
     CalendarCellLayout.dots => 15,
     CalendarCellLayout.compact => _singleDotRowHeight,
   };
-  double get _indicatorGap => cell_layout == CalendarCellLayout.badge ? 2 : 0;
+  double get _indicatorGap => switch (cell_layout) {
+    CalendarCellLayout.badge || CalendarCellLayout.comparison => 2,
+    CalendarCellLayout.compact || CalendarCellLayout.dots => 0,
+  };
+  double get _comparisonExtraHeight =>
+      cell_layout == CalendarCellLayout.comparison
+      ? _indicatorHeight - _badgeHeight
+      : 0;
+  double get _overviewEventAreaTop => cell_layout == CalendarCellLayout.dots
+      ? _dotsOverviewTop + _dateSlotHeight + _indicatorHeight + 4
+      : 58 + _comparisonExtraHeight;
+
+  double _eventLaneHeight(BuildContext context) =>
+      math.max(16.0, MediaQuery.textScalerOf(context).scale(10) * 1.1 + 4);
 
   @override
   Widget build(BuildContext context) {
@@ -203,7 +218,7 @@ class CalendarMonthView<T> extends StatelessWidget {
         if (!is_month_overview) {
           return _buildCalendar(
             context,
-            row_height,
+            row_height + _comparisonExtraHeight,
             actual_weekday_height,
             onUserPageChanged,
           );
@@ -213,6 +228,9 @@ class CalendarMonthView<T> extends StatelessWidget {
           calendar_format: calendar_format,
           focus_revision: focus_revision,
           weekday_height: actual_weekday_height,
+          minimum_row_height: cell_layout == CalendarCellLayout.comparison
+              ? _overviewEventAreaTop + _eventLaneHeight(context)
+              : 0,
           scroll_key: ValueKey('$calendar_key-overview-scroll'),
           builder: (height) => _buildCalendar(
             context,
@@ -289,6 +307,15 @@ class CalendarMonthView<T> extends StatelessWidget {
         ),
       ),
       calendarBuilders: CalendarBuilders<T>(
+        daySemanticsLabelBuilder: (date) {
+          final presentation = presentationFor(date);
+          final comparison = presentation.indicator;
+          if (comparison is! CalendarComparisonIndicator) return null;
+          return '${DateFormat('M월 d일 EEEE', 'ko_KR').format(date)}'
+              '${isSameDay(date, today) ? ', 오늘' : ''}'
+              '${_comparisonLabel(comparison)}'
+              '${is_month_overview && presentation.events.isNotEmpty ? ', ${presentation.events.map((event) => event.title).join(', ')}' : ''}';
+        },
         markerBuilder: (context, date, _) {
           if (!is_month_overview) {
             return show_detail_event_markers
@@ -385,6 +412,9 @@ class CalendarMonthView<T> extends StatelessWidget {
     bool is_outside = false,
   }) {
     final layout = _CellLayoutMetrics.from(cell_layout);
+    final selection_height = cell_layout == CalendarCellLayout.comparison
+        ? _dateSlotHeight + _indicatorGap + _indicatorHeight + 4
+        : layout.selection_box_size;
     final theme = AppTheme.of(context);
     final outside_alpha = is_outside ? 0.4 : 1.0;
     final date_color = switch (presentation.date_role) {
@@ -480,7 +510,7 @@ class CalendarMonthView<T> extends StatelessWidget {
                 duration: Duration.zero,
                 curve: Curves.easeInOut,
                 width: is_selected ? layout.selection_box_size : 0,
-                height: is_selected ? layout.selection_box_size : 0,
+                height: is_selected ? selection_height : 0,
                 decoration: BoxDecoration(
                   color: is_selected
                       ? AppTheme.of(
@@ -522,6 +552,13 @@ class CalendarMonthView<T> extends StatelessWidget {
       button: true,
       child: cell,
     );
+  }
+
+  String _comparisonLabel(CalendarComparisonIndicator indicator) {
+    final friend = indicator.friend;
+    final own = indicator.own;
+    return '${friend == null ? '' : ', 친구 근무 ${friend.text}'}'
+        '${own == null ? '' : ', 내 근무 ${own.text}'}';
   }
 
   Widget _buildCellContent(
@@ -612,7 +649,7 @@ class CalendarMonthView<T> extends StatelessWidget {
     final content_height = switch (cell_layout) {
       CalendarCellLayout.compact => _dateSlotHeight,
       CalendarCellLayout.dots => _dateSlotHeight + _singleDotRowHeight,
-      CalendarCellLayout.badge =>
+      CalendarCellLayout.badge || CalendarCellLayout.comparison =>
         _dateSlotHeight + _indicatorGap + _indicatorHeight,
     };
     return Positioned.fill(
@@ -654,14 +691,8 @@ class CalendarMonthView<T> extends StatelessWidget {
     double actual_row_height,
     List<CalendarEventSegment> segments,
   ) {
-    // 그룹 근무 점 두 줄의 하단과 개인 일정 막대 사이에 4dp 간격을 둔다.
-    final area_top = cell_layout == CalendarCellLayout.dots
-        ? _dotsOverviewTop + _dateSlotHeight + _indicatorHeight + 4
-        : 58.0;
-    final lane_height = math.max(
-      16.0,
-      MediaQuery.textScalerOf(context).scale(10) * 1.1 + 4,
-    );
+    final area_top = _overviewEventAreaTop;
+    final lane_height = _eventLaneHeight(context);
     final capacity = math.max(
       0,
       ((actual_row_height - area_top) / lane_height).floor(),
@@ -742,6 +773,12 @@ class CalendarMonthView<T> extends StatelessWidget {
     return switch (indicator) {
       CalendarBadgeIndicator() => _CalendarDayBadge(
         badge: indicator,
+        opacity: opacity,
+        canvas_color: canvas_color,
+      ),
+      CalendarComparisonIndicator() => _CalendarComparisonBadges(
+        key: _dateKey('calendar-comparison-badges', date),
+        indicator: indicator,
         opacity: opacity,
         canvas_color: canvas_color,
       ),
@@ -931,48 +968,103 @@ class _CalendarDayBadge extends StatelessWidget {
     required this.badge,
     required this.opacity,
     required this.canvas_color,
+    this.outlined = false,
   });
 
+  static const _textStyle = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+  );
   final CalendarBadgeIndicator badge;
   final double opacity;
   final Color canvas_color;
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
     final theme = AppTheme.of(context);
     final badge_background = badge.color.withValues(alpha: opacity);
-    final outline = theme.markerOutlineColor(badge_background, canvas_color);
-    final foreground = theme.is_dark
-        ? theme.readableForegroundColor(
-            badge_background,
-            canvas_color: canvas_color,
-          )
-        : theme.readableForegroundColor(badge.color).withValues(alpha: opacity);
+    final foreground = switch ((outlined, theme.is_dark)) {
+      (true, _) => theme.readableForegroundColor(
+        canvas_color,
+        preferred_color: badge_background,
+      ),
+      (false, true) => theme.readableForegroundColor(
+        badge_background,
+        canvas_color: canvas_color,
+      ),
+      (false, false) =>
+        theme.readableForegroundColor(badge.color).withValues(alpha: opacity),
+    };
+    final outline = outlined
+        ? foreground
+        : theme.markerOutlineColor(badge_background, canvas_color);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 44),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        padding: EdgeInsets.symmetric(
+          horizontal: 4,
+          vertical: outlined ? 0 : 1,
+        ),
         decoration: BoxDecoration(
-          color: badge_background,
+          color: outlined ? null : badge_background,
           border: outline == null
               ? null
-              : Border.all(color: outline, width: 0.7),
+              : Border.all(color: outline, width: outlined ? 1 : 0.7),
           borderRadius: BorderRadius.circular(AppTheme.radius_sm),
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             badge.text,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
+            style: _textStyle.copyWith(color: foreground),
           ),
         ),
       ),
     );
   }
+}
+
+class _CalendarComparisonBadges extends StatelessWidget {
+  const _CalendarComparisonBadges({
+    required super.key,
+    required this.indicator,
+    required this.opacity,
+    required this.canvas_color,
+  });
+
+  final CalendarComparisonIndicator indicator;
+  final double opacity;
+  final Color canvas_color;
+
+  static const _rowHeight = CalendarMonthView._badgeHeight;
+  static const _rowGap = 2.0;
+  static const height = _rowHeight * 2 + _rowGap;
+
+  Widget _row(CalendarBadgeIndicator? badge, {required bool outlined}) =>
+      SizedBox(
+        height: _rowHeight,
+        child: badge == null
+            ? null
+            : _CalendarDayBadge(
+                badge: badge,
+                opacity: opacity,
+                canvas_color: canvas_color,
+                outlined: outlined,
+              ),
+      );
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _row(indicator.friend, outlined: false),
+        const SizedBox(height: _rowGap),
+        _row(indicator.own, outlined: true),
+      ],
+    ),
+  );
 }
 
 class _CellLayoutMetrics {
@@ -992,6 +1084,10 @@ class _CellLayoutMetrics {
         selection_box_size: 58,
         selection_box_offset_y: 4,
       ),
+      CalendarCellLayout.comparison => const _CellLayoutMetrics(
+        selection_box_size: 58,
+        selection_box_offset_y: 0,
+      ),
     };
   }
 
@@ -1006,6 +1102,7 @@ class _CalendarOverview extends StatefulWidget {
     required this.calendar_format,
     required this.focus_revision,
     required this.weekday_height,
+    required this.minimum_row_height,
     required this.scroll_key,
     required this.builder,
   });
@@ -1013,6 +1110,7 @@ class _CalendarOverview extends StatefulWidget {
   final DateTime focused_day;
   final CalendarFormat calendar_format;
   final double weekday_height;
+  final double minimum_row_height;
   final Key scroll_key;
   final int focus_revision;
   final Widget Function(double row_height) builder;
@@ -1030,6 +1128,7 @@ class _CalendarOverviewState extends State<_CalendarOverview> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.focused_day != widget.focused_day ||
         oldWidget.calendar_format != widget.calendar_format ||
+        oldWidget.minimum_row_height != widget.minimum_row_height ||
         oldWidget.focus_revision != widget.focus_revision) {
       _reveal_focus = true;
     }
@@ -1044,12 +1143,15 @@ class _CalendarOverviewState extends State<_CalendarOverview> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final row_height = CalendarLayoutPolicy.overviewRowHeight(
-        month: widget.focused_day,
-        available_height: constraints.maxHeight,
-        weekday_height: widget.weekday_height,
-        text_height: MediaQuery.textScalerOf(context).scale(14),
-        calendar_format: widget.calendar_format,
+      final row_height = math.max(
+        widget.minimum_row_height,
+        CalendarLayoutPolicy.overviewRowHeight(
+          month: widget.focused_day,
+          available_height: constraints.maxHeight,
+          weekday_height: widget.weekday_height,
+          text_height: MediaQuery.textScalerOf(context).scale(14),
+          calendar_format: widget.calendar_format,
+        ),
       );
       if (_reveal_focus) {
         _reveal_focus = false;

@@ -1,5 +1,6 @@
 // Copyright 2019 Aleksander Woźniak
 // SPDX-License-Identifier: Apache-2.0
+// ShiftMate supports replacing the date-only semantics label.
 
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
@@ -46,7 +47,9 @@ class CellContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final dowLabel = DateFormat.EEEE(locale).format(day);
     final dayLabel = DateFormat.yMMMMd(locale).format(day);
-    final semanticsLabel = '$dowLabel, $dayLabel';
+    final semanticsLabel =
+        calendarBuilders.daySemanticsLabelBuilder?.call(day) ??
+            '$dowLabel, $dayLabel';
 
     Widget? cell =
         calendarBuilders.prioritizedBuilder?.call(context, day, focusedDay);

@@ -1,4 +1,4 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, constant_identifier_names
 
 import 'dart:async';
 
@@ -12,10 +12,16 @@ import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
+import 'package:shift_mate/core/network/account_request_scope.dart';
 import 'package:shift_mate/core/navigation/app_navigation.dart';
+import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:shift_mate/features/auth/domain/entities/user.dart';
+import 'package:shift_mate/features/auth/presentation/providers/auth_provider.dart';
+import 'package:shift_mate/features/calendar/data/services/work_shift_service.dart';
 import 'package:shift_mate/features/friend/presentation/providers/friend_calendar_range_provider.dart';
 import 'package:shift_mate/core/utils/korean_holidays.dart';
 import 'package:shift_mate/features/calendar/data/models/event_api_model.dart';
+import 'package:shift_mate/features/calendar/presentation/models/calendar_layout_policy.dart';
 import 'package:shift_mate/features/calendar/presentation/widgets/calendar_schedule_card.dart';
 import 'package:shift_mate/features/calendar/data/models/work_shift_api_model.dart';
 import 'package:shift_mate/features/friend/data/models/friend_model.dart';
@@ -153,21 +159,108 @@ class _RefreshingFriendService extends _FakeFriendService {
   }
 }
 
+class _ComparisonAuthRepository implements AuthRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ComparisonAuth extends AuthNotifier {
+  _ComparisonAuth(Ref ref) : super(_ComparisonAuthRepository(), ref) {
+    switchAccount('viewer');
+  }
+
+  void switchAccount(String id) {
+    state = AuthState(
+      status: AuthStatus.authenticated,
+      user: User(id: id, email: 'viewer@example.com', name: '조회자'),
+    );
+  }
+}
+
+class _OwnWorkService extends WorkShiftService {
+  _OwnWorkService(this.responses) : super(Dio());
+
+  final List<FutureOr<List<WorkShiftApiModel>> Function()> responses;
+  final calls = <({DateTime start, DateTime end, AccountRequestScope scope})>[];
+
+  @override
+  Future<WorkShiftsResponse> getWorkShifts({
+    required DateTime startDate,
+    required DateTime endDate,
+    AccountRequestScope? request_scope,
+  }) async {
+    final index = calls.length;
+    calls.add((start: startDate, end: endDate, scope: request_scope!));
+    return WorkShiftsResponse(
+      success: true,
+      data: WorkShiftsData(workShifts: await responses[index]()),
+    );
+  }
+}
+
+const _comparison_toggle = ValueKey('friend-calendar-own-shifts-toggle');
+const _comparison_preference_key = 'friend_calendar_show_own_shifts_v1_viewer';
+
+Finder _comparisonBadgesFor(DateTime date) => find.byKey(
+  ValueKey(
+    'calendar-comparison-badges-${DateFormat('yyyy-MM-dd').format(date)}',
+  ),
+);
+
+Future<void> _pumpUntilOwnRequest(
+  WidgetTester tester,
+  _OwnWorkService service,
+  int count,
+) async {
+  for (var frame = 0; frame < 10 && service.calls.length < count; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(service.calls, hasLength(count));
+  await tester.pump();
+}
+
+WorkShiftApiModel _comparisonShift(DateTime date, String code, String name) =>
+    WorkShiftApiModel(
+      workShiftId: code,
+      workDate: date,
+      shiftTypeCode: code,
+      shiftTypeName: name,
+      shiftTypeColor: 0xFF2266AA,
+      startTime: '22:00:00',
+      endTime: '07:00:00',
+      createdAt: date,
+      updatedAt: date,
+    );
+
 Widget _buildTestApp({
   required double screen_height,
   required CalendarRangeResponse response,
   required FriendModel friend,
   FriendService? service,
+  WorkShiftService? own_service,
+  Size? screen_size,
+  Brightness? brightness,
+  double text_scale = 1,
+  bool disable_animations = false,
 }) {
   return ProviderScope(
     overrides: [
       friendServiceProvider.overrideWithValue(
         service ?? _FakeFriendService(response),
       ),
+      if (own_service != null) ...[
+        authProvider.overrideWith(_ComparisonAuth.new),
+        workShiftServiceProvider.overrideWithValue(own_service),
+      ],
     ],
     child: CupertinoApp(
+      theme: CupertinoThemeData(brightness: brightness),
       home: MediaQuery(
-        data: MediaQueryData(size: Size(390, screen_height)),
+        data: MediaQueryData(
+          size: screen_size ?? Size(390, screen_height),
+          textScaler: TextScaler.linear(text_scale),
+          disableAnimations: disable_animations,
+        ),
         child: FriendCalendarPage(friend: friend),
       ),
     ),
@@ -194,6 +287,427 @@ void main() {
   });
 
   tearDown(KoreanHolidays.resetForTesting);
+
+  testWidgets('기본 OFF에서 필요한 근무만 불러오고 토글·재진입을 구분한다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final service = _OwnWorkService([
+      () => [_comparisonShift(day, 'N', '내 나이트')],
+      () => [_comparisonShift(day, 'N', '내 나이트')],
+    ]);
+    final response = CalendarRangeResponse(
+      success: true,
+      data: CalendarRangeData(
+        workShifts: [_comparisonShift(day, 'D', '친구 데이')],
+        events: [
+          EventApiModel(
+            eventId: 'shared-event',
+            title: '공개 개인 일정',
+            allDay: false,
+            startAt: day.add(const Duration(hours: 11)),
+            endAt: day.add(const Duration(hours: 12)),
+            visibilityLevel: 1,
+          ),
+        ],
+      ),
+    );
+    Widget app() => _buildTestApp(
+      screen_height: 800,
+      response: response,
+      friend: _accessFriend(),
+      own_service: service,
+    );
+
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await openCalendarDetails(tester);
+    expect(service.calls, isEmpty);
+    expect(find.text('내 나이트'), findsNothing);
+    final toggle = find.byKey(_comparison_toggle);
+    final off_icon = tester.widget<CupertinoButton>(toggle).child as Icon;
+    expect(off_icon.icon, CupertinoIcons.square_on_square);
+    final toggle_size = tester.getSize(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final on_button = tester.widget<CupertinoButton>(toggle);
+    final on_icon = on_button.child as Icon;
+    expect(on_icon.icon, CupertinoIcons.square_fill_on_square_fill);
+    expect(on_icon.color, off_icon.color);
+    expect(on_button.color, isNull);
+    expect(tester.getSize(toggle), toggle_size);
+    expect(find.text('내 근무'), findsNothing);
+
+    final call = service.calls.single;
+    expect(call.start, DateTime(now.year, now.month - 1));
+    expect(call.end, DateTime(now.year, now.month + 2, 0));
+    expect(call.scope.user_id, 'viewer');
+    expect(find.text('친구 근무 · D'), findsOneWidget);
+    expect(find.text('내 근무 · N'), findsOneWidget);
+    expect(find.text('친구 일정 2개'), findsOneWidget);
+    expect(find.text('공개 개인 일정'), findsOneWidget);
+    expect(find.text('22:00 - 07:00'), findsWidgets);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('내 나이트'), findsNothing);
+    expect(find.text('공개 개인 일정'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(service.calls, hasLength(1));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(service.calls, hasLength(1));
+    expect(find.text('내 근무'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    SharedPreferences.setMockInitialValues({_comparison_preference_key: true});
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(service.calls, hasLength(2));
+    expect(_comparisonBadgesFor(day), findsOneWidget);
+    expect(find.text('내 근무'), findsNothing);
+  });
+
+  testWidgets('권한 확인 전에는 대기하고 OFF 및 거절 뒤 늦은 근무를 폐기한다', (tester) async {
+    final friend_reply = Completer<Map<String, dynamic>>();
+    final first = Completer<List<WorkShiftApiModel>>();
+    final second = Completer<List<WorkShiftApiModel>>();
+    final now = DateTime.now();
+    final service = _OwnWorkService([
+      () => first.future,
+      () => second.future,
+      () => [_comparisonShift(now, 'OK', '복구 후 근무')],
+    ]);
+    SharedPreferences.setMockInitialValues({_comparison_preference_key: true});
+    await tester.pumpWidget(
+      _buildTestApp(
+        screen_height: 800,
+        response: CalendarRangeResponse.fromJson(_emptyCalendar()),
+        friend: _accessFriend(),
+        service: _accessService([
+          friend_reply,
+          _accessDenied(),
+          _emptyCalendar(),
+        ], []),
+        own_service: service,
+      ),
+    );
+    await tester.pump();
+    final toggle = find.byKey(_comparison_toggle);
+    expect(tester.widget<CupertinoButton>(toggle).onPressed, isNull);
+    expect(service.calls, isEmpty);
+
+    friend_reply.complete(_emptyCalendar());
+    await _pumpUntilOwnRequest(tester, service, 1);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(service.calls.first.scope.cancel_token.isCancelled, isTrue);
+    first.complete([_comparisonShift(now, 'OLD', '폐기할 근무')]);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await _pumpUntilOwnRequest(tester, service, 2);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FriendCalendarPage)),
+    );
+    final notifier = container.read(
+      friendCalendarRangeProvider('access-friend').notifier,
+    );
+    final denial = notifier.refreshMonth(now);
+    await tester.pumpAndSettle();
+    await denial;
+    expect(service.calls[1].scope.cancel_token.isCancelled, isTrue);
+    expect(tester.widget<CupertinoButton>(toggle).onPressed, isNull);
+    second.complete([_comparisonShift(now, 'OLD2', '거절된 뒤 근무')]);
+    await tester.pumpAndSettle();
+    expect(find.text('내 근무'), findsNothing);
+
+    final recovery = notifier.refreshMonth(now);
+    await tester.pumpAndSettle();
+    await recovery;
+    expect(service.calls, hasLength(3));
+    await openCalendarDetails(tester);
+    expect(find.text('복구 후 근무'), findsOneWidget);
+    expect(find.text('폐기할 근무'), findsNothing);
+    expect(find.text('거절된 뒤 근무'), findsNothing);
+  });
+
+  testWidgets('내 근무 실패는 친구 목록을 유지하고 다시 켜면 재시도한다', (tester) async {
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final service = _OwnWorkService([
+      () => throw StateError('test request failure'),
+      () => [],
+    ]);
+    await tester.pumpWidget(
+      _buildTestApp(
+        screen_height: 800,
+        response: CalendarRangeResponse(
+          success: true,
+          data: CalendarRangeData(
+            workShifts: [_comparisonShift(day, 'D', '친구 근무 데이터')],
+            events: [],
+          ),
+        ),
+        friend: _accessFriend(),
+        own_service: service,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openCalendarDetails(tester);
+    final toggle = find.byKey(_comparison_toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('친구 근무 데이터'), findsOneWidget);
+    expect(find.text('내 근무 · 불러오지 못했어요'), findsOneWidget);
+    expect(find.text('비교할 근무를 불러오지 못했어요'), findsOneWidget);
+    expect(find.byType(CupertinoAlertDialog), findsNothing);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(service.calls, hasLength(2));
+    expect(find.text('내 근무 · 등록된 근무 없음'), findsOneWidget);
+    expect(find.text('비교할 근무를 불러오지 못했어요'), findsNothing);
+  });
+
+  testWidgets('월을 이동하면 끝 주에 보이는 인접 월까지 읽고 되돌아올 때 재사용한다', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({_comparison_preference_key: true});
+    final service = _OwnWorkService(
+      List.generate(
+        4,
+        (_) =>
+            () => [],
+      ),
+    );
+    await tester.pumpWidget(
+      _buildTestApp(
+        screen_height: 800,
+        response: CalendarRangeResponse.fromJson(_emptyCalendar()),
+        friend: _accessFriend(),
+        own_service: service,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final calendar = find.byType(TableCalendar);
+    for (var step = 0; step < 3; step++) {
+      await tester.tap(find.byIcon(CupertinoIcons.chevron_right));
+      await tester.pumpAndSettle();
+      final focused = tester.widget<TableCalendar>(calendar).focusedDay;
+      final last_of_month = DateTime(focused.year, focused.month + 1, 0);
+      final last_visible = DateTime(
+        focused.year,
+        focused.month + 1,
+        6 - last_of_month.weekday % 7,
+      );
+      expect(
+        service.calls.any(
+          (call) =>
+              !last_visible.isBefore(call.start) &&
+              !last_visible.isAfter(call.end),
+        ),
+        isTrue,
+      );
+    }
+    final fetched = service.calls.length;
+    expect(fetched, greaterThan(1));
+    for (var step = 0; step < 3; step++) {
+      await tester.tap(find.byIcon(CupertinoIcons.chevron_left));
+      await tester.pumpAndSettle();
+    }
+    expect(service.calls, hasLength(fetched));
+  });
+
+  testWidgets('계정 전환 중 이전 본인 근무 응답을 취소하고 새 기본값으로 시작한다', (tester) async {
+    SharedPreferences.setMockInitialValues({_comparison_preference_key: true});
+    final pending = Completer<List<WorkShiftApiModel>>();
+    final now = DateTime.now();
+    final service = _OwnWorkService([
+      () => pending.future,
+      () => [_comparisonShift(now, 'N', '새 계정 근무')],
+    ]);
+    await tester.pumpWidget(
+      _buildTestApp(
+        screen_height: 800,
+        response: CalendarRangeResponse.fromJson(_emptyCalendar()),
+        friend: _accessFriend(),
+        own_service: service,
+      ),
+    );
+    await _pumpUntilOwnRequest(tester, service, 1);
+    expect(service.calls.single.scope.user_id, 'viewer');
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FriendCalendarPage)),
+    );
+    (container.read(authProvider.notifier) as _ComparisonAuth).switchAccount(
+      'second',
+    );
+    await tester.pumpAndSettle();
+    expect(service.calls.single.scope.cancel_token.isCancelled, isTrue);
+    pending.complete([_comparisonShift(now, 'D', '이전 계정 근무')]);
+    await tester.pumpAndSettle();
+    expect(find.text('내 근무'), findsNothing);
+    await tester.tap(find.byKey(_comparison_toggle));
+    await tester.pumpAndSettle();
+    await openCalendarDetails(tester);
+    expect(service.calls.last.scope.user_id, 'second');
+    expect(find.text('새 계정 근무'), findsOneWidget);
+    expect(find.text('이전 계정 근무'), findsNothing);
+  });
+
+  testWidgets('좁은 다크 3주 화면에서도 두 줄의 소유자 위치와 일정 공간을 유지한다', (tester) async {
+    const size = Size(320, 568);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final first = CalendarLayoutPolicy.pageStart(
+      day,
+      CalendarFormat.threeWeeks,
+    );
+    final first_dates = List.generate(
+      3,
+      (offset) => first.add(Duration(days: offset)),
+    ).where((date) => !isSameDay(date, day)).toList();
+    const long_code = 'NIGHT-EXTENDED-CODE';
+    final own = _OwnWorkService([
+      () => [
+        _comparisonShift(day, 'OFF', '내 휴무'),
+        _comparisonShift(first_dates[1], long_code, '긴 야간 근무'),
+      ],
+    ]);
+    SharedPreferences.setMockInitialValues({_comparison_preference_key: true});
+    await tester.pumpWidget(
+      _buildTestApp(
+        screen_height: size.height,
+        screen_size: size,
+        brightness: Brightness.dark,
+        response: CalendarRangeResponse(
+          success: true,
+          data: CalendarRangeData(
+            workShifts: [
+              _comparisonShift(day, 'OFF', '친구 휴무'),
+              _comparisonShift(first_dates[0], 'OFF', '친구만 휴무'),
+            ],
+            events: [
+              EventApiModel(
+                eventId: 'comparison-event',
+                title: '친구 약속',
+                allDay: false,
+                startAt: day.add(const Duration(hours: 12)),
+                endAt: day.add(const Duration(hours: 13)),
+                visibilityLevel: 1,
+              ),
+            ],
+          ),
+        ),
+        friend: _accessFriend(),
+        own_service: own,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TableCalendar>(find.byType(TableCalendar)).calendarFormat,
+      CalendarFormat.threeWeeks,
+    );
+    final marker = _comparisonBadgesFor(day);
+    expect(marker, findsOneWidget);
+    final double_badges = find.descendant(
+      of: marker,
+      matching: find.text('OFF'),
+    );
+    expect(double_badges, findsNWidgets(2));
+    final marker_top = tester.getTopLeft(marker).dy;
+    final friend_badge = tester.getRect(double_badges.first);
+    final own_badge = tester.getRect(double_badges.last);
+    expect(own_badge.center.dx, closeTo(friend_badge.center.dx, 0.1));
+    expect(own_badge.top, greaterThanOrEqualTo(friend_badge.bottom));
+    expect(
+      tester.getTopLeft(find.text('친구 약속')).dy,
+      greaterThan(tester.getBottomLeft(marker).dy),
+    );
+
+    final friend_only = _comparisonBadgesFor(first_dates[0]);
+    final own_only = _comparisonBadgesFor(first_dates[1]);
+    expect(
+      tester
+              .getCenter(
+                find.descendant(of: friend_only, matching: find.text('OFF')),
+              )
+              .dy -
+          tester.getTopLeft(friend_only).dy,
+      closeTo(friend_badge.center.dy - marker_top, 0.5),
+    );
+    expect(
+      tester
+              .getCenter(
+                find.descendant(of: own_only, matching: find.text(long_code)),
+              )
+              .dy -
+          tester.getTopLeft(own_only).dy,
+      closeTo(own_badge.center.dy - marker_top, 0.5),
+    );
+    expect(find.bySemanticsLabel(RegExp('친구 근무 OFF, 내 근무 OFF')), findsWidgets);
+    await openCalendarDetails(tester);
+    expect(
+      find.descendant(of: marker, matching: find.text('OFF')),
+      findsNWidgets(2),
+    );
+    expect(find.text('내 근무 · OFF'), findsOneWidget);
+    final event_dot = find.byKey(
+      ValueKey('calendar-event-dot-${DateFormat('yyyy-MM-dd').format(day)}'),
+    );
+    expect(
+      tester.getBottomLeft(event_dot).dy,
+      lessThan(tester.getTopLeft(marker).dy),
+    );
+    expect(tester.takeException(), isNull);
+  }, semanticsEnabled: true);
+
+  testWidgets('비교 버튼과 상세가 큰 글자·동작 줄이기·가로 창에서도 동작한다', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final now = DateTime.now();
+    for (final size in const [
+      Size(375, 667),
+      Size(844, 390),
+      Size(768, 1024),
+    ]) {
+      await tester.binding.setSurfaceSize(size);
+      SharedPreferences.setMockInitialValues({
+        _comparison_preference_key: true,
+      });
+      final service = _OwnWorkService([
+        () => [_comparisonShift(now, 'D', '내 데이')],
+      ]);
+      await tester.pumpWidget(
+        _buildTestApp(
+          screen_height: size.height,
+          screen_size: size,
+          text_scale: 2,
+          disable_animations: true,
+          response: CalendarRangeResponse.fromJson(_emptyCalendar()),
+          friend: _accessFriend(),
+          own_service: service,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(_comparison_toggle);
+      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(44));
+      await openCalendarDetails(tester);
+      expect(find.text('내 근무 · D'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('내 근무 · D'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 
   testWidgets('월간 첫 진입과 날짜 선택·닫기·경계 날짜·월 스와이프를 연결한다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));

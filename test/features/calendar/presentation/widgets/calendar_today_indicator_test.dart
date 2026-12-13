@@ -134,6 +134,17 @@ Future<void> pumpCalendar(
                       text: 'D',
                       color: AppTheme.primary_color,
                     ),
+                    CalendarCellLayout.comparison =>
+                      const CalendarComparisonIndicator(
+                        friend: CalendarBadgeIndicator(
+                          text: 'OFF',
+                          color: AppTheme.primary_color,
+                        ),
+                        own: CalendarBadgeIndicator(
+                          text: 'OFF',
+                          color: AppTheme.primary_color,
+                        ),
+                      ),
                     CalendarCellLayout.dots => const CalendarDotsIndicator(
                       colors: [AppTheme.primary_color],
                       key_prefix: 'today-test-shift',
@@ -341,6 +352,14 @@ void main() {
     (
       CalendarCellLayout.badge,
       CalendarFormat.twoWeeks,
+      false,
+      const Size(320, 568),
+      2.0,
+      false,
+    ),
+    (
+      CalendarCellLayout.comparison,
+      CalendarFormat.threeWeeks,
       false,
       const Size(320, 568),
       2.0,

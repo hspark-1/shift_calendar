@@ -1,4 +1,4 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, constant_identifier_names
 
 import 'dart:async';
 
@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
 import 'package:shift_mate/core/push/push_preference_remote_datasource.dart';
 import 'package:shift_mate/core/push/push_providers.dart';
@@ -23,6 +24,7 @@ import 'package:shift_mate/features/app_update/application/app_update_controller
 import 'package:shift_mate/features/app_update/data/android_apk_installer.dart';
 import 'package:shift_mate/features/app_update/domain/apk_update_channel.dart';
 import 'package:shift_mate/features/app_update/presentation/apk_update_panel.dart';
+import 'package:shift_mate/features/friend/presentation/providers/friend_calendar_shift_preference.dart';
 
 class _SettingsAuthRepository implements AuthRepository {
   Object? delete_account_error;
@@ -106,11 +108,13 @@ Future<void> _pumpSettings(
   WidgetTester tester,
   _SettingsAuthRepository repository, {
   PrivacyPolicyLauncher launch_privacy_policy = launchPrivacyPolicy,
+  List<Override> overrides = const [],
 }) async {
   final container = ProviderContainer(
     overrides: [
       authRepositoryProvider.overrideWithValue(repository),
       pushPreferencesEnabledProvider.overrideWithValue(false),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
@@ -196,6 +200,70 @@ void _respondPreference(
 }
 
 void main() {
+  const shift_default_switch = ValueKey(
+    'friend-calendar-own-shift-default-switch',
+  );
+
+  testWidgets('친구 캘린더 기본 표시는 같은 기기에서 로그인 계정별로 저장·복원한다', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = _SettingsAuthRepository();
+    await _pumpSettings(tester, repository);
+    final toggle = find.byKey(shift_default_switch);
+    await tester.ensureVisible(toggle);
+    expect(find.text('친구와 근무 비교'), findsOneWidget);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+    final preferences = await SharedPreferences.getInstance();
+    expect(
+      preferences.getKeys(),
+      contains('friend_calendar_show_own_shifts_v1_user-id'),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpSettings(tester, repository);
+    await tester.ensureVisible(toggle);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsPage)),
+    );
+    repository.current_user = const User(
+      id: 'other',
+      email: 'other@example.com',
+      name: '다른 계정',
+      requires_profile_setup: false,
+    );
+    await container.read(authProvider.notifier).checkAuthStatus();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(toggle);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+  });
+
+  testWidgets('친구 캘린더 기본 표시 저장 실패는 이전 값을 복원한다', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await _pumpSettings(
+      tester,
+      _SettingsAuthRepository(),
+      overrides: [
+        friendCalendarShiftPreferenceProvider.overrideWith(
+          (_, account_id) => FriendCalendarShiftPreferenceNotifier(
+            account_id,
+            preferences_loader: () async =>
+                throw StateError('storage unavailable'),
+          ),
+        ),
+      ],
+    );
+    final toggle = find.byKey(shift_default_switch);
+    await tester.ensureVisible(toggle);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('기본 표시를 저장하지 못했어요'), findsOneWidget);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+  });
   testWidgets('전체 푸시 알림은 서버 응답 전 즉시 바뀌고 연속 조작 가능하다', (tester) async {
     final dio = Dio();
     addTearDown(dio.close);

@@ -85,6 +85,7 @@ class CalendarViewport extends StatelessWidget {
     required this.month_view,
     this.grid_wrapper,
     this.header_key,
+    this.header_details,
     this.onToday,
     this.today_key,
     this.is_month_overview = false,
@@ -100,6 +101,7 @@ class CalendarViewport extends StatelessWidget {
   final Widget month_view;
   final Widget Function(Widget child)? grid_wrapper;
   final Key? header_key;
+  final Widget? header_details;
   final VoidCallback? onToday;
   final Key? today_key;
   final bool is_month_overview;
@@ -129,6 +131,7 @@ class CalendarViewport extends StatelessWidget {
             today_key: today_key,
           ),
         ),
+        if (header_details != null) header_details!,
         if (is_month_overview)
           Expanded(child: calendar_grid)
         else

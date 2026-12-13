@@ -5,7 +5,7 @@ import 'package:flutter/cupertino.dart';
 /// 날짜 셀의 배치 규칙.
 ///
 /// 캘린더 종류가 아니라 셀에 표시할 정보량을 기준으로 선택한다.
-enum CalendarCellLayout { compact, badge, dots }
+enum CalendarCellLayout { compact, badge, comparison, dots }
 
 sealed class CalendarDayIndicator {
   const CalendarDayIndicator();
@@ -16,6 +16,14 @@ class CalendarBadgeIndicator extends CalendarDayIndicator {
 
   final String text;
   final Color color;
+}
+
+class CalendarComparisonIndicator extends CalendarDayIndicator {
+  const CalendarComparisonIndicator({this.friend, this.own})
+    : assert(friend != null || own != null);
+
+  final CalendarBadgeIndicator? friend;
+  final CalendarBadgeIndicator? own;
 }
 
 class CalendarDotsIndicator extends CalendarDayIndicator {
