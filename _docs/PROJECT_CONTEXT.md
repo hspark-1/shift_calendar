@@ -1794,6 +1794,23 @@ CalendarPage
 - 로그인/로그아웃으로 계정이 바뀌면 근무 타입, 수정 응답 표시 업데이트, 근무 템플릿 설정,
   메인·친구 캘린더 range, 친구, 알림 Provider 캐시를 무효화한다.
 
+### 내 캘린더 월별 근무 일수
+
+- 내 캘린더 왼쪽 위 막대그래프 아이콘을 누르면 헤더에 표시된 연월의 하단 시트가 열린다.
+  아이콘의 접근성 이름은 `월별 근무 일수 보기`다. 근무 편집 중에는 숨기고 근무 삭제의 실행 취소 유예
+  또는 서버 처리 중에는 비활성화한다.
+- `CalendarPage → showMonthlyWorkShiftSummary() → WorkShiftService.getWorkShifts() →
+  GET /api/v1/work-shifts?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` 흐름이다. 시트를 여는 시점의
+  연월을 고정하고 첫날과 마지막 날을 포함해 조회한다. 다시 열거나 오류에서 다시 시도하면 새로 요청한다.
+  `AccountRequestScope`가 시트의 요청 수명과 계정을 결속하며 닫기·계정 전환 시 요청을 취소한다.
+- 저장된 날짜당 한 번 집계하며 `OFF`와 사용자 정의 코드, 미래에 등록된 근무도 포함한다. 같은 코드는
+  시간표 버전과 관계없이 합산하고 코드순으로 표시한다. 색상이 서로 다른 같은 코드는 중립색을 사용한다.
+  시트는 집계 상태와 닫기 버튼을 제공하고, 큰 글자에서는 본문을 스크롤할 수 있다.
+- [monthly_work_shift_summary_sheet.dart](../lib/features/calendar/presentation/widgets/monthly_work_shift_summary_sheet.dart)는
+  공용 `PickerSheetFrame`, 인증 상태, `WorkShiftService`에 의존한다. 호출 예는
+  `showMonthlyWorkShiftSummary(context, month: focused_day, account_id: account_id)`다.
+  [ADR-0153](DECISIONS.md#adr-0153--기존-근무표-조회로-월별-등록-일수를-집계한다)
+
 ### 개인 일정 생성/표시/삭제 흐름
 
 ```

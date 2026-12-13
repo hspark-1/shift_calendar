@@ -1,0 +1,338 @@
+<style>
+  #shift-summary-design {
+    --app-bg: light-dark(#f5f6f8, #12141c);
+    --app-surface: light-dark(#fff, #1e212a);
+    --app-subtle: light-dark(#edf1f5, #262b36);
+    --app-ink: light-dark(#191c1e, #e8eaf0);
+    --app-muted: light-dark(#454b55, #b7bec9);
+    --app-line: light-dark(#d8dce4, #3a4251);
+    --app-primary: light-dark(#0061a4, #9ed0ff);
+    --app-on-primary: light-dark(#fff, #002e52);
+    --app-tint: light-dark(#e4eef7, #263d53);
+    --app-holiday: light-dark(#b3261e, #ffb4ab);
+    --app-today: light-dark(#e0effb, #27445c);
+    padding: 12px 12px 16px;
+    display: grid;
+    justify-items: center;
+  }
+  #shift-summary-design *, #shift-summary-design *::before { box-sizing: border-box; }
+  #shift-summary-design [hidden] { display: none; }
+  #shift-summary-design .phone {
+    container-type: inline-size;
+    isolation: isolate;
+    position: relative;
+    width: min(100%, 390px);
+    overflow: hidden;
+    background: var(--app-bg);
+    border: 1px solid var(--app-line);
+    border-radius: 30px;
+    color: var(--app-ink);
+    font: 500 15px/1.4 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  }
+  #shift-summary-design button {
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--app-primary);
+    font: inherit;
+    cursor: pointer;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #shift-summary-design button:hover { background: var(--app-subtle); }
+  #shift-summary-design button:focus-visible { outline: 2px solid var(--app-primary); outline-offset: -2px; }
+  #shift-summary-design .app-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 30px 16px 6px;
+    gap: 4px;
+  }
+  #shift-summary-design .app-header h1 { margin: 0; font: inherit; font-size: 1.27em; font-weight: 760; }
+  #shift-summary-design .summary-trigger {
+    justify-self: start;
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  #shift-summary-design .settings { justify-self: end; color: var(--app-primary); padding: 0 11px; display: flex; }
+  #shift-summary-design .phone i[data-lucide], #shift-summary-design .phone svg { flex: none; width: 17px; height: 17px; }
+  #shift-summary-design .summary-trigger i[data-lucide], #shift-summary-design .summary-trigger svg { width: 20px; height: 20px; }
+  #shift-summary-design .month-controls {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) repeat(3, 44px);
+    align-items: center;
+    padding: 0 12px 7px;
+  }
+  #shift-summary-design .month-controls .icon-button { display: grid; place-items: center; padding: 0; }
+  #shift-summary-design .month-title { text-align: center; font-size: 1.45em; font-weight: 780; }
+  #shift-summary-design .add { display: grid; place-items: center; width: 36px; height: 36px; justify-self: center; border-radius: 11px; color: var(--app-primary); background: var(--app-subtle); }
+  #shift-summary-design .weekdays, #shift-summary-design .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+  #shift-summary-design .weekdays { padding: 8px 0; color: var(--app-muted); font-size: .88em; font-weight: 700; }
+  #shift-summary-design .week { min-height: clamp(62px, 21cqi, 83px); border-top: 1px solid var(--app-line); }
+  #shift-summary-design .day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 1px 7px; }
+  #shift-summary-design .date { min-width: 26px; padding: 2px 1px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+  #shift-summary-design .sunday, #shift-summary-design .holiday { color: var(--app-holiday); }
+  #shift-summary-design .saturday { color: var(--app-primary); }
+  #shift-summary-design .other-month { opacity: .55; }
+  #shift-summary-design .today .date { background: var(--app-today); color: var(--app-primary); font-weight: 760; }
+  #shift-summary-design .code {
+    --code-bg: light-dark(#e5e9ef, #363f4d);
+    --code-ink: light-dark(#404956, #e3e9ef);
+    display: inline-grid;
+    place-items: center;
+    padding: 3px 7px;
+    border-radius: 6px;
+    color: var(--code-ink);
+    background: var(--code-bg);
+    font-size: .76em;
+    font-weight: 750;
+    line-height: 1.15;
+  }
+  #shift-summary-design .code[data-code="D"] { --code-bg: light-dark(#d8eddb, #224a32); --code-ink: light-dark(#1b5b2d, #c1edcb); }
+  #shift-summary-design .code[data-code="E"] { --code-bg: light-dark(#ffe9cb, #513b25); --code-ink: light-dark(#763f07, #ffdbad); }
+  #shift-summary-design .code[data-code="N"] { --code-bg: light-dark(#e8defa, #46335f); --code-ink: light-dark(#553485, #e0c8ff); }
+  #shift-summary-design .tabbar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 16px 15px 24px;
+    gap: 3px;
+    padding: 4px;
+    border: 1px solid var(--app-line);
+    border-radius: 28px;
+    background: var(--app-surface);
+    color: var(--app-muted);
+    text-align: center;
+  }
+  #shift-summary-design .tabbar span { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 22px; font-size: .83em; }
+  #shift-summary-design .tabbar [aria-current] { color: var(--app-primary); background: var(--app-tint); font-weight: 750; }
+  #shift-summary-design .scrim { position: absolute; inset: 0; background: light-dark(rgb(20 28 38 / 40%), rgb(0 0 0 / 56%)); }
+  #shift-summary-design .sheet {
+    position: absolute;
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100% - 24px);
+    padding: 11px 20px 20px;
+    border: 0;
+    border-radius: 28px 28px 0 0;
+    background: var(--app-surface);
+    color: var(--app-ink);
+  }
+  #shift-summary-design .handle { width: 34px; height: 4px; border-radius: 4px; margin: 0 auto 16px; background: var(--app-line); }
+  #shift-summary-design .sheet h2 { margin: 0 0 15px; font: inherit; font-size: 1.28em; font-weight: 780; }
+  #shift-summary-design .total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 10px 13px;
+    margin-bottom: 5px;
+    border-radius: 12px;
+    background: var(--app-tint);
+    color: var(--app-primary);
+    font-weight: 690;
+  }
+  #shift-summary-design .total output { font-size: 1.26em; font-weight: 780; font-variant-numeric: tabular-nums; }
+  #shift-summary-design .breakdown { margin: 0 0 14px; }
+  #shift-summary-design .summary-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 42px; padding: 6px 3px; }
+  #shift-summary-design .summary-row + .summary-row { border-top: 1px solid var(--app-line); }
+  #shift-summary-design .summary-row dd { margin: 0; white-space: nowrap; font-weight: 750; font-variant-numeric: tabular-nums; }
+  #shift-summary-design .summary-row .code { min-width: 40px; padding: 5px 6px; font-size: .86em; }
+  #shift-summary-design .status { min-height: 220px; align-content: center; text-align: center; color: var(--app-muted); margin: 0 0 12px; }
+  #shift-summary-design .status:not([hidden]) { display: grid; }
+  #shift-summary-design .close-sheet { width: 100%; background: var(--app-primary); color: var(--app-on-primary); font-weight: 750; }
+  #shift-summary-design .close-sheet:hover { background: color-mix(in srgb, var(--app-primary) 90%, var(--app-ink)); }
+  #shift-summary-design .close-sheet:focus-visible { outline-color: var(--app-on-primary); }
+  @container (max-width: 300px) {
+    #shift-summary-design .app-header { padding-inline: 10px; }
+    #shift-summary-design .sheet { padding-inline: 15px; }
+  }
+</style>
+
+<div id="shift-summary-design" class="viz-dotted-background" lang="ko">
+  <section class="phone" aria-label="내 캘린더 화면 디자인">
+    <div class="calendar-screen">
+      <header class="app-header">
+        <button class="summary-trigger" type="button" aria-label="월별 근무 일수 보기" aria-haspopup="dialog" aria-controls="shift-summary-sheet" aria-expanded="false"><i data-lucide="chart-no-axes-column" aria-hidden="true"></i></button>
+        <h1>캘린더</h1>
+        <span class="settings" aria-hidden="true"><i data-lucide="settings"></i></span>
+      </header>
+      <div class="month-controls">
+        <button class="icon-button previous" type="button" aria-label="이전 달"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+        <strong class="month-title" aria-live="polite">2026.12</strong>
+        <button class="icon-button next" type="button" aria-label="다음 달"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+        <button class="today-action" type="button" aria-label="오늘이 있는 달">오늘</button>
+        <span class="add" aria-hidden="true"><i data-lucide="plus"></i></span>
+      </div>
+      <div class="weekdays" aria-hidden="true"><span class="sunday">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="saturday">토</span></div>
+      <div class="calendar-days" aria-label="월간 근무표"></div>
+      <div class="tabbar" aria-label="하단 탭">
+        <span aria-current="page"><i data-lucide="calendar-days" aria-hidden="true"></i>캘린더</span>
+        <span><i data-lucide="users" aria-hidden="true"></i>친구</span>
+        <span><i data-lucide="bell" aria-hidden="true"></i>알림</span>
+      </div>
+    </div>
+    <div class="scrim" aria-hidden="true" hidden></div>
+    <dialog class="sheet" id="shift-summary-sheet" aria-modal="true" aria-labelledby="shift-summary-heading">
+      <div class="handle" aria-hidden="true"></div>
+      <h2 id="shift-summary-heading">2026년 12월</h2>
+      <div class="summary-content" aria-live="polite" hidden>
+        <div class="total"><span>등록된 날짜</span><output class="total-days">28일</output></div>
+        <dl class="breakdown"></dl>
+      </div>
+      <p class="status" role="status" hidden></p>
+      <button class="close-sheet" type="button">닫기</button>
+    </dialog>
+  </section>
+</div>
+
+<script>
+  {
+    const root = document.getElementById('shift-summary-design');
+    const calendar_screen = root.querySelector('.calendar-screen');
+    const calendar_days = root.querySelector('.calendar-days');
+    const month_title = root.querySelector('.month-title');
+    const trigger = root.querySelector('.summary-trigger');
+    const sheet = root.querySelector('.sheet');
+    const scrim = root.querySelector('.scrim');
+    const heading = sheet.querySelector('h2');
+    const summary_content = sheet.querySelector('.summary-content');
+    const breakdown = sheet.querySelector('.breakdown');
+    const total_days = sheet.querySelector('.total-days');
+    const status = sheet.querySelector('.status');
+    const close_button = sheet.querySelector('.close-sheet');
+    const sample_today = new Date(2026, 11, 12);
+    const sample_shifts = [
+      'D', 'D', 'E', 'E', 'N', 'N', 'OFF',
+      'OFF', 'D', 'D', 'E', 'N', 'OFF', 'OFF',
+      'D', 'E', 'N', 'N', 'OFF', 'OFF', 'D',
+      'E', 'N', 'OFF', 'OFF', 'D', 'OFF', 'OFF',
+    ];
+    const no_shifts = [];
+    let visible_month = new Date(2026, 11, 1);
+    let loading_timer;
+
+    function getShifts(date) {
+      return date.getFullYear() === 2026 && date.getMonth() === 11 ? sample_shifts : no_shifts;
+    }
+
+    function makeCode(code) {
+      const chip = document.createElement('span');
+      chip.className = 'code';
+      chip.dataset.code = code;
+      chip.textContent = code;
+      return chip;
+    }
+
+    function renderCalendar() {
+      const year = visible_month.getFullYear();
+      const month = visible_month.getMonth();
+      const first_offset = visible_month.getDay();
+      const days_in_month = new Date(year, month + 1, 0).getDate();
+      const weeks = Math.ceil((first_offset + days_in_month) / 7);
+      month_title.textContent = `${year}.${String(month + 1).padStart(2, '0')}`;
+      calendar_days.replaceChildren();
+      for (let week_index = 0; week_index < weeks; week_index++) {
+        const week = document.createElement('div');
+        week.className = 'week';
+        for (let weekday = 0; weekday < 7; weekday++) {
+          const date = new Date(year, month, 1 - first_offset + week_index * 7 + weekday);
+          const day = document.createElement('div');
+          const label = document.createElement('span');
+          const day_number = date.getDate();
+          day.className = 'day';
+          day.classList.toggle('sunday', weekday === 0);
+          day.classList.toggle('saturday', weekday === 6);
+          day.classList.toggle('holiday', date.getMonth() === 11 && day_number === 25);
+          day.classList.toggle('other-month', date.getMonth() !== month);
+          if (date.getTime() === sample_today.getTime()) {
+            day.classList.add('today');
+            day.setAttribute('aria-current', 'date');
+          }
+          label.className = 'date';
+          label.textContent = String(day_number);
+          day.append(label);
+          const code = getShifts(date)[day_number - 1];
+          if (code) day.append(makeCode(code));
+          week.append(day);
+        }
+        calendar_days.append(week);
+      }
+    }
+
+    function moveMonth(offset) {
+      visible_month = new Date(visible_month.getFullYear(), visible_month.getMonth() + offset, 1);
+      renderCalendar();
+    }
+
+    function renderSummary(shifts) {
+      if (shifts.length === 0) {
+        status.textContent = '등록된 근무가 없어요.';
+        return;
+      }
+      const counts = new Map();
+      for (const code of shifts) counts.set(code, (counts.get(code) ?? 0) + 1);
+      breakdown.replaceChildren();
+      for (const code of [...counts.keys()].sort()) {
+        const row = document.createElement('div');
+        row.className = 'summary-row';
+        const term = document.createElement('dt');
+        term.append(makeCode(code));
+        const value = document.createElement('dd');
+        value.textContent = `${counts.get(code)}일`;
+        row.append(term, value);
+        breakdown.append(row);
+      }
+      total_days.textContent = `${shifts.length}일`;
+      status.hidden = true;
+      summary_content.hidden = false;
+    }
+
+    function openSummary() {
+      if (sheet.open) return;
+      const requested_month = visible_month;
+      heading.textContent = `${requested_month.getFullYear()}년 ${requested_month.getMonth() + 1}월`;
+      summary_content.hidden = true;
+      status.hidden = false;
+      status.textContent = '등록 일수를 불러오는 중이에요.';
+      scrim.hidden = false;
+      calendar_screen.inert = true;
+      trigger.setAttribute('aria-expanded', 'true');
+      sheet.show();
+      close_button.focus({ preventScroll: true });
+      loading_timer = window.setTimeout(() => renderSummary(getShifts(requested_month)), 300);
+    }
+
+    function closeSummary() {
+      if (!sheet.open) return;
+      window.clearTimeout(loading_timer);
+      sheet.close();
+      scrim.hidden = true;
+      calendar_screen.inert = false;
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.focus({ preventScroll: true });
+    }
+
+    trigger.addEventListener('click', openSummary);
+    close_button.addEventListener('click', closeSummary);
+    scrim.addEventListener('click', closeSummary);
+    root.addEventListener('keydown', (event) => {
+      if (!sheet.open) return;
+      if (event.key === 'Escape') closeSummary();
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        close_button.focus({ preventScroll: true });
+      }
+    });
+    root.querySelector('.previous').addEventListener('click', () => moveMonth(-1));
+    root.querySelector('.next').addEventListener('click', () => moveMonth(1));
+    root.querySelector('.today-action').addEventListener('click', () => {
+      visible_month = new Date(sample_today.getFullYear(), sample_today.getMonth(), 1);
+      renderCalendar();
+    });
+    renderCalendar();
+  }
+</script>

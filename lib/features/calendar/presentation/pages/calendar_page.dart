@@ -25,6 +25,7 @@ import '../widgets/calendar_month_view.dart';
 import '../widgets/calendar_schedule_card.dart';
 import '../widgets/calendar_delete_toast.dart';
 import '../widgets/calendar_viewport.dart';
+import '../widgets/monthly_work_shift_summary_sheet.dart';
 import '../widgets/personal_event_form_modal.dart';
 import '../widgets/shift_type_button.dart';
 import '../widgets/year_month_picker_sheet.dart';
@@ -76,6 +77,11 @@ class CalendarPageState extends ConsumerState<CalendarPage>
   int _delete_toast_revision = 0;
   int? _hidden_delete_toast_revision;
   bool _personal_event_modal_open = false;
+  bool _monthly_summary_open = false;
+
+  bool get _hasPendingWorkShiftDeletion =>
+      _pending_work_shift_deletions.isNotEmpty ||
+      _deleting_work_shift_ids.isNotEmpty;
 
   int get _pendingDeletionCount =>
       _pending_event_deletions.length + _pending_work_shift_deletions.length;
@@ -510,14 +516,32 @@ class CalendarPageState extends ConsumerState<CalendarPage>
   bool _isSameAccount(String? account_id) =>
       mounted && ref.read(authProvider).user?.id == account_id;
 
+  Future<void> _showMonthlySummary(String account_id) async {
+    if (_monthly_summary_open ||
+        _is_shift_add_mode ||
+        _hasPendingWorkShiftDeletion ||
+        !_isSameAccount(account_id)) {
+      return;
+    }
+    _monthly_summary_open = true;
+    try {
+      await showMonthlyWorkShiftSummary(
+        context,
+        month: _focused_day,
+        account_id: account_id,
+      );
+    } finally {
+      _monthly_summary_open = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final delete_toast_revision = _delete_toast_revision;
+    final account = authProvider.select((state) => state.user?.id);
+    final account_id = ref.watch(account);
     ref.watch(calendarRangeProvider);
-    ref.listen(authProvider.select((state) => state.user?.id), (
-      previous,
-      next,
-    ) {
+    ref.listen(account, (previous, next) {
       if (previous == next) return;
       _delete_timer?.cancel();
       _delete_timer = null;
@@ -552,6 +576,20 @@ class CalendarPageState extends ConsumerState<CalendarPage>
         automaticBackgroundVisibility: false,
         backgroundColor: AppTheme.of(context).background_color,
         border: null,
+        leading: _is_shift_add_mode || account_id == null
+            ? null
+            : CupertinoButton(
+                key: const ValueKey('calendar-monthly-shift-summary'),
+                minimumSize: const Size(44, 44),
+                padding: EdgeInsets.zero,
+                onPressed: _hasPendingWorkShiftDeletion
+                    ? null
+                    : () => _showMonthlySummary(account_id),
+                child: const Icon(
+                  CupertinoIcons.chart_bar,
+                  semanticLabel: '월별 근무 일수 보기',
+                ),
+              ),
         middle: const Text('캘린더'),
         trailing: CupertinoButton(
           padding: EdgeInsets.zero,
@@ -667,8 +705,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
         padding: EdgeInsets.zero,
         onPressed: _is_shift_add_mode
             ? _onCancelShiftAddMode
-            : _pending_work_shift_deletions.isNotEmpty ||
-                  _deleting_work_shift_ids.isNotEmpty
+            : _hasPendingWorkShiftDeletion
             ? null
             : _startShiftAddMode,
         child: AnimatedContainer(
@@ -742,8 +779,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
   /// 근무 추가 모드 시작
   void _startShiftAddMode() {
     // 삭제가 끝나기 전에 같은 근무를 다시 저장하는 경합을 막는다.
-    if (_pending_work_shift_deletions.isNotEmpty ||
-        _deleting_work_shift_ids.isNotEmpty) {
+    if (_hasPendingWorkShiftDeletion) {
       return;
     }
     setState(() {

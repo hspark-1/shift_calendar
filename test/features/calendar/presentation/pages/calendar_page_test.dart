@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shift_mate/core/network/account_request_scope.dart';
 import 'package:shift_mate/core/theme/app_theme.dart';
 import 'package:shift_mate/core/utils/korean_holidays.dart';
 import 'package:shift_mate/core/network/api_exception.dart';
@@ -207,6 +208,83 @@ WorkShiftApiModel _workShiftForToday() {
   );
 }
 
+Map<String, Object> _summaryWorkShift(String date, String code) => {
+  'work_shift_id': date,
+  'work_date': date,
+  'shift_type_code': code,
+  'shift_type_name': code,
+  'created_at': '${date}T00:00:00Z',
+  'updated_at': '${date}T00:00:00Z',
+};
+
+class _SummaryRequests {
+  _SummaryRequests() {
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) => requests.add((options, handler)),
+      ),
+    );
+    service = WorkShiftService(dio);
+  }
+
+  final requests = <(RequestOptions, RequestInterceptorHandler)>[];
+  late final WorkShiftService service;
+
+  void respond(int index, List<Map<String, Object>> shifts) {
+    final (options, handler) = requests[index];
+    handler.resolve(
+      Response(
+        requestOptions: options,
+        data: {
+          'success': true,
+          'data': {'work_shifts': shifts},
+        },
+      ),
+    );
+  }
+}
+
+Future<ProviderContainer> _openCalendarForMonthlySummary(
+  WidgetTester tester,
+  _SummaryRequests requests,
+  _EditAuthRepository repository, {
+  Size size = const Size(390, 844),
+  double text_scale = 1,
+  Brightness brightness = Brightness.light,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final container = ProviderContainer(
+    overrides: [
+      authRepositoryProvider.overrideWithValue(repository),
+      calendarServiceProvider.overrideWithValue(_FakeCalendarService()),
+      workShiftServiceProvider.overrideWithValue(requests.service),
+      notificationProvider.overrideWith((ref) => _FakeNotificationNotifier()),
+    ],
+  );
+  addTearDown(container.dispose);
+  await container.read(authProvider.notifier).checkAuthStatus();
+  await tester.binding.setSurfaceSize(size);
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: CupertinoApp(
+        theme: AppTheme.themeFor(brightness),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(text_scale)),
+          child: child!,
+        ),
+        home: const CalendarPage(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -220,6 +298,201 @@ void main() {
         entry.key,
       )..addFont(rootBundle.load(entry.value))).load();
     }
+  });
+
+  final summary_button = find.byKey(
+    const ValueKey('calendar-monthly-shift-summary'),
+  );
+  final summary_sheet = find.byKey(
+    const ValueKey('monthly-work-shift-summary-sheet'),
+  );
+
+  testWidgets('아이콘을 누를 때에만 보고 있는 월의 근무를 조회하고 코드별 등록 일수를 합산한다', (tester) async {
+    final requests = _SummaryRequests();
+    await _openCalendarForMonthlySummary(
+      tester,
+      requests,
+      _EditAuthRepository(),
+    );
+    final calendar = find.byKey(const ValueKey('main-calendar'));
+    await tester.tap(find.byIcon(CupertinoIcons.chevron_down));
+    await tester.pumpAndSettle();
+    final pickers = find.byType(CupertinoPicker);
+    tester
+        .widget<CupertinoPicker>(pickers.at(0))
+        .scrollController!
+        .jumpToItem(28);
+    tester
+        .widget<CupertinoPicker>(pickers.at(1))
+        .scrollController!
+        .jumpToItem(1);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('year-month-picker-apply')));
+    await tester.pumpAndSettle();
+    expect(requests.requests, isEmpty);
+    expect(tester.getSize(summary_button), const Size(44, 44));
+    expect(
+      tester
+          .widget<Icon>(
+            find.descendant(of: summary_button, matching: find.byType(Icon)),
+          )
+          .semanticLabel,
+      '월별 근무 일수 보기',
+    );
+
+    final open = tester.widget<CupertinoButton>(summary_button).onPressed!;
+    open();
+    open();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final first = requests.requests.single.$1;
+    expect(first.method, 'GET');
+    expect(first.path, '/work-shifts');
+    expect(first.queryParameters, {
+      'start_date': '2028-02-01',
+      'end_date': '2028-02-29',
+    });
+    expect(
+      (first.extra[AccountRequestScope.extra_key] as AccountRequestScope)
+          .user_id,
+      'first-account',
+    );
+    expect(find.text('2028년 2월'), findsOneWidget);
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+
+    requests.respond(0, [
+      _summaryWorkShift('2028-02-01', 'OFF'),
+      _summaryWorkShift('2028-02-02', 'N'),
+      _summaryWorkShift('2028-02-03', 'D'),
+      _summaryWorkShift('2028-02-29', 'D'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('등록된 날짜'), findsOneWidget);
+    expect(find.text('4일'), findsOneWidget);
+    expect(find.text('2일'), findsOneWidget);
+    expect(find.text('1일'), findsNWidgets(2));
+    expect(
+      tester.getTopLeft(find.text('D')).dy,
+      lessThan(tester.getTopLeft(find.text('N')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('N')).dy,
+      lessThan(tester.getTopLeft(find.text('OFF')).dy),
+    );
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    expect(first.cancelToken!.isCancelled, isTrue);
+    expect(summary_sheet, findsNothing);
+    expect(tester.widget<TableCalendar>(calendar).focusedDay.month, 2);
+
+    await tester.tap(summary_button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(requests.requests, hasLength(2));
+    requests.respond(1, []);
+    await tester.pumpAndSettle();
+    expect(find.text('등록된 근무가 없어요.'), findsOneWidget);
+    expect(find.text('4일'), findsNothing);
+  });
+
+  testWidgets('조회 실패 후 같은 월을 다시 조회하고 작은 다크 화면에서도 집계를 스크롤할 수 있다', (
+    tester,
+  ) async {
+    final requests = _SummaryRequests();
+    await _openCalendarForMonthlySummary(
+      tester,
+      requests,
+      _EditAuthRepository(),
+      size: const Size(320, 568),
+      text_scale: 3.2,
+      brightness: Brightness.dark,
+    );
+    await tester.tap(summary_button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final (first, handler) = requests.requests.single;
+    handler.reject(
+      DioException(
+        requestOptions: first,
+        type: DioExceptionType.connectionError,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('등록 일수를 불러오지 못했어요.'), findsOneWidget);
+
+    final retry = find.text('다시 시도');
+    await tester.ensureVisible(retry);
+    await tester.pumpAndSettle();
+    await tester.tap(retry);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(requests.requests, hasLength(2));
+    expect(requests.requests.last.$1.queryParameters, first.queryParameters);
+    final month = first.queryParameters['start_date'] as String;
+    requests.respond(1, [
+      for (var day = 1; day <= 10; day++)
+        _summaryWorkShift(
+          '${month.substring(0, 8)}${day.toString().padLeft(2, '0')}',
+          'C$day',
+        ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('다시 시도'), findsNothing);
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getBottomLeft(find.text('등록된 날짜')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text('10일')).dy),
+    );
+    final scroll = find.byKey(
+      const ValueKey('monthly-work-shift-summary-scroll'),
+    );
+    final scrollable = find.descendant(
+      of: scroll,
+      matching: find.byType(Scrollable),
+    );
+    expect(tester.state<ScrollableState>(scrollable).position.pixels, 0);
+    final close = find.text('닫기');
+    expect(close.hitTestable(), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('C9').hitTestable(),
+      120,
+      scrollable: scrollable,
+    );
+    expect(find.text('C9').hitTestable(), findsOneWidget);
+    expect(close.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('조회 중 계정이 바뀌면 모달을 닫고 이전 요청을 취소한다', (tester) async {
+    final requests = _SummaryRequests();
+    final repository = _EditAuthRepository();
+    final container = await _openCalendarForMonthlySummary(
+      tester,
+      requests,
+      repository,
+    );
+    await tester.tap(summary_button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final old_request = requests.requests.single.$1;
+    repository.user = repository.user.copyWith(id: 'second-account');
+    await container.read(authProvider.notifier).checkAuthStatus();
+    await tester.pumpAndSettle();
+    expect(old_request.cancelToken!.isCancelled, isTrue);
+    expect(summary_sheet, findsNothing);
+
+    requests.respond(0, []);
+    await tester.tap(summary_button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final next_scope =
+        requests.requests.last.$1.extra[AccountRequestScope.extra_key]
+            as AccountRequestScope;
+    expect(next_scope.user_id, 'second-account');
+    expect(next_scope.cancel_token.isCancelled, isFalse);
+    requests.respond(1, []);
+    await tester.pumpAndSettle();
+    expect(find.text('등록된 근무가 없어요.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('월간 첫 진입과 날짜 선택·닫기·경계 날짜·월 스와이프를 연결한다', (tester) async {

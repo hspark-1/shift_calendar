@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/api_constants.dart';
+import '../../../../core/network/account_request_scope.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_error_handler.dart';
 import '../models/work_shift_api_model.dart';
@@ -44,6 +45,7 @@ class WorkShiftService {
   Future<WorkShiftsResponse> getWorkShifts({
     required DateTime startDate,
     required DateTime endDate,
+    AccountRequestScope? request_scope,
   }) async {
     try {
       final response = await _dio.get(
@@ -52,6 +54,8 @@ class WorkShiftService {
           'start_date': _formatDate(startDate),
           'end_date': _formatDate(endDate),
         },
+        options: request_scope?.options,
+        cancelToken: request_scope?.cancel_token,
       );
       return WorkShiftsResponse.fromJson(response.data);
     } on DioException catch (e) {
