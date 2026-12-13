@@ -235,7 +235,8 @@
 
 - `ShiftMateApp`의 첫 활성 프레임 → `ShiftAlarmCoordinator.requestInitialAuthorization` → 기존 Swift AlarmKit 채널로 권한을 조회한다. 앱 업데이트 확인과 로그인 전에도 iOS 26 이상의 미결정 권한을 요청한다. 설정의 ‘출근 알람 권한’ 항목은 라벨과 현재 권한을 반영하는 토글을 표시한다. 토글을 누르면 iOS의 앱 설정을 열고, 복귀하면 권한과 예약을 다시 확인한다.
 - 설정 → 근무 관리 → ‘예약된 알람’에서 `showUpcomingShiftAlarms(context)`를 호출한다. `shift_alarm/presentation/upcoming_shift_alarms_sheet.dart`는 Cupertino, 공용 `PickerSheetFrame`과 `ShiftAlarmCoordinator.readUpcomingAlarms`에 의존하는 조회 모달이다. 모달을 열 때 실제 AlarmKit의 미래 예약을 현재 계정 저널로 확인해 기기 현지 시간순으로 표시한다. 근무표 API 연결 없이 읽을 수 있다.
-- `ShiftTypeFormModal`은 시간을 지정한 타입에서 출근 알람을 표시한다. 첫 알람은 기존 `TimePickerSheet`의 시간·분 휠을 사용한다. ‘반복 횟수’ 필드는 `없음` 또는 `1회`~`4회` 중 선택된 값을 보여 준다. 반복을 선택하면 1~10분 간격을 고를 수 있다. 예상 시각에는 알람의 순서와 날짜가 넘어갈 때 ‘전날’을 표시한다.
+- `ShiftTypeFormModal`은 시간을 지정한 타입에서 출근 알람을 표시한다. 첫 알람은 기존 `TimePickerSheet`의 시간·분 휠을 사용한다. ‘반복 횟수’ 필드는 `없음` 또는 `1회`~`4회` 중 선택된 값을 보여 준다. 반복을 선택하면 1~10분 간격을 고를 수 있다.
+- **Behavior change(UI, 2026-12-14)** `ShiftAlarmFormSection`의 ‘예상 알람 시간’은 회차를 왼쪽, 시각을 오른쪽에 두고 행 사이에 테마 구분선을 표시한다. 전날 시각에는 ‘전날’을 붙이며, 스크린 리더는 회차와 시각을 한 행으로 읽을 수 있다.
 - `calendar/presentation/widgets/shift_type_setting_field.dart`의 `ShiftTypeSettingField`는 `AppTheme`와 Cupertino를 사용하는 공용 입력 필드다. 근무 시간과 알람에서 `label`, `value`, `onPressed`로 같은 스타일을 사용한다. 자정을 넘는 종료 시각에는 `detail`로 ‘다음 날’을 표시한다. 기존 저장값과 API 계약은 [프론트엔드 계획](SHIFT_ALARM_FRONTEND_IMPLEMENTATION_PLAN.md)을 따른다.
 - **Behavior change(UI, 2026-12-14)** 근무 타입 폼에서는 ‘테스트 알람’ 버튼, 예약 결과 메시지와 울림 중지 안내를 숨긴다. 출근 알람 설정과 실제 기기 예약 조회는 기존 경로를 사용한다.
 

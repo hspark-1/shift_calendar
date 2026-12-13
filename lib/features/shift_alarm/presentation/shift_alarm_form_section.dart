@@ -216,6 +216,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
   );
 
   Widget _buildPreview(BuildContext context, Duration start) {
+    final theme = AppTheme.of(context);
     final day = DateTime.utc(2000, 1, 2);
     final times = settings.offsets
         .map((offset) => day.add(start + offset))
@@ -224,49 +225,52 @@ class ShiftAlarmFormSection extends StatelessWidget {
       key: const Key('shift-alarm-preview'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.of(context).surface_container_color,
+        color: theme.surface_container_color,
         borderRadius: AppTheme.input_border_radius,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             '예상 알람 시간',
-            style: AppTheme.of(
-              context,
-            ).body_medium.copyWith(fontWeight: FontWeight.w700),
+            style: theme.body_medium.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (index, time) in times.indexed)
-                Container(
-                  key: ValueKey('shift-alarm-preview-time-$index'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.of(context).surface_color,
-                    borderRadius: AppTheme.input_border_radius,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _note(context, index == 0 ? '첫 알람' : '${index + 1}번째'),
-                      Text(
-                        '${time.isBefore(day) ? '전날 ' : ''}${alarmClockText(time)}',
-                        style: AppTheme.of(
-                          context,
-                        ).body_large.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
+          const SizedBox(height: AppTheme.spacing_xs),
+          for (final (index, time) in times.indexed) ...[
+            if (index > 0)
+              SizedBox(
+                height: 1,
+                child: ColoredBox(color: theme.outline_variant_color),
+              ),
+            MergeSemantics(
+              key: ValueKey('shift-alarm-preview-time-$index'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppTheme.spacing_sm,
                 ),
-            ],
-          ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _note(
+                        context,
+                        index == 0 ? '첫 알람' : '${index + 1}번째',
+                      ),
+                    ),
+                    const SizedBox(width: AppTheme.spacing_sm),
+                    Expanded(
+                      child: Text(
+                        '${time.isBefore(day) ? '전날 ' : ''}${alarmClockText(time)}',
+                        textAlign: TextAlign.end,
+                        style: theme.body_large.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

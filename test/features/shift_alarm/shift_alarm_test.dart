@@ -1329,17 +1329,32 @@ void main() {
     }
     expect(choice('11분'), findsNothing);
     await press(choice('10분'));
-    for (final clock in [
+    var preceding_bottom = tester
+        .getBottomLeft(
+          find.descendant(of: preview, matching: find.text('예상 알람 시간')),
+        )
+        .dy;
+    for (final (index, clock) in [
       '전날 22:55',
       '전날 23:05',
       '전날 23:15',
       '전날 23:25',
       '전날 23:35',
-    ]) {
-      expect(
-        find.descendant(of: preview, matching: find.text(clock)),
-        findsOneWidget,
+    ].indexed) {
+      final row = find.descendant(
+        of: preview,
+        matching: find.byKey(ValueKey('shift-alarm-preview-time-$index')),
       );
+      final label = find.descendant(
+        of: row,
+        matching: find.text(index == 0 ? '첫 알람' : '${index + 1}번째'),
+      );
+      final time = find.descendant(of: row, matching: find.text(clock));
+      expect(tester.getRect(row).top, greaterThan(preceding_bottom));
+      expect(tester.getRect(label).right, lessThan(tester.getRect(time).left));
+      expect(tester.getCenter(label).dy, closeTo(tester.getCenter(time).dy, 1));
+      expect(tester.widget<Text>(time).textAlign, TextAlign.end);
+      preceding_bottom = tester.getRect(row).bottom;
     }
     await press(find.byKey(const Key('shift_type_complete_button')));
     expect(submitted?.toJson(), {
@@ -1505,8 +1520,17 @@ void main() {
     );
     await tester.binding.setSurfaceSize(const Size(375, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    Widget app(ShiftAlarmState state) => CupertinoApp(
-      theme: AppTheme.lightTheme,
+    Widget app(ShiftAlarmState state, {bool dark = false}) => CupertinoApp(
+      theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+      builder: dark
+          ? (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(3.2),
+                disableAnimations: true,
+              ),
+              child: child!,
+            )
+          : null,
       home: ShiftTypeFormModal(
         shiftType: shift,
         existingTypes: [shift],
@@ -1530,6 +1554,32 @@ void main() {
       find.descendant(of: preview, matching: find.text('08:10')),
       findsOneWidget,
     );
+    await tester.binding.setSurfaceSize(const Size(700, 375));
+    await tester.pumpWidget(
+      app(
+        const ShiftAlarmState(supported: true, server_ready: true),
+        dark: true,
+      ),
+    );
+    final last_row = find.byKey(const ValueKey('shift-alarm-preview-time-2'));
+    await tester.ensureVisible(last_row);
+    await tester.pumpAndSettle();
+    final time = find.descendant(of: last_row, matching: find.text('08:10'));
+    expect(time.hitTestable(), findsOneWidget);
+    final decoration = tester.widget<Container>(preview).decoration!;
+    final background = (decoration as BoxDecoration).color!;
+    for (final text in ['3번째', '08:10']) {
+      final cell = find.descendant(of: last_row, matching: find.text(text));
+      expect(
+        AppTheme.contrastRatio(
+          tester.widget<Text>(cell).style!.color!,
+          background,
+        ),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await tester.binding.setSurfaceSize(const Size(375, 700));
     await tester.pumpWidget(app(const ShiftAlarmState(supported: false)));
     final toggle = tester.widget<CupertinoSwitch>(
       find.byKey(const Key('shift_alarm_enabled')),
