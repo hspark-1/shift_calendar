@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shift_mate/core/constants/app_constants.dart';
@@ -21,11 +22,13 @@ class _FriendService extends FriendService {
     this.empty = false,
     this.fail = false,
     this.friend_count = 20,
+    this.emails = const [],
   }) : super(Dio());
 
   bool empty;
   bool fail;
   final int friend_count;
+  final List<String> emails;
   Completer<void>? pending_load;
   int load_count = 0;
 
@@ -42,7 +45,7 @@ class _FriendService extends FriendService {
           (index) => FriendModel(
             userId: 'friend-$index',
             name: '친구 $index',
-            email: '$index@example.com',
+            email: index < emails.length ? emails[index] : '$index@example.com',
             friendLevel: 1,
             canView: true,
             createdAt: DateTime.utc(2026, 11, 12),
@@ -120,6 +123,61 @@ int _selectedSectionIndex(WidgetTester tester) {
 }
 
 void main() {
+  for (final scenario in [
+    (size: const Size(375, 667), scale: 1.0, is_dark: false),
+    (size: const Size(844, 390), scale: 3.2, is_dark: true),
+  ]) {
+    testWidgets('친구 목록의 긴 이메일만 한 줄에서 말줄임한다 $scenario', (tester) async {
+      final long_email =
+          'abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrstuvwxyz'
+          '@example.department.example.com';
+      final short_email = 'a@b.co';
+      await tester.binding.setSurfaceSize(scenario.size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            friendServiceProvider.overrideWithValue(
+              _FriendService(
+                friend_count: 2,
+                emails: [long_email, short_email],
+              ),
+            ),
+          ],
+          child: CupertinoApp(
+            theme: scenario.is_dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+            home: MediaQuery(
+              data: MediaQueryData(
+                size: scenario.size,
+                textScaler: TextScaler.linear(scenario.scale),
+                disableAnimations: scenario.is_dark,
+              ),
+              child: const FriendListPage(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final long_address = find.text(long_email);
+      final short_address = find.text(short_email);
+      expect(tester.widget<Text>(long_address).overflow, TextOverflow.ellipsis);
+      expect(
+        tester.renderObject<RenderParagraph>(long_address).didExceedMaxLines,
+        isTrue,
+      );
+      expect(
+        tester.renderObject<RenderParagraph>(short_address).didExceedMaxLines,
+        isFalse,
+      );
+      expect(
+        tester.getSize(long_address).height,
+        tester.getSize(short_address).height,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   if (AppConstants.group_api_enabled) {
     testWidgets('빈 친구·그룹 탭의 여백을 당겨도 각각 새로고침하고 선택 탭을 유지한다', (tester) async {
       final service = _FriendService(empty: true);

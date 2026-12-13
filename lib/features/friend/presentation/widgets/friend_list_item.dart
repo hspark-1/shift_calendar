@@ -37,6 +37,8 @@ class FriendListItem extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     friend.email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: AppTheme.of(context).body_small.copyWith(
                       color: AppTheme.of(context).on_surface_variant_color,
                     ),
