@@ -148,20 +148,47 @@ void main() {
       ),
       greaterThanOrEqualTo(3),
     );
-    expect(
-      AppTheme.dark.markerOutlineColor(
+  });
+
+  test('라이트와 다크에서 배경에 합성한 근무 색상의 대비로 테두리를 결정한다', () {
+    for (final (theme, low_contrast, middle_contrast, high_contrast) in [
+      (
+        AppTheme.light,
+        const Color(0xFFBEBEBE),
+        const Color(0xFFA0A0A0),
         CupertinoColors.black,
-        AppTheme.dark.background_color,
       ),
-      isNotNull,
-    );
-    expect(
-      AppTheme.dark.markerOutlineColor(
+      (
+        AppTheme.dark,
+        const Color(0xFF3E3E3E),
+        const Color(0xFF5B5B5B),
         CupertinoColors.white,
-        AppTheme.dark.background_color,
       ),
-      isNull,
-    );
+    ]) {
+      for (final canvas in [theme.background_color, theme.surface_color]) {
+        final outline = theme.markerOutlineColor(low_contrast, canvas);
+        expect(outline, theme.outline_color);
+        expect(
+          AppTheme.contrastRatio(outline!, canvas),
+          greaterThanOrEqualTo(3),
+        );
+        expect(theme.markerBorderColor(low_contrast, canvas), outline);
+        expect(theme.markerOutlineColor(middle_contrast, canvas), isNull);
+        expect(
+          theme.markerBorderColor(middle_contrast, canvas),
+          middle_contrast,
+        );
+        expect(theme.markerOutlineColor(high_contrast, canvas), isNull);
+        expect(theme.markerBorderColor(high_contrast, canvas), high_contrast);
+        expect(
+          theme.markerOutlineColor(
+            high_contrast.withValues(alpha: 0.1),
+            canvas,
+          ),
+          outline,
+        );
+      }
+    }
   });
 
   testWidgets('Cupertino의 명시 테마가 OS보다 우선하며 고대비 헤더도 모드별 실제 색이다', (tester) async {

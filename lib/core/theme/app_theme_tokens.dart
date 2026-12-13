@@ -63,16 +63,12 @@ class AppThemeTokens {
   Color get shadow_color => CupertinoColors.black;
 
   /// 사용자 색 자체 대신 표시 경계로 대비를 보완한다.
-  Color markerBorderColor(Color color, Color canvas_color) {
-    final composed = Color.alphaBlend(color, canvas_color);
-    return !is_dark || AppTheme.contrastRatio(composed, canvas_color) >= 3
-        ? color
-        : outline_color;
-  }
+  Color markerBorderColor(Color color, Color canvas_color) =>
+      markerOutlineColor(color, canvas_color) ?? color;
 
   Color? markerOutlineColor(Color color, Color canvas_color) {
     final composed = Color.alphaBlend(color, canvas_color);
-    return is_dark && AppTheme.contrastRatio(composed, canvas_color) < 3
+    return AppTheme.contrastRatio(composed, canvas_color) < 2
         ? outline_color
         : null;
   }

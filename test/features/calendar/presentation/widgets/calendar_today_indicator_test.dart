@@ -95,6 +95,7 @@ Future<void> pumpCalendar(
   Size size = const Size(375, 812),
   double scale = 1,
   bool dark = false,
+  Color shift_color = AppTheme.primary_color,
   ValueChanged<DateTime>? onSelected,
 }) async {
   await tester.binding.setSurfaceSize(size);
@@ -130,9 +131,9 @@ Future<void> pumpCalendar(
                       ? date_color
                       : AppTheme.on_surface_color,
                   indicator: switch (layout) {
-                    CalendarCellLayout.badge => const CalendarBadgeIndicator(
+                    CalendarCellLayout.badge => CalendarBadgeIndicator(
                       text: 'D',
-                      color: AppTheme.primary_color,
+                      color: shift_color,
                     ),
                     CalendarCellLayout.comparison =>
                       const CalendarComparisonIndicator(
@@ -145,8 +146,8 @@ Future<void> pumpCalendar(
                           color: AppTheme.primary_color,
                         ),
                       ),
-                    CalendarCellLayout.dots => const CalendarDotsIndicator(
-                      colors: [AppTheme.primary_color],
+                    CalendarCellLayout.dots => CalendarDotsIndicator(
+                      colors: [shift_color],
                       key_prefix: 'today-test-shift',
                     ),
                     CalendarCellLayout.compact => null,
@@ -339,6 +340,61 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('두 모드의 선택일 근무 배지와 점은 낮은 대비에서만 테두리를 표시한다', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final today = DateTime.now();
+    for (final (theme, low_contrast, middle_contrast) in [
+      (AppTheme.light, CupertinoColors.white, const Color(0xFFA0A0A0)),
+      (AppTheme.dark, CupertinoColors.black, const Color(0xFF5B5B5B)),
+    ]) {
+      final canvas = Color.alphaBlend(
+        theme.primary_color.withValues(alpha: 0.08),
+        theme.background_color,
+      );
+      expect(
+        AppTheme.contrastRatio(middle_contrast, canvas),
+        allOf(greaterThanOrEqualTo(2), lessThan(3)),
+      );
+      for (final layout in [
+        CalendarCellLayout.badge,
+        CalendarCellLayout.dots,
+      ]) {
+        for (final color in [low_contrast, middle_contrast]) {
+          await pumpCalendar(
+            tester,
+            today: today,
+            date_color: theme.on_surface_color,
+            layout: layout,
+            selected_day: today,
+            dark: theme.is_dark,
+            shift_color: color,
+          );
+          final marker = find.descendant(
+            of: dayCell(today),
+            matching: find.byWidgetPredicate((widget) {
+              if (widget is! Container) return false;
+              final decoration = widget.decoration;
+              return decoration is BoxDecoration && decoration.color == color;
+            }),
+          );
+          final decoration =
+              tester.widget<Container>(marker).decoration! as BoxDecoration;
+          final border = decoration.border as Border?;
+          if (color == low_contrast) {
+            expect(border?.top.width, 0.7);
+            expect(
+              AppTheme.contrastRatio(border!.top.color, canvas),
+              greaterThanOrEqualTo(3),
+            );
+          } else {
+            expect(border, isNull);
+          }
+          expect(tester.takeException(), isNull);
+        }
+      }
+    }
+  });
 
   for (final scenario in [
     (

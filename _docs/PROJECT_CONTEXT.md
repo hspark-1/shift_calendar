@@ -47,6 +47,7 @@
 - 내/친구/실제 그룹/미리보기 캘린더는 `CalendarDateRole`로 평일/토요일/휴일을 전달하고 shared CalendarMonthView에서 밝기에 맞게 렌더한다. 오늘 캡슐 크기/선택 outline/기간·공개 조건·기존 레이아웃 유지. 다크 인접 월 날짜 opacity 0.7 및 어두운 근무 표시 경계/명도 대비 보정(원본색 유지). `AppTheme.brand_color`는 고정 원본 #0061A4(근무 생성·알람 전달 기본값), 색상 휠/근무 사용자 base_color, color_intensity, 고정 흰색 혼합·API 최종색은 테마와 독립. 사용자 ARGB/농도/공유 권한/DB/API·알람과 위젯 동기화 정책 불변. iOS 위젯은 기존 시스템 colorScheme 유지.
 - 파일 역할/의존성/사용 예: [다크모드 계획 및 실제 구현 7절](DARK_MODE_IMPLEMENTATION_PLAN.md#7-구현-결과-2026-12-08-adr-0145)에 신규 app_appearance enum/store/provider, app_theme_tokens, Android values/values-night 런치 색 및 iOS 색 asset, 신규 test/core/theme 및7개 렌더 PNG의 역할·사용 예·검증 명령 기록. 기존 main_tab_page_test.dart·widget_test.dart는 실제 앱 모드/OS 전환·작성 중 일정·선택 날짜/탭/route·API 요청수·계정 전환 보존 및 최초 복원/복구 gate를 검증한다.
 - 화면 증거(모의 데이터/실제 위젯 390×844): [월간 다크](../output/dark_mode_preview_2026-12-08/appearance-calendar-dark.png), [상세 다크](../output/dark_mode_preview_2026-12-08/appearance-calendar-detail-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-calendar-detail-light.png), [일정 작성 다크](../output/dark_mode_preview_2026-12-08/appearance-event-form-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-event-form-light.png), [설정 다크](../output/dark_mode_preview_2026-12-08/appearance-settings-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-settings-light.png). 실기기/배포는 별도. 테스트 결과 WORKLOG 참조. 롤백은 false 빌드 gate 또는 이번 UI/테마/네이티브 색 리소스·테스트/문서 diff만 원복한다.
+- **Behavior change(UI, 2026-12-14, ADR-0157·0158)** 라이트와 다크 모두 `AppThemeTokens`에서 근무 색상을 캘린더 배경이나 선택일·일정 카드의 색이 합성된 배경과 비교한다. 대비가 2:1 미만이면 근무 배지와 점에 해당 모드의 `outline_color`를 표시하며 선택 버튼과 일정 카드 경계도 그 색으로 보완한다. 배지와 점의 채움색은 근무에 저장한 색과 농도를 사용한다. [결정 기록](DECISIONS.md#adr-0158--근무-표시-테두리-기준을-21로-낮춘다)
 
 ## 다른 기기에서 완료된 가입 복구 (2026-12-08, ADR-0144)
 
@@ -1164,7 +1165,7 @@
   - `lib/core/theme/app_theme.dart`와 `app_theme_tokens.dart`: Shift Harmony의 정적 형태·라이트 기준 및 context 기반 공용 표시 토큰과 `CupertinoThemeData`를 제공한다.
     `AppTheme.of(context).cardDecoration()`·`AppTheme.of(context).body_large`처럼 사용한다. 페이지/위젯은 색·타이포를 직접 하드코딩하지 않는다.
     `surface_container_highest_color`는 비활성/최대치 도달 버튼 배경처럼 더 높은 surface 상태에 사용한다.
-    `theme.readableForegroundColor(fill, canvas_color: parent)`는 합성 배경의 상대휘도 대비를 계산해 4.5:1을 만족하는 선호색, 고정 밝은/어두운 ink, 필요 시 black/white를 선택한다. 사용자 정의 근무 색상 및 농도 저장과는 독립이며 어두운 근무 dot의 표시 경계는 markerOutlineColor로 보완한다.
+    `theme.readableForegroundColor(fill, canvas_color: parent)`는 합성 배경의 상대휘도 대비를 계산해 4.5:1을 만족하는 선호색, 고정 밝은/어두운 ink, 필요 시 black/white를 선택한다. `theme.markerOutlineColor(fill, parent)`는 두 모드에서 합성된 채움색과 배경의 대비가 2:1 미만일 때 테두리 색을 반환한다. `theme.markerBorderColor(color, parent)`는 이미 테두리가 있는 위젯에 같은 조건을 적용한다.
   - `lib/core/utils/korean_holidays.dart`: 한국천문연구원 특일 정보 API의 요청 월 앞뒤 1개월
     공휴일을 조회하는 앱 공용 데이터 원천이다. 날짜·이름과 조회 완료 월을 메모리에 병합하고
     `SharedPreferences`의 `korean_holidays_cache_v1` JSON에 저장한다. `main.dart`는 앱 시작 시
