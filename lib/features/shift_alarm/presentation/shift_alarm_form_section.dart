@@ -109,26 +109,26 @@ class ShiftAlarmFormSection extends StatelessWidget {
             _buildPreview(context, preview_start),
           ],
         ],
-        if (state.supported == true &&
-            state.status != ShiftAlarmStatus.disabled) ...[
-          const SizedBox(height: 8),
-          _note(
-            context,
-            '중지는 지금 울리는 알람만 꺼요. 미루기 없이 각 회차가 울리며 같은 근무의 남은 알람은 한꺼번에 끌 수 있어요.',
-          ),
-          if (on_test != null || test_message != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: CupertinoButton(
-                minimumSize: const Size(44, 44),
-                padding: EdgeInsets.zero,
-                onPressed: on_test,
-                child: const Text('테스트 알람'),
-              ),
-            ),
-          if (test_message case final message?)
-            Semantics(liveRegion: true, child: _note(context, message)),
-        ],
+        // if (state.supported == true &&
+        //     state.status != ShiftAlarmStatus.disabled) ...[
+        //   const SizedBox(height: 8),
+        //   _note(
+        //     context,
+        //     '중지는 지금 울리는 알람만 꺼요. 미루기 없이 각 회차가 울리며 같은 근무의 남은 알람은 한꺼번에 끌 수 있어요.',
+        //   ),
+        //   if (on_test != null || test_message != null)
+        //     Align(
+        //       alignment: Alignment.centerLeft,
+        //       child: CupertinoButton(
+        //         minimumSize: const Size(44, 44),
+        //         padding: EdgeInsets.zero,
+        //         onPressed: on_test,
+        //         child: const Text('테스트 알람'),
+        //       ),
+        //     ),
+        //   if (test_message case final message?)
+        //     Semantics(liveRegion: true, child: _note(context, message)),
+        // ],
         if (error != null || (settings.enabled && !settings.is_valid))
           Padding(
             padding: const EdgeInsets.only(top: 8),

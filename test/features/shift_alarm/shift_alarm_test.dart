@@ -1195,6 +1195,35 @@ void main() {
     });
   });
 
+  _testIosWidgets('지원 iOS의 근무 폼에서 테스트 알람과 울림 안내를 숨긴다', (tester) async {
+    final shift = ShiftTypeApiModel(
+      shiftTypeId: 'type',
+      code: 'D',
+      name: '데이',
+      startTime: '08:30:00',
+      endTime: '16:30:00',
+      crossesMidnight: false,
+      durationMinutes: 480,
+      alarm_settings: _three,
+    );
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: ShiftTypeFormModal(
+          shiftType: shift,
+          existingTypes: [shift],
+          alarm_state: const ShiftAlarmState(
+            supported: true,
+            server_ready: true,
+          ),
+          on_alarm_test: (_, _) async {},
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('shift-alarm-preview')), findsOneWidget);
+    expect(find.text('테스트 알람'), findsNothing);
+    expect(find.textContaining('중지는 지금 울리는 알람만 꺼요.'), findsNothing);
+  });
+
   _testIosWidgets('선행 시간 휠, 반복 없음~4회, 1~10분 간격과 전날 미리보기', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
