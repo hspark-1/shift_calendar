@@ -9,6 +9,8 @@
 - 스텝 4의 [앱 연결 파일과 Nginx 설정](app_store_web/DEPLOY_GUIDE.md#2026-12-14-앱-연결-파일과-nginx-설정)은 현재 인증서로 확인한 앱 식별자, 웹 vhost용 고정 경로 로그, 실제 800×400 카카오 원본과 정적 경로를 제공한다. Phase 2 공개 상태 조회가 준비되면 환경별 vhost에서 해당 프록시를 활성화한다. `stage-www.shiftmate.co.kr`과 `stage-open.shiftmate.co.kr`은 DNS·TLS 준비가 필요한 후보 주소다.
 - `www.shiftmate.co.kr`에 안내 화면을 공개할 때는 [단일 HTML 배포본](app_store_web/DEPLOY_GUIDE.md#2026-12-14-배포용-단일-html-두-파일)을 사용한다. `build_standalone.py`는 개발 원본 HTML·CSS·JS와 앱 아이콘에서 `standalone/invite.html`, `standalone/download.html`을 생성하고 CSP 해시를 계산한다. API 프록시와 앱 연결 JSON·카카오 공유 PNG의 기존 공개 경로를 사용한다.
 - [스텝 5 검증 결과](KAKAO_INVITE_WEB_STEP5.md)는 실제 공개 HTML·연결 JSON·APK와 Stage API 검증을 기록한다. 두 HTML과 연결 JSON이 공개됐고, 운영자가 `/download/release`를 적용한 뒤 설치 화면에 버전·크기·APK 다운로드 버튼이 표시되는 것을 확인했다. 기존 HTML location을 복제하지 않고 데이터 경로를 연결하는 방법과 로그 설정은 [기존 www 적용 순서](app_store_web/DEPLOY_GUIDE.md#2026-12-14-기존-www에-api와-로그-연결)를 사용한다.
+- **Behavior change(Android)** [공용 AndroidManifest](../android/app/src/main/AndroidManifest.xml)의 `MainActivity`가 `https://www.shiftmate.co.kr/invite/` 아래의 링크를 `autoVerify`로 등록한다. direct·store 빌드가 같은 필터를 사용한다. 공개 `assetlinks.json`은 HTTP 200으로 응답했고 배포 패키지·서명 지문과 일치했다.
+- **Behavior change(iOS)** [Runner 권한](../ios/Runner/Runner.entitlements)에 `applinks:www.shiftmate.co.kr`을 등록했다. `/invite/{token}`의 허용 범위는 공개 AASA에서 지정한다. 두 플랫폼에서 토큰 전달, 로그인 후 복원 및 초대 화면 이동은 Phase 4 앱 처리와 실기기 인수에서 검증한다.
 
 ## 1.4.0(1) iOS IPA와 Android 내부 번호 11 빌드 (2026-12-14)
 

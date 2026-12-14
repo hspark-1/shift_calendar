@@ -11,7 +11,10 @@
   - 목적과 영향 범위 — 공개 웹에서 사용한 단일 HTML과 배포 인프라를 한 번에 검토할 수 있게 정리했다. 설정과 UI는 [단일 HTML 배포 가이드](app_store_web/DEPLOY_GUIDE.md#2026-12-14-배포용-단일-html-두-파일)를 따른다.
   - 검증 — HTML 재생성 검사, JavaScript 구문, 앱 연결 JSON 및 신규 파일 검사를 통과했다. [운영 프록시 재검증](KAKAO_INVITE_WEB_STEP5.md#apk-정책-프록시-적용-후-재검증)과 Stage·Phase 2 인수 조건을 문서에 포함했다.
   - 롤백 — 웹 커밋을 되돌린 뒤 배포된 설정은 가이드의 절차에 따라 별도로 복원한다.
-- [TODO] (Mobile) Android·iOS 앱 연결 선언을 별도 커밋으로 묶는다.
+- [DONE] (Mobile) Android·iOS 앱 연결 선언을 별도 변경 단위로 묶었다.
+  - 목적과 변경 — [Android 공용 매니페스트](../android/app/src/main/AndroidManifest.xml)의 `MainActivity`에 `VIEW`, `DEFAULT`, `BROWSABLE`, `autoVerify`를 추가해 `https://www.shiftmate.co.kr/invite/`을 등록했다. direct·store에 공용 적용된다. [iOS Runner 권한](../ios/Runner/Runner.entitlements)에 `applinks:www.shiftmate.co.kr`을 추가했다.
+  - 검증 — Android direct·store Debug·Release 매니페스트 병합 결과와 공개 `assetlinks.json`을 앞서 확인했다. 이번에는 Kakao OAuth 매니페스트 테스트 1건과 iOS `plutil` 검사, 기존 권한 보존을 확인했다. 앱 실행·토큰 처리와 iOS 배포 프로파일은 실기기 인수에서 검증한다.
+  - 영향 범위와 롤백 — 네이티브 앱 링크 선언과 관련 문서를 커밋한다. `Info.plist`의 키 재정렬과 `project.pbxproj`의 Xcode 정규화만 있는 변경은 작업 트리에 남겼다. 앱 연결을 되돌리려면 네이티브 커밋을 원복한다.
 
 ## 2026-12-14 운영 APK 다운로드 프록시 재검증
 
