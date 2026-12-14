@@ -1,5 +1,12 @@
 # 프로젝트 컨텍스트
 
+## Flutter 공용 간격과 다크 표면 (2026-12-14, ADR-0159)
+
+- **Behavior change(UI)** 로그인·가입·프로필, 캘린더와 일정·근무 입력, 친구·그룹·알림, 설정·출근 알람, 업데이트와 문의 게시판에 공용 간격을 적용한다. 같은 그룹 안에는 8dp, 본문 좌우 여백과 일반 카드의 사방에는 16dp, 큰 섹션 사이에는 24dp를 기본으로 한다. 버튼은 본문과 시트에서 최소 48dp의 높이를 확보하고 나란히 놓인 액션 사이에는 8dp를 둔다. Cupertino 상단 바의 고정 높이, 달력 날짜 격자, 작은 배지와 행 구분선에는 해당 컴포넌트의 크기 정책을 적용한다.
+- 다크 화면은 바닥 `#121417`, 기본 카드 `#1C1F24`, 시트와 하단 탭 `#262A31` 순서로 밝아진다. 제목과 일반 본문은 `#E6E8EB`, 보조 본문은 `#A0A6AE`, 표시용 파랑은 `#86ADD1`을 사용한다. 본문·보조·주요 액션 글자의 대비를 실제 배경과 대조한다. 근무 배지의 글자색은 겹쳐 보이는 실제 배경과 비교하고, 저장된 근무색과 소셜 로그인 자산은 해당 기능의 원본을 사용한다.
+- 파일 역할과 사용 예 — `AppTheme.page_insets`는 16dp 수평 여백, `AppTheme.card_insets`는 16dp 사방 패딩, `AppTheme.button_min_size`는 48×48dp 최소 제약이다. 시트와 다크 하단 바는 `AppTheme.of(context).elevated_surface_color`를 사용한다. 근무 입력 카드의 `ShiftTypeSelectionGrid`는 48dp 버튼이 들어가는 열 수를 계산하고, 여러 줄이 가용 높이를 넘으면 카드 안에서 스크롤된다.
+- 화면 점검 시 라이트·다크, 320–430dp 휴대폰, 가로·태블릿, 짧은 창과 키보드가 있는 상태에서 버튼과 스크롤 접근을 확인한다. 화면 모드 설정은 ADR-0145, 근무 표시 테두리는 ADR-0158, 검증과 롤백은 [작업 로그](WORKLOG.md#2026-12-14-앱-전체-간격과-다크-모드-검토)를 따른다.
+
 ## 시스템 화면 확대와 글자 배율 (2026-12-13, ADR-0154)
 
 - **Behavior change(UI)** ShiftMate의 Flutter 화면은 기기별 기본 표시 크기에 맞춰 배치하고 시스템 글자 배율을 1.0으로 고정한다. Android는 `DENSITY_DEVICE_STABLE / DENSITY_DEFAULT`를 기준으로 사용한다. iOS는 화면의 `nativeBounds`와 UIKit `scale`을 사용하며, 화면 패널보다 큰 표준 UIKit 캔버스를 사용하는 1080×1920 Plus와 1080×2340 mini에는 각각 414×736pt와 375×812pt를 적용한다. 현재 앱 창 크기는 기준 배율로 환산하므로 분할 창과 폴더블의 가용 공간을 반영한다.
@@ -43,7 +50,7 @@
 ## 앱 전체 다크모드 및 기기별 화면 모드 (2026-12-08, ADR-0145)
 
 - **Behavior change(UI):** `APP_DARK_MODE_ENABLED` 기본 true. 최초/미등록/잘못된 저장값에서는 시스템 밝기를 따르며 설정 → 화면 → 다크 모드 설정의 팝업에서 시스템 설정 따르기·라이트·다크 선택. 목록 행에는 메뉴 이름만 표시하고 현재 선택값 보조 문구는 숨긴다. 이전 라이트 고정은 `--dart-define=APP_DARK_MODE_ENABLED=false`로 복원하고 행을 숨긴다. 로컬 SharedPreferences 문자열 `app_appearance_v1`은 계정과 독립되어 로그아웃 및 재실행에도 유지한다. 모드 저장 실패 시 이전 모드 복원 및 오류 안내, 저장 중 중복 선택 방지.
-- `main.dart`에서 첫 Flutter frame 전에 저장 모드를 복원해 기존 ProviderScope에 주입하고 `ShiftMateApp`이 OS 밝기/고대비와 선택 모드로 CupertinoApp.theme을 생성한다. 기존 API 업데이트 게이트/AuthWrapper/탭·nested Navigator와 위젯 key를 보존한다. 화면은 `AppTheme.of(context)`의 불변 `AppThemeTokens`를 사용하고 새 UI에서 정적 라이트 색상/스타일 직접 참조 금지. 기존 정적 라이트 상수는 팔레트 및 레거시 회귀 기준에 한정. 반경/폰트 family/간격 상수 유지. 기본 다크 표면 #12141C/#1E212A, 글자 #E8EAF0/보조 #B7BEC9, primary #9ED0FF/on-primary #002E52. 에러/성공 등 배경·전경, 고대비 재질, translucent surface 분리.
+- `main.dart`에서 첫 Flutter frame 전에 저장 모드를 복원해 기존 ProviderScope에 주입하고 `ShiftMateApp`이 OS 밝기/고대비와 선택 모드로 CupertinoApp.theme을 생성한다. 기존 API 업데이트 게이트/AuthWrapper/탭·nested Navigator와 위젯 key를 보존한다. 화면은 `AppTheme.of(context)`의 불변 `AppThemeTokens`를 사용하고 새 UI에서 정적 라이트 색상/스타일 직접 참조 금지. 기존 정적 라이트 상수는 팔레트 및 레거시 회귀 기준에 한정. 공용 간격과 다크 표면은 ADR-0159를 따른다. 에러/성공 등 배경·전경과 고대비 재질에는 의미별 토큰을 적용한다.
 - 내/친구/실제 그룹/미리보기 캘린더는 `CalendarDateRole`로 평일/토요일/휴일을 전달하고 shared CalendarMonthView에서 밝기에 맞게 렌더한다. 오늘 캡슐 크기/선택 outline/기간·공개 조건·기존 레이아웃 유지. 다크 인접 월 날짜 opacity 0.7 및 어두운 근무 표시 경계/명도 대비 보정(원본색 유지). `AppTheme.brand_color`는 고정 원본 #0061A4(근무 생성·알람 전달 기본값), 색상 휠/근무 사용자 base_color, color_intensity, 고정 흰색 혼합·API 최종색은 테마와 독립. 사용자 ARGB/농도/공유 권한/DB/API·알람과 위젯 동기화 정책 불변. iOS 위젯은 기존 시스템 colorScheme 유지.
 - 파일 역할/의존성/사용 예: [다크모드 계획 및 실제 구현 7절](DARK_MODE_IMPLEMENTATION_PLAN.md#7-구현-결과-2026-12-08-adr-0145)에 신규 app_appearance enum/store/provider, app_theme_tokens, Android values/values-night 런치 색 및 iOS 색 asset, 신규 test/core/theme 및7개 렌더 PNG의 역할·사용 예·검증 명령 기록. 기존 main_tab_page_test.dart·widget_test.dart는 실제 앱 모드/OS 전환·작성 중 일정·선택 날짜/탭/route·API 요청수·계정 전환 보존 및 최초 복원/복구 gate를 검증한다.
 - 화면 증거(모의 데이터/실제 위젯 390×844): [월간 다크](../output/dark_mode_preview_2026-12-08/appearance-calendar-dark.png), [상세 다크](../output/dark_mode_preview_2026-12-08/appearance-calendar-detail-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-calendar-detail-light.png), [일정 작성 다크](../output/dark_mode_preview_2026-12-08/appearance-event-form-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-event-form-light.png), [설정 다크](../output/dark_mode_preview_2026-12-08/appearance-settings-dark.png)/[라이트](../output/dark_mode_preview_2026-12-08/appearance-settings-light.png). 실기기/배포는 별도. 테스트 결과 WORKLOG 참조. 롤백은 false 빌드 gate 또는 이번 UI/테마/네이티브 색 리소스·테스트/문서 diff만 원복한다.
@@ -1158,7 +1165,7 @@
   - Surface container: `#F2F4F6`, `#ECEEF0`, `#E0E3E5`
   - Text: `#191C1E`, 보조 텍스트 `#414750`
   - Outline: `#C1C7D2`
-- 카드/섹션은 현재 테마 surface(라이트 흰색/다크 #1E212A) + 16px radius + 얇은 outline을 기본으로 한다.
+- 카드/섹션은 현재 테마 surface(라이트 흰색/다크 #1C1F24) + 16px radius + 얇은 outline을 기본으로 한다.
   무거운 shadow는 쓰지 않고, 선택/상태 강조는 색상 tint와 border로 표현한다.
 - 입력/작은 컨트롤은 12px radius, badge/chip은 pill 성격의 16px radius를 사용한다.
 - 근무 타입 색상, 공휴일 빨간색, 성공/오류/소셜 로그인 브랜드 색처럼 의미가 있는 색은
@@ -1199,10 +1206,9 @@
     오늘은 선택 여부와 관계없이 옅은 캡슐 배경과 기존 폰트의 16px 숫자로 구분한다(ADR-0134).
     일요일과 공휴일은 red 계열, 토요일은 primary blue 글자색을 유지한다.
     우측 상단 `+` 버튼으로 근무 추가 모드에 들어가면 선택일 헤더 아래에 근무 타입 원형
-    버튼을 표시한다. 날짜 헤더 오른쪽에는 공용 헤더 콘텐츠와 같은 28px 높이의 compact `완료`
-    버튼을 배치하고,
-    별도 하단 완료 버튼과 근무 타입 수 배지는 표시하지 않는다. 원형 버튼은 한 행 최대 5개,
-    최대 2행으로 배치해 타입 1~10개를 내부 스크롤 없이 노출한다. 버튼 안에는 코드와 이름을
+    버튼을 표시한다. 날짜 헤더 오른쪽의 `완료` 버튼 높이는 최소 48dp다.
+    원형 버튼은 최소 48dp이며 가능한 폭에서 한 행에 최대 5개를 배치한다. 버튼 행이 가용 높이를
+    넘으면 카드 안에서 스크롤할 수 있다. 버튼 안에는 코드와 이름을
     표시하며, 선택 시 해당 타입 색상의 tint와 굵은 outline을 사용한다.
     버튼을 누르면 `_schedules`에 선택 근무를 임시 저장한 뒤 다음 날로 자동 이동한다.
     날짜 헤더/완료 버튼, 버튼 그리드, 안내 문구는 하나의
@@ -1214,7 +1220,7 @@
     화면 높이가 750px 미만이면 전역 반응형 규칙에 따라 2주 보기를 계속 유지한다.
     다음 날 자동 이동은 `_selected_day`와 `_focused_day`를 함께 갱신해 월/2주 보기의 표시 페이지가
     선택일을 따라가게 하며, 캘린더·공휴일 데이터 추가 조회는 월 경계를 넘을 때만 실행한다.
-    근무 설정 카드의 헤더 아래 본문은 12px padding을 사용한다.
+    근무 설정 카드의 헤더 아래 본문은 사방 8dp 패딩을 사용한다.
   - `lib/features/calendar/application/calendar_range_state.dart`,
     `calendar_range_notifier.dart`: 메인·친구 캘린더가 공유하는 조회 상태다. 페이지가 주입한
     loader로 전월 1일~다음월 말일을 조회하고, 월별 loaded/loading 집합과 in-flight Future로
@@ -1376,12 +1382,12 @@
     Google 버튼은 별도 기능 플래그 없이 항상 노출한다. 네 provider는
     `assets/icons/kakao.png`, `naver.png`, `google.png`, `apple.png`의 원형 아이콘을 64px로
     표시하고, 각 아이콘과 접근성 터치 영역을 동일한 64x64로 구성한다. 버튼 중심 간 거리는
-    84px(64px 터치 영역 + 20px 간격)이다. `Wrap`이 390px에서 카카오→네이버→Google→Apple
+    72dp(64dp 터치 영역 + 8dp 간격)이다. `Wrap`이 390px에서 카카오→네이버→Google→Apple
     순서의 한 행을 만들고, 좁은 화면에서는 같은 순서로 자동 줄바꿈한다. 소셜 버튼 영역은
     가용 가로 너비를 채우고 `WrapAlignment.center`로 그룹을 화면 좌우 중앙에 배치하며,
     수평 위치 보정을 위한 px 기반 이동은 사용하지 않는다. 공용 로그인 요청 중에는
     아이콘을 유지한 채 모든 버튼을 비활성화·반투명 처리하고 아래 로딩 표시를 노출한다. 헤더부터
-    약관까지를 하나의 중앙 콘텐츠 그룹으로 배치하고 헤더 설명과 소셜 버튼 사이 간격은 64px로
+    약관까지를 하나의 중앙 콘텐츠 그룹으로 배치하고 헤더 설명과 소셜 버튼 사이 간격은 24dp로
     고정한다. flex `Spacer`로 화면 상·하를 분리하지 않으며, 콘텐츠가 화면 높이를 넘으면
     `SingleChildScrollView`로 전체 로그인 요소에 접근한다. Google·Apple 사용자 취소는 실패
     alert로 처리하지 않는다.
@@ -1390,8 +1396,8 @@
     이미지 자체 의미는 중복 읽지 않도록 제외하고 버튼 단위의 `카카오 로그인`, `네이버 로그인`,
     `Google 로그인`, `Apple 로그인` 접근성 레이블을 제공한다.
   - `test/features/auth/presentation/pages/login_page_test.dart`: Google 상시 노출, Apple 기능 플래그,
-    네 아이콘의 64x64 터치/시각 크기, 20px 간격, 390px 한 줄과 좁은 화면 줄바꿈, 순서,
-    176x176 원본 규격, 접근성 레이블, 공용 로딩 비활성화, 헤더-버튼 64px 세로 간격과 작은 높이의
+    네 아이콘의 64x64 터치/시각 크기, 8dp 간격, 390px 한 줄과 좁은 화면 줄바꿈, 순서,
+    176x176 원본 규격, 접근성 레이블, 공용 로딩 비활성화, 헤더-버튼 24dp 세로 간격과 작은 높이의
     스크롤/overflow 방지를 검증한다.
   - `lib/features/auth/data/services/naver_login_service.dart`: `naver_login_flutter`이 연결한
     iOS/Android 네이버 네이티브 SDK를 호출하고 Access Token만 Repository에 반환한다.
@@ -1919,7 +1925,7 @@ FriendListPage → AddFriendModal
   → 탭 컨테이너가 없으면 독립 NotificationPage push
 ```
 
-- 크기/색상: 흰 surface 배경 #FFFFFF에 연한 회색 입력 #F2F4F6·기존 primary #0061A4/Cafe24 폰트를 사용한다. 상단 반경24px·최대 폭560px·좌우24px·본문 위24px/아래24px+안전영역이다. 입력 라벨14px·입력16px/최소52px/반경12px, 제목20px·닫기44x44/핸들36x5를 사용한다. 헤더와 본문은 같은 흰색이며 도입 문구/검색 결과 제목/결과 카드 외곽/공유 안내를 추가하지 않는다.
+- 크기/색상 — 라이트에서는 흰 배경과 연한 회색 입력, 다크에서는 시트 표면과 현재 모드의 입력·액션 토큰을 사용한다. 상단 반경 24dp, 최대 폭 560dp, 본문 좌우 16dp, 상하 24dp와 하단 안전영역을 적용한다. 입력 라벨 14dp, 입력 16dp·최소 높이 52dp·반경 12dp, 제목 20dp, 닫기 버튼 48×48dp, 핸들 36×5dp를 사용한다. 헤더와 본문은 같은 시트 배경에 표시한다.
 - 높이/스크롤: 기본은 mainAxisSize.min Column+Flexible(fit:loose)/SingleChildScrollView의 실제 내용 높이다. 최대 상태는 개인 일정 추가와 같은 `keyboard>0 ? max_height : min(screen_height*0.88,max_height)`이며 `max_height=screen_height-viewPadding.top-keyboard_height-12`를0~화면 높이로 제한한다. 기본 높이도 이 상한 안에서 스크롤하고 최대는 tight Flexible로 남은 본문 공간을 채운다. 작은 화면/키보드/큰 글자에서도 동일한 본문 스크롤을 사용한다.
 - 단계/제스처: bool _is_expanded만 높이 선택으로 저장하고 임의 drag height는 저장하지 않는다. 헤더 드래그 중 크기를 바꾸지 않고 아래 translation만 최대180px까지 따라간다. 놓을 때 위48px 이상은 최대, 최대에서 아래48px 이상은 거리와 관계없이 기본으로 접는다. 기본 상태에서 시작한 아래120px 이상 제스처만 닫는다. 더 짧으면 기존 단계를 유지하고 속도만으로 닫지 않는다. 입력/검색/요청 완료·키보드 전환은 선택한 높이 단계를 유지한다.
 - 높이/위치 전환: 일반 상태의 AnimatedSize는 드래그 전후 같은 요소를 유지하고260ms/easeOutCubic으로 보간한다. 드래그 중 이 위젯을 제거하면 종료 때 새 RenderAnimatedSize가 최종 크기에서 첫 레이아웃을 수행해 확대가 순간 전환되는 것을 실제 프레임 테스트로 재현했다. 배경/라운드 클리핑은 AnimatedSize 바깥의 add-friend-visible-surface에 두고 topCenter 정렬로 헤더가 움직이는 상단에 계속 붙도록 한다. translation은 드래그 중 즉시 반영하고 종료 때260ms로 복귀한다.

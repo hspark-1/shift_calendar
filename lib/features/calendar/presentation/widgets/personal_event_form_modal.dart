@@ -554,7 +554,6 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final gutter = media.size.width < 360 ? 20.0 : 24.0;
     final keyboard_height = media.viewInsets.bottom;
     final max_height =
         (media.size.height - media.viewPadding.top - keyboard_height - 12)
@@ -586,7 +585,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                 key: const Key('personal-event-sheet'),
                 height: sheet_height,
                 child: ColoredBox(
-                  color: AppTheme.of(context).surface_color,
+                  color: AppTheme.of(context).elevated_surface_color,
                   child: Column(
                     children: [
                       _buildSheetHeader(),
@@ -611,11 +610,11 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                                         keyboardDismissBehavior:
                                             ScrollViewKeyboardDismissBehavior
                                                 .onDrag,
-                                        padding: EdgeInsets.fromLTRB(
-                                          gutter,
-                                          12,
-                                          gutter,
-                                          24,
+                                        padding: const EdgeInsets.fromLTRB(
+                                          AppTheme.spacing_md,
+                                          AppTheme.spacing_sm,
+                                          AppTheme.spacing_md,
+                                          AppTheme.spacing_lg,
                                         ),
                                         child: Column(
                                           crossAxisAlignment:
@@ -637,7 +636,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                                     ),
                                   ),
                                 ),
-                                _buildSaveFooter(gutter),
+                                _buildSaveFooter(),
                               ],
                             ),
                           ),
@@ -678,7 +677,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
     }),
     child: Column(
       children: [
-        const SizedBox(height: 10),
+        const SizedBox(height: AppTheme.spacing_sm),
         ExcludeSemantics(
           child: Container(
             width: 36,
@@ -690,7 +689,12 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.spacing_md,
+            AppTheme.spacing_xs,
+            AppTheme.spacing_md,
+            0,
+          ),
           child: Row(
             children: [
               const SizedBox(width: 48),
@@ -706,7 +710,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
               ),
               CupertinoButton(
                 key: const Key('personal-event-back-button'),
-                minimumSize: const Size(48, 48),
+                minimumSize: AppTheme.button_min_size,
                 padding: EdgeInsets.zero,
                 onPressed: _is_saving ? null : _requestLeave,
                 child: Semantics(
@@ -879,7 +883,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
     label: semantic_label,
     child: CupertinoButton(
       key: key,
-      minimumSize: const Size(48, 48),
+      minimumSize: AppTheme.button_min_size,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       color: filled ? AppTheme.of(context).surface_container_low_color : null,
       borderRadius: AppTheme.input_border_radius,
@@ -894,7 +898,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
 
   Widget _buildVisibilitySection() => Padding(
     key: const Key('personal-event-visibility'),
-    padding: const EdgeInsets.symmetric(vertical: 20),
+    padding: const EdgeInsets.symmetric(vertical: AppTheme.spacing_lg),
     child: Column(
       key: _visibility_key,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -905,7 +909,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
             color: AppTheme.of(context).on_surface_variant_color,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppTheme.spacing_sm),
         CupertinoSlidingSegmentedControl<bool>(
           key: const Key('personal-event-visibility-mode'),
           groupValue: _is_private,
@@ -929,7 +933,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
           },
         ),
         if (!_is_private) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
           LevelSelector(
             key: const Key('personal-event-level-selector'),
             value: _visibility_level,
@@ -939,7 +943,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
             on_changed: _is_saving ? null : _setVisibilityLevel,
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: AppTheme.spacing_sm),
         Semantics(
           liveRegion: true,
           child: Text(
@@ -988,7 +992,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                   color: AppTheme.of(context).on_surface_variant_color,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: AppTheme.spacing_sm),
               Expanded(
                 child: Text('장소·메모', style: AppTheme.of(context).body_large),
               ),
@@ -998,7 +1002,7 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
                   color: AppTheme.of(context).on_surface_variant_color,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppTheme.spacing_sm),
               Icon(
                 _details_expanded
                     ? CupertinoIcons.chevron_up
@@ -1108,12 +1112,12 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
     ),
   );
 
-  Widget _buildSaveFooter(double gutter) => Padding(
+  Widget _buildSaveFooter() => Padding(
     padding: EdgeInsets.fromLTRB(
-      gutter,
-      12,
-      gutter,
-      MediaQuery.paddingOf(context).bottom + 16,
+      AppTheme.spacing_md,
+      AppTheme.spacing_sm,
+      AppTheme.spacing_md,
+      MediaQuery.paddingOf(context).bottom + AppTheme.spacing_md,
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -1126,12 +1130,15 @@ class _PersonalEventFormModalState extends State<PersonalEventFormModal> {
               onPressed: _is_saving ? null : _refreshSavedEvent,
               child: const Text('목록 다시 확인'),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
         ],
         CupertinoButton(
           key: const Key('personal-event-save-button'),
           minimumSize: const Size(48, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.spacing_md,
+            vertical: AppTheme.spacing_sm,
+          ),
           color: AppTheme.of(context).primary_color,
           disabledColor: _is_saving
               ? AppTheme.of(context).primary_color

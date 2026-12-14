@@ -30,13 +30,12 @@ class LevelSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const selector_height = 42.0;
     const selector_padding = 3.0;
     final enabled = on_changed != null;
     final level_count = max_level - min_level + 1;
     final selected_level = value.clamp(min_level, max_level);
     final height = math.max(
-      selector_height,
+      AppTheme.touch_target - selector_padding * 2,
       MediaQuery.textScalerOf(context).scale(14) * 1.2 + 12,
     );
 

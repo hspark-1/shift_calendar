@@ -94,11 +94,14 @@ class _GroupTimezonePickerState extends State<GroupTimezonePicker> {
               padding: const EdgeInsets.all(16),
               child: CupertinoSearchTextField(
                 placeholder: '도시 또는 시간대 검색',
+                placeholderStyle: AppTheme.of(context).body_large.copyWith(
+                  color: AppTheme.of(context).on_surface_variant_color,
+                ),
                 onChanged: (value) => setState(() => _query = value.trim()),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: AppTheme.page_insets,
               child: Text(
                 '현재 UTC 시차입니다. 서머타임에 따라 달라질 수 있어요.',
                 style: AppTheme.of(context).body_medium,
@@ -114,6 +117,7 @@ class _GroupTimezonePickerState extends State<GroupTimezonePicker> {
                         final name = results[index];
                         return CupertinoButton(
                           key: ValueKey('group-timezone-$name'),
+                          minimumSize: AppTheme.button_min_size,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
                             vertical: 12,

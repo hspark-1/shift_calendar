@@ -531,19 +531,24 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
                           controller: _form_scroll,
                           keyboardDismissBehavior:
                               ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppTheme.spacing_md,
+                            AppTheme.spacing_lg,
+                            AppTheme.spacing_md,
+                            AppTheme.spacing_lg,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _buildPreviewSection(),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: AppTheme.spacing_lg),
                               _buildIdentityCard(),
                               const SizedBox(height: 16),
                               _buildColorRow(),
-                              const SizedBox(height: 20),
+                              const SizedBox(height: AppTheme.spacing_lg),
                               _buildTimeCard(),
                               if (_has_time && _show_alarm) ...[
-                                const SizedBox(height: 20),
+                                const SizedBox(height: AppTheme.spacing_lg),
                                 ShiftAlarmFormSection(
                                   key: _alarm_section_key,
                                   state: widget.alarm_state!,
@@ -612,10 +617,10 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
   Widget _buildSaveFooter(bool is_edit) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        20,
-        12,
-        20,
-        MediaQuery.paddingOf(context).bottom + 16,
+        AppTheme.spacing_md,
+        AppTheme.spacing_sm,
+        AppTheme.spacing_md,
+        MediaQuery.paddingOf(context).bottom + AppTheme.spacing_md,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -632,7 +637,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
             valueListenable: _show_duplicate_code,
             builder: (context, has_duplicate_code, child) => CupertinoButton(
               key: const Key('shift_type_complete_button'),
-              minimumSize: const Size(44, 52),
+              minimumSize: const Size(AppTheme.touch_target, 52),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               color: AppTheme.of(context).primary_color,
               disabledColor: AppTheme.of(
@@ -771,7 +776,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
             if (_name_error != null) _buildError(_name_error!),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppTheme.spacing_lg),
         Column(
           key: _code_section_key,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -835,7 +840,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
         placeholderStyle: AppTheme.of(
           context,
         ).body_large.copyWith(color: AppTheme.of(context).outline_color),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        padding: const EdgeInsets.all(AppTheme.spacing_md),
         decoration: BoxDecoration(
           color: AppTheme.of(context).surface_color,
           borderRadius: AppTheme.input_border_radius,
@@ -905,7 +910,7 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
       ),
       child: CupertinoButton(
         key: const Key('shift_type_color_button'),
-        minimumSize: const Size(44, 56),
+        minimumSize: const Size(AppTheme.touch_target, 56),
         padding: const EdgeInsets.symmetric(vertical: 12),
         onPressed: _selectColor,
         child: Row(
@@ -958,7 +963,10 @@ class _ShiftTypeFormModalState extends State<ShiftTypeFormModal> {
             Semantics(
               label: '시간 지정',
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 51, minHeight: 44),
+                constraints: const BoxConstraints(
+                  minWidth: 51,
+                  minHeight: AppTheme.touch_target,
+                ),
                 child: CupertinoSwitch(
                   key: const Key('shift_type_has_time_switch'),
                   value: _has_time,

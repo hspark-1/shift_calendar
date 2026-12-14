@@ -52,7 +52,7 @@ class CalendarMonthHeader extends StatelessWidget {
                 CupertinoButton(
                   key: today_key ?? const ValueKey('calendar-today-button'),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(44, 44),
+                  minimumSize: AppTheme.button_min_size,
                   onPressed: onToday,
                   child: Text(
                     '오늘',
@@ -61,36 +61,44 @@ class CalendarMonthHeader extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (onToday != null) const SizedBox(width: AppTheme.spacing_sm),
               trailing,
             ],
           );
           final previous_button = CupertinoButton(
             padding: EdgeInsets.zero,
-            minimumSize: const Size(44, 44),
+            minimumSize: AppTheme.button_min_size,
             onPressed: can_go_to_previous_month ? onPreviousMonth : null,
-            child: const Icon(CupertinoIcons.chevron_left, size: 20),
+            child: const Icon(
+              CupertinoIcons.chevron_left,
+              size: 20,
+              semanticLabel: '이전 달',
+            ),
           );
           final next_button = CupertinoButton(
             padding: EdgeInsets.zero,
-            minimumSize: const Size(44, 44),
+            minimumSize: AppTheme.button_min_size,
             onPressed: can_go_to_next_month ? onNextMonth : null,
-            child: const Icon(CupertinoIcons.chevron_right, size: 20),
+            child: const Icon(
+              CupertinoIcons.chevron_right,
+              size: 20,
+              semanticLabel: '다음 달',
+            ),
           );
           final month_button = CupertinoButton(
+            minimumSize: AppTheme.button_min_size,
             padding: EdgeInsets.zero,
             onPressed: onSelectYearMonth,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    year_month,
-                    style: AppTheme.of(context).heading_small,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                const Icon(CupertinoIcons.chevron_down, size: 12),
-              ],
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(year_month, style: AppTheme.of(context).heading_small),
+                  const SizedBox(width: AppTheme.spacing_xs),
+                  const Icon(CupertinoIcons.chevron_down, size: 12),
+                ],
+              ),
             ),
           );
           if (wrap_actions) {
@@ -102,6 +110,7 @@ class CalendarMonthHeader extends StatelessWidget {
                 Row(
                   children: [
                     previous_button,
+                    const SizedBox(width: AppTheme.spacing_sm),
                     next_button,
                     const Spacer(),
                     actions,
@@ -984,18 +993,11 @@ class _CalendarDayBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AppTheme.of(context);
     final badge_background = badge.color.withValues(alpha: opacity);
-    final foreground = switch ((outlined, theme.is_dark)) {
-      (true, _) => theme.readableForegroundColor(
-        canvas_color,
-        preferred_color: badge_background,
-      ),
-      (false, true) => theme.readableForegroundColor(
-        badge_background,
-        canvas_color: canvas_color,
-      ),
-      (false, false) =>
-        theme.readableForegroundColor(badge.color).withValues(alpha: opacity),
-    };
+    final foreground = theme.readableForegroundColor(
+      outlined ? canvas_color : badge_background,
+      preferred_color: outlined ? badge_background : null,
+      canvas_color: canvas_color,
+    );
     final outline = outlined
         ? foreground
         : theme.markerOutlineColor(badge_background, canvas_color);

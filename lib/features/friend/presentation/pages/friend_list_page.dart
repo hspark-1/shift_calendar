@@ -71,7 +71,7 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: AppTheme.card_insets,
                 child: SizedBox(
                   width: double.infinity,
                   child: CupertinoSlidingSegmentedControl<FriendTabSection>(
@@ -210,7 +210,7 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
     }
 
     return SliverPadding(
-      padding: const EdgeInsets.all(16),
+      padding: AppTheme.card_insets,
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate((context, index) {
           if (index >= state.friends.length) {
@@ -238,7 +238,7 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
       key: const ValueKey('group-room-list'),
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.all(16),
+          padding: AppTheme.card_insets,
           sliver: SliverList.list(
             children: [
               Semantics(
@@ -249,12 +249,12 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
                   behavior: HitTestBehavior.opaque,
                   onTap: _navigateToGroupPreview,
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: AppTheme.card_insets,
                     decoration: AppTheme.of(context).cardDecoration(),
                     child: Row(
                       children: [
                         _buildGroupRoomAvatars(),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: AppTheme.spacing_sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -347,14 +347,14 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
         CupertinoButton(
           key: const ValueKey('received-group-invitations-button'),
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          minimumSize: const Size(36, 36),
+          minimumSize: AppTheme.button_min_size,
           onPressed: _navigateToGroupInvitations,
           child: const Icon(CupertinoIcons.envelope),
         ),
         CupertinoButton(
           key: const ValueKey('create-group-button'),
           padding: const EdgeInsets.only(left: 6),
-          minimumSize: const Size(36, 36),
+          minimumSize: AppTheme.button_min_size,
           onPressed: _navigateToGroupCreate,
           child: const Icon(CupertinoIcons.add),
         ),

@@ -12,7 +12,7 @@ class AppThemeTokens {
   bool get is_dark => brightness == Brightness.dark;
 
   Color get primary_color =>
-      is_dark ? const Color(0xFF9ED0FF) : AppTheme.primary_color;
+      is_dark ? const Color(0xFF86ADD1) : AppTheme.primary_color;
   Color get primary_dark_color =>
       is_dark ? primary_color : AppTheme.primary_dark_color;
   Color get on_primary_color =>
@@ -22,18 +22,20 @@ class AppThemeTokens {
   Color get surface_color =>
       is_dark ? AppTheme.dark_surface_color : AppTheme.surface_color;
   Color get surface_container_low_color =>
-      is_dark ? const Color(0xFF181B24) : AppTheme.surface_container_low_color;
+      is_dark ? const Color(0xFF181B1F) : AppTheme.surface_container_low_color;
   Color get surface_container_color =>
-      is_dark ? const Color(0xFF252A34) : AppTheme.surface_container_color;
+      is_dark ? const Color(0xFF262A31) : AppTheme.surface_container_color;
   Color get surface_container_high_color =>
-      is_dark ? const Color(0xFF2D333E) : AppTheme.surface_container_high_color;
+      is_dark ? const Color(0xFF2D323A) : AppTheme.surface_container_high_color;
   Color get surface_container_highest_color => is_dark
-      ? const Color(0xFF363D49)
+      ? const Color(0xFF343A43)
       : AppTheme.surface_container_highest_color;
+  Color get elevated_surface_color =>
+      is_dark ? surface_container_color : surface_color;
   Color get on_surface_color =>
-      is_dark ? const Color(0xFFE8EAF0) : AppTheme.on_surface_color;
+      is_dark ? const Color(0xFFE6E8EB) : AppTheme.on_surface_color;
   Color get on_surface_variant_color =>
-      is_dark ? const Color(0xFFB7BEC9) : AppTheme.on_surface_variant_color;
+      is_dark ? const Color(0xFFA0A6AE) : AppTheme.on_surface_variant_color;
   Color get outline_color =>
       is_dark ? const Color(0xFFA1A8B5) : AppTheme.outline_color;
   Color get outline_variant_color =>
@@ -60,7 +62,6 @@ class AppThemeTokens {
       is_dark ? const Color(0xFF9FDFB6) : const Color(0xFF17623C);
   Color get info_container_color =>
       is_dark ? const Color(0xFF25374A) : const Color(0xFFEAF3FB);
-  Color get shadow_color => CupertinoColors.black;
 
   /// 사용자 색 자체 대신 표시 경계로 대비를 보완한다.
   Color markerBorderColor(Color color, Color canvas_color) =>

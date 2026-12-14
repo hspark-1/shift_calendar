@@ -701,7 +701,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
       onSelectYearMonth: _showYearMonthPicker,
       onToday: _toggleTodayDetail,
       trailing: CupertinoButton(
-        minimumSize: const Size(44, 44),
+        minimumSize: AppTheme.button_min_size,
         padding: EdgeInsets.zero,
         onPressed: _is_shift_add_mode
             ? _onCancelShiftAddMode
@@ -709,7 +709,9 @@ class CalendarPageState extends ConsumerState<CalendarPage>
             ? null
             : _startShiftAddMode,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
           curve: Curves.easeInOut,
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
@@ -722,6 +724,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
             _is_shift_add_mode ? CupertinoIcons.xmark : CupertinoIcons.add,
             size: 20,
             color: AppTheme.of(context).primary_color,
+            semanticLabel: _is_shift_add_mode ? '근무 추가 취소' : '근무 추가',
           ),
         ),
       ),
@@ -1284,7 +1287,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
         AppTheme.spacing_sm,
       ),
       child: CupertinoButton(
-        minimumSize: const Size(44, 44),
+        minimumSize: AppTheme.button_min_size,
         padding: const EdgeInsets.symmetric(
           horizontal: AppTheme.spacing_sm,
           vertical: AppTheme.spacing_sm,
@@ -1325,7 +1328,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
 
     return Container(
       key: const ValueKey('shift-add-card'),
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      margin: AppTheme.page_insets,
       decoration: AppTheme.of(
         context,
       ).cardDecoration(color: AppTheme.of(context).surface_container_low_color),
@@ -1341,7 +1344,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppTheme.spacing_sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1369,7 +1372,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
                             _buildShiftTypeErrorState(),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppTheme.spacing_sm),
                     Text(
                       '버튼을 누르면 다음 날로 자동 이동합니다',
                       textAlign: TextAlign.center,
@@ -1426,21 +1429,18 @@ class CalendarPageState extends ConsumerState<CalendarPage>
   }
 
   Widget _buildShiftAddCompleteButton() {
-    return SizedBox(
-      height: 28,
-      child: CupertinoButton(
-        minimumSize: const Size(44, 28),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        color: AppTheme.of(context).primary_color,
-        borderRadius: BorderRadius.circular(AppTheme.radius_md),
-        onPressed: _completeShiftAddMode,
-        child: Text(
-          '완료',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppTheme.of(context).on_primary_color,
-            fontSize: 14,
-          ),
+    return CupertinoButton(
+      minimumSize: AppTheme.button_min_size,
+      padding: AppTheme.page_insets,
+      color: AppTheme.of(context).primary_color,
+      borderRadius: BorderRadius.circular(AppTheme.radius_md),
+      onPressed: _completeShiftAddMode,
+      child: Text(
+        '완료',
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: AppTheme.of(context).on_primary_color,
+          fontSize: 14,
         ),
       ),
     );
@@ -1450,7 +1450,10 @@ class CalendarPageState extends ConsumerState<CalendarPage>
   Widget _buildWorkShiftItem(WorkShiftApiModel workShift, int index) {
     return Container(
       key: ValueKey('calendar-work-shift-row-${workShift.workShiftId}'),
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_xs,
+      ),
       child: _RoundedDeleteDismissible(
         dismissible_key: Key('${workShift.workShiftId}_$index'),
         delete_background_key: const ValueKey('work-shift-delete-background'),
@@ -1482,7 +1485,10 @@ class CalendarPageState extends ConsumerState<CalendarPage>
     void openEdit() => _showPersonalEventModal(initial_event: event);
     return Container(
       key: ValueKey('calendar-event-row-${event.eventId}'),
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_xs,
+      ),
       child: _RoundedDeleteDismissible(
         dismissible_key: ValueKey('event-${event.eventId}-$index'),
         delete_background_key: const ValueKey('event-delete-background'),
@@ -1503,7 +1509,7 @@ class CalendarPageState extends ConsumerState<CalendarPage>
                 },
           child: CupertinoButton(
             padding: EdgeInsets.zero,
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: is_deleting ? null : openEdit,
             child: CalendarEventItem(
               event,

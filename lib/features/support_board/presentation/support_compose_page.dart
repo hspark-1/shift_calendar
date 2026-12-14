@@ -273,7 +273,7 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
               onSubmitted: lines == 1
                   ? (_) => _body_focus.requestFocus()
                   : null,
-              padding: const EdgeInsets.all(12),
+              padding: AppTheme.card_insets,
               decoration: BoxDecoration(
                 color: AppTheme.of(context).surface_color,
                 borderRadius: AppTheme.input_border_radius,
@@ -402,7 +402,7 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                       on_pressed: _saving ? null : _pickCategory,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppTheme.spacing_lg),
                   _field(
                     label: '제목',
                     hint: '문의 내용을 한 줄로 요약해 주세요.',
@@ -411,7 +411,7 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                     limit: 100,
                     lines: 1,
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppTheme.spacing_lg),
                 ],
                 _field(
                   label: _is_reply ? '추가 설명 내용' : '문의 내용',
@@ -459,7 +459,10 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
                     ),
                   ),
                 ],
-                if (keyboard_open) ...[const SizedBox(height: 20), submit],
+                if (keyboard_open) ...[
+                  const SizedBox(height: AppTheme.spacing_lg),
+                  submit,
+                ],
               ],
             ),
           ),

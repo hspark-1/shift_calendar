@@ -86,9 +86,10 @@ class FriendListItem extends StatelessWidget {
     final theme = AppTheme.of(context);
     final color = _getLevelColor(context);
     final background = color.withValues(alpha: 0.15);
-    final foreground = theme.is_dark
-        ? theme.readableForegroundColor(background, preferred_color: color)
-        : color;
+    final foreground = theme.readableForegroundColor(
+      background,
+      preferred_color: color,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(

@@ -134,7 +134,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
               ref.read(notificationProvider.notifier).loadNotifications(),
         ),
         SliverPadding(
-          padding: const EdgeInsets.all(16),
+          padding: AppTheme.card_insets,
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
               final notification = state.notifications[index];
@@ -152,7 +152,7 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
                   invitation_id != null &&
                   pending_invitation_ids.contains(invitation_id);
               return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: AppTheme.spacing_sm),
                 child: NotificationItem(
                   notification: notification,
                   is_processing: _processing_ids.contains(

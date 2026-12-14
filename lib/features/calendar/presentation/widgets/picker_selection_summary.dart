@@ -49,7 +49,7 @@ class PickerSelectionSummary extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: AppTheme.card_insets,
       decoration: BoxDecoration(
         color: AppTheme.of(context).primary_color.withValues(alpha: 0.08),
         borderRadius: AppTheme.input_border_radius,
@@ -61,7 +61,8 @@ class PickerSelectionSummary extends StatelessWidget {
         builder: (context, constraints) {
           final value_width = _textWidth(context, value, value_style);
           final value_text = Text(value, style: value_style);
-          final value_widget = constraints.maxWidth >= 50 + value_width
+          final value_widget =
+              constraints.maxWidth >= 38 + AppTheme.spacing_sm + value_width
               ? Row(
                   children: [
                     ExcludeSemantics(
@@ -81,7 +82,7 @@ class PickerSelectionSummary extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppTheme.spacing_sm),
                     Expanded(child: value_text),
                   ],
                 )
@@ -89,14 +90,22 @@ class PickerSelectionSummary extends StatelessWidget {
           final label = action_label;
           if (label == null) return value_widget;
           final action_width = math.max(
-            48.0,
-            _textWidth(context, label, action_style) + 24,
+            AppTheme.touch_target,
+            _textWidth(context, label, action_style) + 2 * AppTheme.spacing_md,
           );
           final inline =
-              constraints.maxWidth >= 50 + value_width + 12 + action_width;
+              constraints.maxWidth >=
+              38 +
+                  AppTheme.spacing_sm +
+                  value_width +
+                  AppTheme.spacing_sm +
+                  action_width;
           final action = CupertinoButton(
-            minimumSize: const Size(48, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            minimumSize: AppTheme.button_min_size,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTheme.spacing_md,
+              vertical: AppTheme.spacing_sm,
+            ),
             color: AppTheme.of(context).surface_color,
             borderRadius: BorderRadius.circular(AppTheme.chip_radius),
             onPressed: onAction,
@@ -106,7 +115,7 @@ class PickerSelectionSummary extends StatelessWidget {
               ? Row(
                   children: [
                     Expanded(child: value_widget),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppTheme.spacing_sm),
                     action,
                   ],
                 )

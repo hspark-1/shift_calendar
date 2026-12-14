@@ -24,25 +24,9 @@ class ShiftTypeCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: AppTheme.of(context).surface_color,
-          borderRadius: AppTheme.card_border_radius,
-          border: Border.all(
-            color: AppTheme.of(
-              context,
-            ).outline_variant_color.withValues(alpha: 0.3),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: CupertinoColors.black.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+        margin: const EdgeInsets.symmetric(vertical: AppTheme.spacing_xs),
+        padding: AppTheme.card_insets,
+        decoration: AppTheme.of(context).cardDecoration(),
         child: Row(
           children: [
             Container(
@@ -51,13 +35,6 @@ class ShiftTypeCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: badge_color,
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: CupertinoColors.black.withValues(alpha: 0.08),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
               ),
               alignment: Alignment.center,
               child: FittedBox(
@@ -114,9 +91,10 @@ class ShiftTypeCard extends StatelessWidget {
               CupertinoButton(
                 padding: const EdgeInsets.all(4),
                 onPressed: onDelete,
-                minimumSize: const Size(32, 32),
+                minimumSize: AppTheme.button_min_size,
                 child: Icon(
                   CupertinoIcons.trash,
+                  semanticLabel: '근무 타입 삭제',
                   color: AppTheme.of(context).outline_color,
                   size: 22,
                 ),

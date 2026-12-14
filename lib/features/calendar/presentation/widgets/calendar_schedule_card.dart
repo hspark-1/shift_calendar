@@ -245,7 +245,7 @@ class CalendarScheduleCard extends StatelessWidget {
     final total_count = (work_shift == null ? 0 : 1) + events.length;
 
     final card = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      margin: AppTheme.page_insets,
       decoration: AppTheme.of(context).cardDecoration(),
       child: ClipRRect(
         borderRadius: AppTheme.card_border_radius,
@@ -449,6 +449,7 @@ class CalendarScheduleLoadState extends StatelessWidget {
                 Text(error!, textAlign: TextAlign.center),
                 if (onRetry != null)
                   CupertinoButton(
+                    minimumSize: AppTheme.button_min_size,
                     onPressed: onRetry,
                     child: const Text('다시 시도'),
                   ),
@@ -507,7 +508,7 @@ class CalendarScheduleItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final item = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.all(AppTheme.spacing_sm),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         borderRadius: AppTheme.input_border_radius,
@@ -524,7 +525,10 @@ class CalendarScheduleItem extends StatelessWidget {
     );
     if (!include_margin) return item;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_xs,
+      ),
       child: item,
     );
   }

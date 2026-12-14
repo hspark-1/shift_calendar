@@ -241,6 +241,7 @@ void main() {
       );
       final time_apply = find.byKey(const ValueKey('time-picker-apply'));
       expect(time_apply.hitTestable(), findsOneWidget);
+      expect(tester.getSize(time_apply).height, greaterThanOrEqualTo(48));
       expect(tester.takeException(), isNull);
       await capture(tester, capture_key, 'time_${scenario.name}');
       final time_wheel = find.byType(CupertinoDatePicker);
@@ -266,6 +267,7 @@ void main() {
       );
       final month_apply = find.byKey(const ValueKey('year-month-picker-apply'));
       expect(month_apply.hitTestable(), findsOneWidget);
+      expect(tester.getSize(month_apply).height, greaterThanOrEqualTo(48));
       expect(tester.takeException(), isNull);
       await capture(tester, capture_key, 'month_${scenario.name}');
       expectReadableText(tester, find.text('2026년'));

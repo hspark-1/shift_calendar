@@ -149,44 +149,44 @@ class ApkUpdatePanel extends ConsumerWidget {
         const SizedBox(height: AppTheme.spacing_md),
         if (phase == ApkUpdatePhase.permission_required) ...[
           CupertinoButton.filled(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: controller.openPermissionSettings,
             child: const Text('설치 출처 설정 열기'),
           ),
           const SizedBox(height: AppTheme.spacing_sm),
           CupertinoButton(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: controller.install,
             child: const Text('권한 확인 및 설치'),
           ),
           const SizedBox(height: AppTheme.spacing_sm),
           CupertinoButton(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: controller.abandon,
             child: const Text('취소'),
           ),
         ] else if (phase == ApkUpdatePhase.ready) ...[
           CupertinoButton.filled(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: controller.install,
             child: const Text('설치'),
           ),
           const SizedBox(height: AppTheme.spacing_sm),
           CupertinoButton(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: controller.abandon,
             child: const Text('취소'),
           ),
         ] else if (phase == ApkUpdatePhase.downloading) ...[
           CupertinoButton(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: controller.cancelDownload,
             child: const Text('다운로드 취소'),
           ),
         ] else if (!update_state.busy &&
             phase != ApkUpdatePhase.installer_opened)
           CupertinoButton.filled(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: can_start ? controller.startDownload : null,
             child: Text(
               phase == ApkUpdatePhase.failed || phase == ApkUpdatePhase.canceled
@@ -196,7 +196,7 @@ class ApkUpdatePanel extends ConsumerWidget {
           ),
         if (phase == ApkUpdatePhase.installer_opened)
           CupertinoButton(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: () async {
               await controller.onResume();
               if (context.mounted) {
@@ -208,7 +208,7 @@ class ApkUpdatePanel extends ConsumerWidget {
           )
         else
           CupertinoButton(
-            minimumSize: const Size(48, 48),
+            minimumSize: AppTheme.button_min_size,
             onPressed: can_check
                 ? () async {
                     ref.invalidate(installedApkInfoProvider);

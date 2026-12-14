@@ -286,10 +286,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       child: SafeArea(
         bottom: false,
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 40 + bottom_padding),
+          padding: EdgeInsets.fromLTRB(
+            AppTheme.spacing_md,
+            AppTheme.spacing_md,
+            AppTheme.spacing_md,
+            AppTheme.spacing_lg + AppTheme.spacing_md + bottom_padding,
+          ),
           children: [
             if (user != null) _buildProfileCard(user),
-            if (user != null) SizedBox(height: 24),
+            if (user != null) SizedBox(height: AppTheme.spacing_lg),
             _buildSettingsSection(
               title: '근무 관리',
               children: [
@@ -314,14 +319,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 auth_state.status == AuthStatus.authenticated &&
                 user != null &&
                 !auth_state.requires_profile_setup) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: AppTheme.spacing_lg),
               _buildSettingsSection(
                 title: '알림',
                 children: [_buildPushPreferenceRow()],
               ),
             ],
             if (AppConstants.dark_mode_enabled || show_calendar_preference) ...[
-              const SizedBox(height: 24),
+              const SizedBox(height: AppTheme.spacing_lg),
               _buildSettingsSection(
                 title: '화면',
                 children: [
@@ -336,7 +341,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ],
               ),
             ],
-            SizedBox(height: 24),
+            SizedBox(height: AppTheme.spacing_lg),
             _buildSettingsSection(
               title: '지원',
               children: [
@@ -391,9 +396,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
               ],
             ),
-            SizedBox(height: 24),
+            SizedBox(height: AppTheme.spacing_lg),
             _buildLogoutButton(),
-            SizedBox(height: 12),
+            SizedBox(height: AppTheme.spacing_sm),
             _buildDeleteAccountButton(),
           ],
         ),
@@ -471,7 +476,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
       child: Container(
-        padding: EdgeInsets.all(16),
+        padding: AppTheme.card_insets,
         decoration: AppTheme.of(context).cardDecoration(radius: 16),
         child: Row(
           children: [
@@ -588,7 +593,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(left: 16, bottom: 10),
+          padding: EdgeInsets.only(
+            left: AppTheme.spacing_md,
+            bottom: AppTheme.spacing_sm,
+          ),
           child: Text(
             title,
             style: _rowTextStyle(
@@ -692,7 +700,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           if (retry)
             CupertinoButton(
               key: const ValueKey('push-preference-retry'),
-              minimumSize: const Size(48, 48),
+              minimumSize: AppTheme.button_min_size,
               padding: EdgeInsets.zero,
               onPressed: _is_processing
                   ? null
@@ -773,7 +781,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       trailing: Semantics(
         label: title,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 51, minHeight: 44),
+          constraints: const BoxConstraints(
+            minWidth: 51,
+            minHeight: AppTheme.touch_target,
+          ),
           child: CupertinoSwitch(
             key: const ValueKey('shift-alarm-permission-switch'),
             value: authorization == ShiftAlarmAuthorization.authorized,
@@ -915,7 +926,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       onPressed: _is_processing ? null : _showDeleteAccountConfirmDialog,
       child: Container(
         width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: AppTheme.touch_target),
         alignment: Alignment.center,
         child: _is_deleting_account
             ? Row(

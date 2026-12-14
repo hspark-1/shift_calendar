@@ -46,7 +46,7 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
         automaticallyImplyLeading: false,
         border: null,
         leading: CupertinoButton(
-          minimumSize: const Size(40, 40),
+          minimumSize: const Size(AppTheme.touch_target, 44),
           padding: EdgeInsets.zero,
           onPressed: _is_updating ? null : () => Navigator.of(context).pop(),
           child: Icon(
@@ -63,7 +63,7 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
           ),
         ),
         trailing: CupertinoButton(
-          minimumSize: const Size(40, 40),
+          minimumSize: const Size(AppTheme.touch_target, 44),
           padding: const EdgeInsets.symmetric(horizontal: 6),
           onPressed: _is_updating || !_hasChanges() ? null : _saveSettings,
           child: _is_updating
@@ -93,11 +93,11 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
             ),
             children: [
               _buildProfileSection(),
-              const SizedBox(height: 28),
+              const SizedBox(height: AppTheme.spacing_lg),
               _buildLevelSection(),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppTheme.spacing_lg),
               _buildViewSettingSection(),
-              const SizedBox(height: 32),
+              const SizedBox(height: AppTheme.spacing_lg),
               _buildDeleteSection(),
             ],
           ),
@@ -120,11 +120,12 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
               width: 4,
             ),
             boxShadow: [
-              BoxShadow(
-                color: CupertinoColors.black.withValues(alpha: 0.05),
-                blurRadius: 9,
-                offset: const Offset(0, 2),
-              ),
+              if (!AppTheme.of(context).is_dark)
+                BoxShadow(
+                  color: CupertinoColors.black.withValues(alpha: 0.05),
+                  blurRadius: 9,
+                  offset: const Offset(0, 2),
+                ),
             ],
           ),
           child: ClipOval(
@@ -165,8 +166,8 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
 
   Widget _buildLevelSection() {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: _settingsCardDecoration(),
+      padding: AppTheme.card_insets,
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -225,8 +226,8 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
 
   Widget _buildViewSettingSection() {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: _settingsCardDecoration(),
+      padding: AppTheme.card_insets,
+      decoration: AppTheme.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -258,7 +259,7 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
           Text(
             '비활성화하면 이 친구가 내 캘린더를 볼 수 없습니다. 친구 관계는 유지됩니다.',
             style: AppTheme.of(context).body_medium.copyWith(
@@ -273,23 +274,24 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
 
   Widget _buildDeleteSection() {
     return CupertinoButton(
-      color: AppTheme.of(context).error_container_color.withValues(alpha: 0.58),
+      minimumSize: AppTheme.button_min_size,
+      color: AppTheme.of(context).error_container_color,
       borderRadius: AppTheme.input_border_radius,
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.spacing_sm),
       onPressed: _is_updating ? null : () => _showDeleteConfirmation(),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             CupertinoIcons.person_badge_minus,
-            color: AppTheme.of(context).accent_red_color,
+            color: AppTheme.of(context).on_error_container_color,
             size: 22,
           ),
           const SizedBox(width: 8),
           Text(
             '친구 삭제',
             style: AppTheme.of(context).body_large.copyWith(
-              color: AppTheme.of(context).accent_red_color,
+              color: AppTheme.of(context).on_error_container_color,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -306,7 +308,7 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
           color: AppTheme.of(context).on_surface_variant_color,
           size: 20,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppTheme.spacing_sm),
         Flexible(
           child: Text(
             title,
@@ -317,26 +319,6 @@ class _FriendDetailPageState extends ConsumerState<FriendDetailPage> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-        ),
-      ],
-    );
-  }
-
-  BoxDecoration _settingsCardDecoration() {
-    return BoxDecoration(
-      color: AppTheme.of(context).surface_color,
-      borderRadius: BorderRadius.circular(AppTheme.card_radius),
-      border: Border.all(
-        color: AppTheme.of(
-          context,
-        ).outline_variant_color.withValues(alpha: 0.50),
-        width: 1,
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: CupertinoColors.black.withValues(alpha: 0.05),
-          blurRadius: 8,
-          offset: const Offset(0, 2),
         ),
       ],
     );

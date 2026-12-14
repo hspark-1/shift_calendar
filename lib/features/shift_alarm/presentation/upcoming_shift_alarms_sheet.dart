@@ -48,7 +48,12 @@ class _UpcomingShiftAlarmsSheetState
       height: 420 + MediaQuery.paddingOf(context).bottom,
       onDismiss: close,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.spacing_md,
+          0,
+          AppTheme.spacing_md,
+          16,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -81,11 +86,16 @@ class _UpcomingShiftAlarmsSheetState
         ),
       ),
       footer: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.spacing_md,
+          AppTheme.spacing_sm,
+          AppTheme.spacing_md,
+          AppTheme.spacing_sm,
+        ),
         child: SizedBox(
           width: double.infinity,
           child: CupertinoButton.filled(
-            minimumSize: const Size(44, 44),
+            minimumSize: AppTheme.button_min_size,
             onPressed: close,
             child: const Text('닫기'),
           ),
@@ -185,7 +195,7 @@ class _UpcomingShiftAlarmsSheetState
   ) => Align(
     alignment: Alignment.centerLeft,
     child: CupertinoButton(
-      minimumSize: const Size(44, 44),
+      minimumSize: AppTheme.button_min_size,
       padding: EdgeInsets.zero,
       onPressed: _working ? null : () => _apply(group, action),
       child: Text(label),
@@ -244,7 +254,7 @@ class _UpcomingShiftAlarmsSheetState
       children: [
         _message('예약된 알람을 확인하지 못했어요.'),
         CupertinoButton(
-          minimumSize: const Size(44, 44),
+          minimumSize: AppTheme.button_min_size,
           padding: EdgeInsets.zero,
           onPressed: () {
             final request = _readAlarms();

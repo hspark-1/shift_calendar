@@ -26,7 +26,7 @@ class NotificationItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: AppTheme.card_insets,
       decoration: BoxDecoration(
         color: notification.isRead
             ? AppTheme.of(context).surface_color
@@ -46,7 +46,7 @@ class NotificationItem extends StatelessWidget {
           Row(
             children: [
               _buildIcon(context),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppTheme.spacing_sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +79,7 @@ class NotificationItem extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
           // 본문
           Text(
             notification.body,
@@ -89,7 +89,7 @@ class NotificationItem extends StatelessWidget {
           ),
           // 액션 버튼 (동적 생성)
           if (is_processing || (show_actions && notification.hasActions)) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppTheme.spacing_lg),
             if (is_processing || !actions_enabled)
               const Row(
                 mainAxisSize: MainAxisSize.min,
@@ -174,13 +174,12 @@ class NotificationItem extends StatelessWidget {
   Widget _buildActions(BuildContext context) {
     return Wrap(
       alignment: WrapAlignment.end,
-      runSpacing: 8,
-      children: notification.actions.map((action) {
-        return Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: _buildActionButton(context, action),
-        );
-      }).toList(),
+      spacing: AppTheme.spacing_sm,
+      runSpacing: AppTheme.spacing_sm,
+      children: [
+        for (final action in notification.actions)
+          _buildActionButton(context, action),
+      ],
     );
   }
 
@@ -214,7 +213,7 @@ class NotificationItem extends StatelessWidget {
     return CupertinoButton(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       color: backgroundColor,
-      minimumSize: const Size(44, 44),
+      minimumSize: AppTheme.button_min_size,
       borderRadius: BorderRadius.circular(AppTheme.chip_radius),
       onPressed: actions_enabled ? () => onActionTap?.call(action) : null,
       child: Text(

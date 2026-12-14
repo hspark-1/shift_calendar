@@ -278,7 +278,7 @@ class _SupportBoardHomeState extends ConsumerState<_SupportBoardHome> {
                     ),
                   ),
                   if (!_mine) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppTheme.spacing_sm),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -439,7 +439,7 @@ class _BoardEmpty extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: AppTheme.card_insets,
                 child: Icon(
                   icon,
                   size: 24,
@@ -448,7 +448,7 @@ class _BoardEmpty extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
           Text(
             title,
             textAlign: TextAlign.center,

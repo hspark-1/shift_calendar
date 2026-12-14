@@ -78,7 +78,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
         else if (preview_start == null)
           _note(context, '근무 시작 시간을 먼저 지정해 주세요.'),
         if (settings.enabled) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
           ShiftTypeSettingField(
             key: const Key('shift-alarm-lead-time'),
             label: '첫 알람',
@@ -86,7 +86,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
                 '${formatElapsedTime(Duration(minutes: settings.minutes_before))} 전',
             onPressed: can_edit ? () => _selectLeadTime(context) : null,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
           ShiftTypeSettingField(
             key: const Key('shift-alarm-total-count'),
             label: '반복 횟수',
@@ -95,7 +95,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
             onPressed: can_edit ? () => _selectCount(context) : null,
           ),
           if (settings.repeat_count > 1) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppTheme.spacing_sm),
             ShiftTypeSettingField(
               key: const Key('shift-alarm-repeat-interval'),
               label: '반복 간격',
@@ -105,7 +105,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
             ),
           ],
           if (preview_start != null && settings.is_valid) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppTheme.spacing_sm),
             _buildPreview(context, preview_start),
           ],
         ],
@@ -223,7 +223,7 @@ class ShiftAlarmFormSection extends StatelessWidget {
         .toList();
     return Container(
       key: const Key('shift-alarm-preview'),
-      padding: const EdgeInsets.all(12),
+      padding: AppTheme.card_insets,
       decoration: BoxDecoration(
         color: theme.surface_container_color,
         borderRadius: AppTheme.input_border_radius,

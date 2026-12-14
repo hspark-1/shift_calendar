@@ -23,6 +23,7 @@ List<ShiftTypeInfo> buildShiftTypes(
 
 Widget buildTestApp({
   required int count,
+  Size grid_size = const Size(320, 128),
   Color color = const Color(0xFF0061A4),
   ValueChanged<String>? onShiftSelected,
 }) {
@@ -31,8 +32,8 @@ Widget buildTestApp({
       child: Center(
         child: SizedBox(
           key: const ValueKey('grid_bounds'),
-          width: 320,
-          height: 128,
+          width: grid_size.width,
+          height: grid_size.height,
           child: ShiftTypeSelectionGrid(
             shift_types: buildShiftTypes(count, color: color),
             selected_shift: count > 0 ? 'T1' : null,
@@ -99,5 +100,29 @@ void main() {
 
     final code_text = tester.widget<Text>(find.text('T1'));
     expect(code_text.style?.color, AppTheme.on_surface_color);
+  });
+
+  testWidgets('근무 카드가 좁으면 버튼 크기를 확보하고 스크롤로 마지막 근무에 접근한다', (tester) async {
+    String? selected_code;
+    await tester.pumpWidget(
+      buildTestApp(
+        count: 10,
+        grid_size: const Size(250, 64),
+        onShiftSelected: (code) => selected_code = code,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final first = find.byKey(const ValueKey('shift_type_T1'));
+    final last = find.byKey(const ValueKey('shift_type_T10'));
+    expect(first.hitTestable(), findsOneWidget);
+    expect(last.hitTestable(), findsNothing);
+    expect(tester.getSize(first), AppTheme.button_min_size);
+    await tester.ensureVisible(last);
+    await tester.pumpAndSettle();
+    expect(last.hitTestable(), findsOneWidget);
+    await tester.tap(last);
+    expect(selected_code, 'T10');
+    expect(tester.takeException(), isNull);
   });
 }

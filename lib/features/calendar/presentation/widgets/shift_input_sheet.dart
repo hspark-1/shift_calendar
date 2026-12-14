@@ -80,7 +80,7 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
     return Container(
       height: 320,
       decoration: BoxDecoration(
-        color: AppTheme.of(context).surface_color,
+        color: AppTheme.of(context).elevated_surface_color,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppTheme.card_radius),
         ),
@@ -105,6 +105,7 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
                 children: [
                   Text('근무 추가', style: AppTheme.of(context).heading_small),
                   CupertinoButton(
+                    minimumSize: AppTheme.button_min_size,
                     padding: EdgeInsets.zero,
                     onPressed: () => Navigator.pop(context),
                     child: const Text(
@@ -118,7 +119,7 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
             // 선택된 날짜 정보
             Container(
               margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(12),
+              padding: AppTheme.card_insets,
               decoration: AppTheme.of(
                 context,
               ).cardDecoration(radius: AppTheme.input_radius),
@@ -128,7 +129,7 @@ class _ShiftInputSheetState extends ConsumerState<ShiftInputSheet> {
                     dateFormat.format(_current_date),
                     style: AppTheme.of(context).heading_small,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppTheme.spacing_sm),
                   if (currentShift != null && shiftInfo != null) ...[
                     ShiftBadge(
                       shift_type: currentShift,

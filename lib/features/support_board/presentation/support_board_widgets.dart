@@ -9,7 +9,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../domain/support_board.dart';
 
-const support_button_size = Size(48, 48);
+const support_button_size = AppTheme.button_min_size;
 TextStyle supportSecondaryText(BuildContext context) => TextStyle(
   fontFamily: AppTheme.default_font_family,
   color: AppTheme.of(context).on_surface_variant_color,
@@ -65,14 +65,19 @@ class SupportScaffold extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final gutter = math.max(
-            20.0,
+            AppTheme.spacing_md,
             (constraints.maxWidth - _support_max_width) / 2,
           );
           return Column(
             children: [
               if (header case final content?)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 12),
+                  padding: EdgeInsets.fromLTRB(
+                    gutter,
+                    AppTheme.spacing_md,
+                    gutter,
+                    AppTheme.spacing_sm,
+                  ),
                   child: SizedBox(width: double.infinity, child: content),
                 ),
               Expanded(
@@ -95,7 +100,9 @@ class SupportScaffold extends StatelessWidget {
                       SliverPadding(
                         padding: EdgeInsets.fromLTRB(
                           gutter,
-                          header == null ? 20 : 12,
+                          header == null
+                              ? AppTheme.spacing_md
+                              : AppTheme.spacing_sm,
                           gutter,
                           24,
                         ),
@@ -117,7 +124,12 @@ class SupportScaffold extends StatelessWidget {
                   ),
                   child: SafeArea(
                     top: false,
-                    minimum: EdgeInsets.fromLTRB(gutter, 12, gutter, 12),
+                    minimum: EdgeInsets.fromLTRB(
+                      gutter,
+                      AppTheme.spacing_sm,
+                      gutter,
+                      AppTheme.spacing_sm,
+                    ),
                     child: action,
                   ),
                 ),
@@ -147,7 +159,7 @@ class SupportPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(16),
+    padding: AppTheme.card_insets,
     decoration: BoxDecoration(
       color: color ?? AppTheme.of(context).surface_color,
       borderRadius: AppTheme.card_border_radius,

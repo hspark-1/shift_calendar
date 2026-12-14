@@ -72,9 +72,12 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
                     key: const ValueKey('create-group-name-field'),
                     controller: _name_controller,
                     placeholder: '그룹 이름',
+                    placeholderStyle: AppTheme.of(context).body_large.copyWith(
+                      color: AppTheme.of(context).on_surface_variant_color,
+                    ),
                     maxLength: 50,
                     textInputAction: TextInputAction.done,
-                    padding: const EdgeInsets.all(12),
+                    padding: AppTheme.card_insets,
                     decoration: BoxDecoration(
                       color: AppTheme.of(context).surface_container_low_color,
                       borderRadius: BorderRadius.circular(AppTheme.radius_md),
@@ -90,7 +93,7 @@ class _GroupCreatePageState extends ConsumerState<GroupCreatePage> {
                 ],
               ),
             ),
-            const SizedBox(height: AppTheme.spacing_md),
+            const SizedBox(height: AppTheme.spacing_lg),
             _SectionCard(
               title: '친구 초대 (${_selected_friend_ids.length}/19)',
               child: _buildFriendSelection(friend_state),

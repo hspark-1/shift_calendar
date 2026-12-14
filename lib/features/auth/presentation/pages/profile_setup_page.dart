@@ -686,7 +686,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                           const CupertinoActivityIndicator()
                         else ...[
                           Text(_profile_load_error ?? '개인정보를 불러오는 중이에요.'),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppTheme.spacing_sm),
                           CupertinoButton(
                             key: const Key('profile_load_retry'),
                             onPressed: _loadProfile,
@@ -699,7 +699,6 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final gutter = constraints.maxWidth < 360 ? 20.0 : 24.0;
                     final compact_action =
                         constraints.maxHeight < 360 ||
                         MediaQuery.textScalerOf(context).scale(14) > 20;
@@ -720,11 +719,11 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                   controller: _profile_scroll,
                                   keyboardDismissBehavior:
                                       ScrollViewKeyboardDismissBehavior.onDrag,
-                                  padding: EdgeInsets.fromLTRB(
-                                    gutter,
-                                    16,
-                                    gutter,
-                                    32,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppTheme.spacing_md,
+                                    AppTheme.spacing_md,
+                                    AppTheme.spacing_md,
+                                    AppTheme.spacing_lg,
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -765,7 +764,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                                   : _phone_focus.requestFocus(),
                                             ),
                                           ),
-                                          const SizedBox(height: 20),
+                                          const SizedBox(
+                                            height: AppTheme.spacing_lg,
+                                          ),
                                           PhoneVerificationSection(
                                             code_focus: _phone_code_focus,
                                             phone_input_builder: (action) =>
@@ -818,7 +819,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                           if (compact_action &&
                                               _requires_phone_verification &&
                                               !phone_state.is_verified) ...[
-                                            const SizedBox(height: 12),
+                                            const SizedBox(
+                                              height: AppTheme.spacing_sm,
+                                            ),
                                             _buildVerificationHint(),
                                           ],
                                         ],
@@ -843,7 +846,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                             onSubmitted: (_) =>
                                                 _workplace_focus.requestFocus(),
                                           ),
-                                          const SizedBox(height: 20),
+                                          const SizedBox(
+                                            height: AppTheme.spacing_lg,
+                                          ),
                                           _ProfileField(
                                             field_key: const Key(
                                               'profile_workplace_field',
@@ -861,7 +866,9 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                             onSubmitted: (_) =>
                                                 _workplace_focus.unfocus(),
                                           ),
-                                          const SizedBox(height: 10),
+                                          const SizedBox(
+                                            height: AppTheme.spacing_sm,
+                                          ),
                                           Text(
                                             widget.is_editing
                                                 ? '비워두고 저장하면 근무 정보가 삭제돼요.'
@@ -891,10 +898,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                                   ),
                                 ),
                               ),
-                              _buildBottomAction(
-                                gutter,
-                                compact: compact_action,
-                              ),
+                              _buildBottomAction(compact: compact_action),
                             ],
                           ),
                         ),
@@ -995,7 +999,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                 CupertinoButton(
                   key: const Key('profile_edit_photo_button'),
                   padding: EdgeInsets.zero,
-                  minimumSize: const Size(48, 48),
+                  minimumSize: AppTheme.button_min_size,
                   onPressed: _is_busy ? null : _pickProfileImage,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1082,7 +1086,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
           height: 1,
           color: AppTheme.of(context).surface_container_high_color,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppTheme.spacing_lg),
         ...children,
       ],
     );
@@ -1091,7 +1095,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   Widget _buildAccount() {
     return Container(
       key: const Key('profile_edit_account_section'),
-      padding: const EdgeInsets.all(16),
+      padding: AppTheme.card_insets,
       decoration: BoxDecoration(
         color: AppTheme.of(context).surface_container_low_color,
         borderRadius: AppTheme.card_border_radius,
@@ -1123,7 +1127,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
           Text('이메일', style: AppTheme.of(context).body_medium),
           const SizedBox(height: 4),
           Text(_initial_user.email, style: AppTheme.of(context).body_large),
@@ -1164,10 +1168,15 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     );
   }
 
-  Widget _buildBottomAction(double gutter, {required bool compact}) {
+  Widget _buildBottomAction({required bool compact}) {
     return Container(
       key: const Key('profile_setup_bottom_action'),
-      padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.spacing_md,
+        AppTheme.spacing_sm,
+        AppTheme.spacing_md,
+        AppTheme.spacing_sm,
+      ),
       decoration: BoxDecoration(
         color: AppTheme.of(context).surface_color,
         border: Border(
@@ -1196,7 +1205,10 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
             constraints: const BoxConstraints(minHeight: 56),
             child: CupertinoButton(
               key: const Key('profile_setup_submit_button'),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spacing_md,
+                vertical: AppTheme.spacing_sm,
+              ),
               color: AppTheme.of(context).primary_color,
               disabledColor: _is_loading
                   ? AppTheme.of(context).primary_color

@@ -190,8 +190,7 @@ class ShiftTypeSelectionGrid extends StatelessWidget {
 
   static const int _max_columns = 5;
   static const double _max_button_size = 64;
-  static const double _horizontal_gap = 8;
-  static const double _vertical_gap = 10;
+  static const double _gap = AppTheme.spacing_sm;
 
   @override
   Widget build(BuildContext context) {
@@ -202,41 +201,42 @@ class ShiftTypeSelectionGrid extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        final column_count = math.min(item_count, _max_columns);
+        final columns_that_fit =
+            ((constraints.maxWidth + _gap) / (AppTheme.touch_target + _gap))
+                .clamp(1, _max_columns)
+                .floor();
+        final column_count = math.min(item_count, columns_that_fit);
         final row_count = (item_count / column_count).ceil();
         final width_limited_size =
-            (constraints.maxWidth -
-                (_horizontal_gap * (column_count - 1)) -
-                0.5) /
-            column_count;
-        final height_limited_size = constraints.maxHeight.isFinite
-            ? (constraints.maxHeight - (_vertical_gap * (row_count - 1))) /
-                  row_count
-            : _max_button_size;
+            (constraints.maxWidth - _gap * (column_count - 1)) / column_count;
+        final height_limited_size =
+            (constraints.maxHeight - _gap * (row_count - 1)) / row_count;
         final button_size = math.max(
-          0.0,
+          AppTheme.touch_target,
           math.min(
             _max_button_size,
             math.min(width_limited_size, height_limited_size),
           ),
         );
 
-        return Center(
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            runAlignment: WrapAlignment.center,
-            spacing: _horizontal_gap,
-            runSpacing: _vertical_gap,
-            children: shift_types.map((shift_info) {
-              return _ShiftTypeCircleButton(
+        final grid = Wrap(
+          alignment: WrapAlignment.center,
+          spacing: _gap,
+          runSpacing: _gap,
+          children: [
+            for (final shift_info in shift_types)
+              _ShiftTypeCircleButton(
                 shift_info: shift_info,
                 size: button_size,
                 is_selected: selected_shift == shift_info.code,
                 onTap: () => onShiftSelected(shift_info.code),
-              );
-            }).toList(),
-          ),
+              ),
+          ],
         );
+        final grid_height = button_size * row_count + _gap * (row_count - 1);
+        return grid_height > constraints.maxHeight + 0.01
+            ? SingleChildScrollView(child: Center(child: grid))
+            : Center(child: grid);
       },
     );
   }
@@ -271,15 +271,18 @@ class _ShiftTypeCircleButton extends StatelessWidget {
       label: '${shift_info.name} ${shift_info.code} 근무',
       child: CupertinoButton(
         key: ValueKey('shift_type_${shift_info.code}'),
+        minimumSize: AppTheme.button_min_size,
         padding: EdgeInsets.zero,
         borderRadius: BorderRadius.circular(size / 2),
         onPressed: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 160),
           curve: Curves.easeOut,
           width: size,
           height: size,
-          padding: const EdgeInsets.all(7),
+          padding: const EdgeInsets.all(AppTheme.spacing_sm),
           decoration: BoxDecoration(
             color: background_color,
             shape: BoxShape.circle,

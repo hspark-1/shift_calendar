@@ -127,7 +127,12 @@ class _MonthlyWorkShiftSummarySheetState
         height: sheet_height + media.padding.bottom,
         onDismiss: close,
         body: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, AppTheme.spacing_sm),
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.spacing_md,
+            0,
+            AppTheme.spacing_md,
+            AppTheme.spacing_sm,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -159,7 +164,7 @@ class _MonthlyWorkShiftSummarySheetState
                       children: [
                         _statusMessage(context, '등록 일수를 불러오지 못했어요.'),
                         CupertinoButton(
-                          minimumSize: const Size(44, 44),
+                          minimumSize: AppTheme.button_min_size,
                           onPressed: () {
                             final retry = _loadSummary();
                             setState(() {
@@ -182,11 +187,16 @@ class _MonthlyWorkShiftSummarySheetState
           ),
         ),
         footer: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.spacing_md,
+            AppTheme.spacing_sm,
+            AppTheme.spacing_md,
+            AppTheme.spacing_sm,
+          ),
           child: SizedBox(
             width: double.infinity,
             child: CupertinoButton.filled(
-              minimumSize: const Size(44, 44),
+              minimumSize: AppTheme.button_min_size,
               onPressed: close,
               child: const Text('닫기'),
             ),

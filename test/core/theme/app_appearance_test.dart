@@ -81,8 +81,10 @@ void main() {
     for (final theme in [AppTheme.light, AppTheme.dark]) {
       for (final surface in [
         theme.background_color,
+        theme.surface_container_low_color,
         theme.surface_color,
         theme.surface_container_color,
+        theme.surface_container_high_color,
         theme.surface_container_highest_color,
       ]) {
         expect(
@@ -93,6 +95,12 @@ void main() {
           AppTheme.contrastRatio(theme.on_surface_variant_color, surface),
           greaterThanOrEqualTo(4.5),
         );
+        if (theme.is_dark) {
+          expect(
+            AppTheme.contrastRatio(theme.primary_color, surface),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
       }
       expect(
         AppTheme.contrastRatio(theme.on_primary_color, theme.primary_color),
@@ -148,6 +156,21 @@ void main() {
       ),
       greaterThanOrEqualTo(3),
     );
+  });
+
+  test('다크 화면의 바닥, 카드, 시트 순서로 표면 밝기가 높아진다', () {
+    const theme = AppTheme.dark;
+    expect(theme.background_color, const Color(0xFF121417));
+    expect(
+      theme.background_color.computeLuminance(),
+      lessThan(theme.surface_color.computeLuminance()),
+    );
+    expect(
+      theme.surface_color.computeLuminance(),
+      lessThan(theme.elevated_surface_color.computeLuminance()),
+    );
+    expect(AppTheme.light.elevated_surface_color, AppTheme.light.surface_color);
+    expect(HSLColor.fromColor(theme.primary_color).saturation, lessThan(0.5));
   });
 
   test('라이트와 다크에서 배경에 합성한 근무 색상의 대비로 테두리를 결정한다', () {

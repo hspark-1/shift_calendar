@@ -185,10 +185,12 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
 
   Widget _buildGlassBar(int unread_count) {
     final high_contrast = MediaQuery.highContrastOf(context);
-    final surface_color = AppTheme.of(context).surface_color;
-    final selected_color = AppTheme.of(context).readableForegroundColor(
+    final theme = AppTheme.of(context);
+    final surface_color = theme.elevated_surface_color;
+    final opaque = high_contrast || theme.is_dark;
+    final selected_color = theme.readableForegroundColor(
       surface_color,
-      preferred_color: AppTheme.of(context).primary_color,
+      preferred_color: theme.primary_color,
     );
     final border_radius = BorderRadius.circular(
       AppTheme.navigation_glass_radius,
@@ -197,17 +199,18 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
       decoration: BoxDecoration(
         borderRadius: border_radius,
         boxShadow: [
-          BoxShadow(
-            color: AppTheme.of(context).shadow_color.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
+          if (!theme.is_dark)
+            BoxShadow(
+              color: CupertinoColors.black.withValues(alpha: 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, 6),
+            ),
         ],
       ),
       child: ClipRRect(
         borderRadius: border_radius,
         child: BackdropFilter(
-          enabled: !high_contrast,
+          enabled: !opaque,
           filter: ui.ImageFilter.blur(
             sigmaX: AppTheme.navigation_glass_blur,
             sigmaY: AppTheme.navigation_glass_blur,
@@ -220,13 +223,13 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  surface_color.withValues(alpha: high_contrast ? 1 : 0.94),
-                  surface_color.withValues(alpha: high_contrast ? 1 : 0.82),
+                  surface_color.withValues(alpha: opaque ? 1 : 0.94),
+                  surface_color.withValues(alpha: opaque ? 1 : 0.82),
                 ],
               ),
               border: Border.all(
-                color: AppTheme.of(context).outline_variant_color.withValues(
-                  alpha: high_contrast ? 1 : 0.55,
+                color: theme.outline_variant_color.withValues(
+                  alpha: opaque ? 1 : 0.55,
                 ),
                 width: 0.5,
               ),

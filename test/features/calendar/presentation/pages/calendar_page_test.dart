@@ -1276,7 +1276,10 @@ void main() {
     await tester.tap(find.byIcon(CupertinoIcons.add));
     await tester.pump();
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('shift_type_D')));
+    final shift_button = find.byKey(const ValueKey('shift_type_D'));
+    expect(shift_button.hitTestable(), findsOneWidget);
+    expect(tester.getSize(shift_button).height, greaterThanOrEqualTo(48));
+    await tester.tap(shift_button);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump(const Duration(milliseconds: 350));

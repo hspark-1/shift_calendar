@@ -144,8 +144,14 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
     final state = widget.state;
     return CupertinoButton(
       key: const Key('phone_send_button'),
-      minimumSize: Size(44, show_code ? 48 : 56),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      minimumSize: Size(
+        AppTheme.touch_target,
+        show_code ? AppTheme.touch_target : 56,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_sm,
+      ),
       color: show_code ? null : AppTheme.of(context).primary_color,
       disabledColor:
           !show_code &&
@@ -231,7 +237,10 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
           ],
           textInputAction: TextInputAction.done,
           placeholder: '6자리 숫자',
-          padding: const EdgeInsets.all(14),
+          placeholderStyle: AppTheme.of(context).body_large.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
+          ),
+          padding: AppTheme.card_insets,
           decoration: BoxDecoration(
             color: AppTheme.of(context).background_color,
             borderRadius: AppTheme.input_border_radius,
@@ -247,8 +256,11 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
     );
     final verify_button = CupertinoButton(
       key: const Key('phone_verify_button'),
-      minimumSize: const Size(44, 52),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      minimumSize: const Size(AppTheme.touch_target, 52),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_sm,
+      ),
       borderRadius: AppTheme.input_border_radius,
       color: AppTheme.of(context).primary_color,
       disabledColor: state.stage == PhoneVerificationStage.verifying
@@ -348,7 +360,7 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
           );
           final change_button = CupertinoButton(
             key: const Key('phone_change_button'),
-            minimumSize: const Size(44, 44),
+            minimumSize: AppTheme.button_min_size,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             onPressed:
                 widget.enabled &&
@@ -482,7 +494,7 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
               ),
               CupertinoButton(
                 key: const Key('phone_notice_button'),
-                minimumSize: const Size(44, 44),
+                minimumSize: AppTheme.button_min_size,
                 padding: const EdgeInsets.only(left: 8),
                 onPressed: _showNotice,
                 child: Text(
@@ -497,7 +509,7 @@ class _PhoneVerificationSectionState extends State<PhoneVerificationSection> {
           if (_editing_phone && _showsCode(state))
             CupertinoButton(
               key: const Key('phone_resume_code_button'),
-              minimumSize: const Size(44, 48),
+              minimumSize: AppTheme.button_min_size,
               padding: const EdgeInsets.all(12),
               onPressed:
                   widget.enabled &&

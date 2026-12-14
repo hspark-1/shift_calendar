@@ -491,7 +491,7 @@ class _PostContent extends StatelessWidget {
           if (detail.is_mine &&
               (post.workflow_status != null ||
                   post.publication_status != null)) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppTheme.spacing_sm),
             SupportPostStatus(post: post),
           ],
           Padding(
@@ -568,7 +568,7 @@ class _ReplyTile extends StatelessWidget {
               SupportNotice(supportDate(reply.created_at)),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTheme.spacing_sm),
           Text(reply.body, style: AppTheme.of(context).body_large),
           if (report != null) report!,
         ],

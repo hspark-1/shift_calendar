@@ -93,9 +93,12 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
                     key: const ValueKey('group-invite-message-field'),
                     controller: _message_controller,
                     placeholder: '그룹에 함께할 친구에게 메시지를 남겨보세요',
+                    placeholderStyle: AppTheme.of(context).body_large.copyWith(
+                      color: AppTheme.of(context).on_surface_variant_color,
+                    ),
                     maxLength: 200,
                     maxLines: 3,
-                    padding: const EdgeInsets.all(12),
+                    padding: AppTheme.card_insets,
                   ),
                 ],
               ),
@@ -143,7 +146,10 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
     final selected = _selected_friend_ids.contains(friend.userId);
     return CupertinoButton(
       key: ValueKey('group-invite-friend-${friend.userId}'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_sm,
+      ),
       onPressed: () {
         if (!selected && _selected_friend_ids.length >= _remaining_seats) {
           _showError('남은 그룹 좌석 수를 초과해 선택할 수 없습니다.');
@@ -177,7 +183,7 @@ class _GroupInvitePageState extends ConsumerState<GroupInvitePage> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppTheme.spacing_sm),
           Expanded(
             child: Text(
               friend.name,

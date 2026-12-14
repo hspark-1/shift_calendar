@@ -144,6 +144,7 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate>
                                 const ApkUpdatePanel(required_update: true)
                               else ...[
                                 CupertinoButton.filled(
+                                  minimumSize: AppTheme.button_min_size,
                                   onPressed:
                                       _opening_store ||
                                           state.policy!.update_url == null
@@ -155,7 +156,9 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate>
                                       ? const CupertinoActivityIndicator()
                                       : const Text('업데이트'),
                                 ),
+                                const SizedBox(height: AppTheme.spacing_sm),
                                 CupertinoButton(
+                                  minimumSize: AppTheme.button_min_size,
                                   onPressed: state.checking ? null : _check,
                                   child: state.checking
                                       ? const CupertinoActivityIndicator()

@@ -198,28 +198,28 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
     painter.dispose();
     final previous = CupertinoButton(
       key: const ValueKey('date-picker-previous-month'),
-      minimumSize: const Size(48, 48),
+      minimumSize: AppTheme.button_min_size,
       padding: EdgeInsets.zero,
       onPressed: _canMoveMonth(-1) ? () => _moveMonth(-1) : null,
       child: const Icon(CupertinoIcons.chevron_left, semanticLabel: '이전 달'),
     );
     final next = CupertinoButton(
       key: const ValueKey('date-picker-next-month'),
-      minimumSize: const Size(48, 48),
+      minimumSize: AppTheme.button_min_size,
       padding: EdgeInsets.zero,
       onPressed: _canMoveMonth(1) ? () => _moveMonth(1) : null,
       child: const Icon(CupertinoIcons.chevron_right, semanticLabel: '다음 달'),
     );
     final month = CupertinoButton(
       key: const ValueKey('date-picker-month'),
-      minimumSize: const Size(48, 48),
+      minimumSize: AppTheme.button_min_size,
       padding: const EdgeInsets.symmetric(vertical: 8),
       onPressed: _chooseMonth,
       child: Text(month_label, style: month_style),
     );
     final today = CupertinoButton(
       key: const ValueKey('date-picker-today'),
-      minimumSize: const Size(48, 48),
+      minimumSize: AppTheme.button_min_size,
       padding: const EdgeInsets.all(8),
       onPressed: _canSelect(_dateOnly(DateTime.now())) ? _selectToday : null,
       child: Text(
@@ -267,7 +267,7 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
       height: 288 + row_height * 6 + media.padding.bottom,
       onDismiss: _cancel,
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: AppTheme.page_insets,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -296,7 +296,7 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
                     ),
                   ),
                   CupertinoButton(
-                    minimumSize: const Size(48, 48),
+                    minimumSize: AppTheme.button_min_size,
                     padding: EdgeInsets.zero,
                     onPressed: _cancel,
                     child: Icon(
@@ -360,17 +360,22 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
         ),
       ),
       footer: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.spacing_md,
+          AppTheme.spacing_md,
+          AppTheme.spacing_md,
+          AppTheme.spacing_sm,
+        ),
         child: Row(
           children: [
             Expanded(
               child: CupertinoButton(
-                minimumSize: const Size(48, 48),
+                minimumSize: AppTheme.button_min_size,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 8,
                   vertical: 12,
                 ),
-                color: AppTheme.of(context).surface_container_color,
+                color: AppTheme.of(context).surface_container_high_color,
                 borderRadius: AppTheme.input_border_radius,
                 onPressed: _cancel,
                 child: Text(
@@ -381,12 +386,12 @@ class _DatePickerSheetState extends State<DatePickerSheet> {
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppTheme.spacing_sm),
             Expanded(
               flex: media.textScaler.scale(16) > 20 ? 1 : 2,
               child: CupertinoButton(
                 key: const ValueKey('date-picker-confirm'),
-                minimumSize: const Size(48, 48),
+                minimumSize: AppTheme.button_min_size,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 8,
                   vertical: 12,

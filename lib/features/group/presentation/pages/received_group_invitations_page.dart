@@ -84,7 +84,7 @@ class _ReceivedGroupInvitationsPageState
                 ref.read(receivedGroupInvitationsProvider.notifier).load(),
           ),
           SliverPadding(
-            padding: const EdgeInsets.all(AppTheme.spacing_md),
+            padding: AppTheme.card_insets,
             sliver: SliverList.separated(
               itemCount: state.invitations.length,
               separatorBuilder: (context, index) =>
@@ -158,7 +158,7 @@ class _InvitationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       key: ValueKey('group-invitation-${invitation.invitation_id}'),
-      padding: const EdgeInsets.all(AppTheme.spacing_md),
+      padding: AppTheme.card_insets,
       decoration: AppTheme.of(context).cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

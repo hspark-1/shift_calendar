@@ -600,6 +600,9 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
           controller: _reply,
           focusNode: _reply_focus,
           placeholder: '답변을 입력하세요',
+          placeholderStyle: AppTheme.of(context).body_large.copyWith(
+            color: AppTheme.of(context).on_surface_variant_color,
+          ),
           enabled: !_busy,
           keyboardType: TextInputType.multiline,
           minLines: 3,

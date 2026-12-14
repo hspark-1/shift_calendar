@@ -96,10 +96,10 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                     child: SingleChildScrollView(
                       key: const ValueKey('add-friend-content'),
                       padding: EdgeInsets.fromLTRB(
-                        24,
-                        24,
-                        24,
-                        24 + media_query.padding.bottom,
+                        AppTheme.spacing_md,
+                        AppTheme.spacing_lg,
+                        AppTheme.spacing_md,
+                        AppTheme.spacing_lg + media_query.padding.bottom,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -148,7 +148,7 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
         key: const ValueKey('add-friend-visible-surface'),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: AppTheme.of(context).surface_color,
+          color: AppTheme.of(context).elevated_surface_color,
           borderRadius: _sheet_radius,
         ),
         child: animate
@@ -217,7 +217,7 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                     ? null
                     : CupertinoButton(
                         key: const ValueKey('add-friend-clear-button'),
-                        minimumSize: const Size(44, 44),
+                        minimumSize: AppTheme.button_min_size,
                         padding: const EdgeInsets.all(12),
                         onPressed: _is_sending
                             ? null
@@ -288,7 +288,9 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
   Widget _buildDraggableHeader() {
     return DecoratedBox(
       key: const ValueKey('add-friend-header-background'),
-      decoration: BoxDecoration(color: AppTheme.of(context).surface_color),
+      decoration: BoxDecoration(
+        color: AppTheme.of(context).elevated_surface_color,
+      ),
       child: Listener(
         onPointerCancel: (_) => _cancelSheetDrag(),
         child: GestureDetector(
@@ -318,10 +320,15 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.spacing_md,
+                  AppTheme.spacing_xs,
+                  AppTheme.spacing_md,
+                  AppTheme.spacing_sm,
+                ),
                 child: Row(
                   children: [
-                    const SizedBox(width: 44),
+                    const SizedBox(width: AppTheme.touch_target),
                     Expanded(
                       child: Text(
                         '친구 추가',
@@ -332,7 +339,7 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                     ),
                     CupertinoButton(
                       key: const ValueKey('add-friend-close-button'),
-                      minimumSize: const Size(44, 44),
+                      minimumSize: AppTheme.button_min_size,
                       padding: EdgeInsets.zero,
                       onPressed: () => Navigator.of(context).pop(),
                       child: Semantics(
@@ -469,7 +476,10 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
     return CupertinoButton(
       key: key,
       minimumSize: const Size(52, 52),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_sm,
+      ),
       color: AppTheme.of(context).primary_color,
       disabledColor: AppTheme.of(context).primary_color,
       borderRadius: AppTheme.input_border_radius,

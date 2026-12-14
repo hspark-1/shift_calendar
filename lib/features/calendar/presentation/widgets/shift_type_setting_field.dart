@@ -26,8 +26,8 @@ class ShiftTypeSettingField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CupertinoButton(
-      minimumSize: const Size(44, 56),
-      padding: const EdgeInsets.all(14),
+      minimumSize: const Size(AppTheme.touch_target, 56),
+      padding: AppTheme.card_insets,
       color: AppTheme.of(context).surface_color,
       borderRadius: AppTheme.input_border_radius,
       onPressed: onPressed,
@@ -64,7 +64,7 @@ class ShiftTypeSettingField extends StatelessWidget {
             ),
           ),
           if (trailing_icon != null) ...[
-            const SizedBox(width: 12),
+            const SizedBox(width: AppTheme.spacing_sm),
             Icon(
               trailing_icon,
               size: 16,

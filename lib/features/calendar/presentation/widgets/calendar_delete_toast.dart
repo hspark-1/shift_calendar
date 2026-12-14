@@ -35,7 +35,7 @@ class CalendarDeleteToast extends StatelessWidget {
     );
     final undo_button = CupertinoButton(
       key: const ValueKey('calendar-delete-undo'),
-      minimumSize: const Size(48, 48),
+      minimumSize: AppTheme.button_min_size,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       onPressed: onUndo,
       child: Text(

@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shift_mate/core/theme/app_theme.dart';
 import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:shift_mate/features/auth/data/services/google_login_service.dart';
 import 'package:shift_mate/features/auth/data/services/naver_login_service.dart';
@@ -185,12 +186,12 @@ void main() {
       tester.getCenter(google_finder).dy,
     );
     expect(
-      tester.getCenter(naver_finder).dx - tester.getCenter(kakao_finder).dx,
-      84,
+      tester.getTopLeft(naver_finder).dx - tester.getTopRight(kakao_finder).dx,
+      AppTheme.spacing_sm,
     );
     expect(
-      tester.getCenter(google_finder).dx - tester.getCenter(naver_finder).dx,
-      84,
+      tester.getTopLeft(google_finder).dx - tester.getTopRight(naver_finder).dx,
+      AppTheme.spacing_sm,
     );
     expect(
       (tester.getCenter(kakao_finder).dx + tester.getCenter(google_finder).dx) /
@@ -272,9 +273,12 @@ void main() {
     expect(button_centers[0].dy, button_centers[1].dy);
     expect(button_centers[1].dy, button_centers[2].dy);
     expect(button_centers[2].dy, button_centers[3].dy);
-    expect(button_centers[1].dx - button_centers[0].dx, 84);
-    expect(button_centers[2].dx - button_centers[1].dx, 84);
-    expect(button_centers[3].dx - button_centers[2].dx, 84);
+    for (var index = 1; index < button_centers.length; index++) {
+      expect(
+        button_centers[index].dx - button_centers[index - 1].dx,
+        tester.getSize(kakao_finder).width + AppTheme.spacing_sm,
+      );
+    }
     expect(
       (button_centers.first.dx + button_centers.last.dx) / 2,
       closeTo(page_center.dx, 0.01),
@@ -319,7 +323,7 @@ void main() {
         tester.getBottomLeft(description_finder).dy;
     final bottom_margin = screen_height - tester.getBottomLeft(terms_finder).dy;
 
-    expect(header_to_buttons_gap, 64);
+    expect(header_to_buttons_gap, AppTheme.spacing_lg);
     expect(bottom_margin, greaterThanOrEqualTo(120));
   });
 

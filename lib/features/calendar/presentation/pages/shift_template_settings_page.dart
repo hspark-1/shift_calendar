@@ -259,10 +259,15 @@ class _ShiftTemplateSettingsPageState
                   : state.error != null && state.shiftTypes.isEmpty
                   ? _buildErrorState(state.error)
                   : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 32, 16, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTheme.spacing_md,
+                        AppTheme.spacing_lg,
+                        AppTheme.spacing_md,
+                        AppTheme.spacing_lg,
+                      ),
                       children: [
                         _buildShiftTypeHeader(state.shiftTypes.length),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: AppTheme.spacing_sm),
                         ...state.shiftTypes.map(
                           (shiftType) => ShiftTypeCard(
                             shiftType: shiftType,
@@ -275,13 +280,18 @@ class _ShiftTemplateSettingsPageState
             ),
             if (showsShiftTypeList)
               Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, bottomSafeArea + 16),
+                padding: EdgeInsets.fromLTRB(
+                  AppTheme.spacing_md,
+                  AppTheme.spacing_sm,
+                  AppTheme.spacing_md,
+                  bottomSafeArea + AppTheme.spacing_md,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildAddButton(state),
                     if (hasReachedMaxShiftTypes) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppTheme.spacing_sm),
                       Text(
                         '근무 타입은 최대 $_maxShiftTypes개까지 설정할 수 있습니다.\n기존 타입을 삭제하면 다시 추가할 수 있어요.',
                         style: AppTheme.of(context).body_small.copyWith(
@@ -368,7 +378,7 @@ class _ShiftTemplateSettingsPageState
 
     return CupertinoButton(
       padding: EdgeInsets.zero,
-      minimumSize: Size.zero,
+      minimumSize: AppTheme.button_min_size,
       color: backgroundColor,
       disabledColor: AppTheme.of(context).surface_container_highest_color,
       borderRadius: BorderRadius.circular(AppTheme.card_radius),

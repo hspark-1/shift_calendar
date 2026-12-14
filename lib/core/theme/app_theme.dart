@@ -29,14 +29,14 @@ class AppTheme {
   static const Color on_surface_variant_color = Color(0xFF414750);
   static const Color outline_color = Color(0xFF717782);
   static const Color outline_variant_color = Color(0xFFC1C7D2);
-  static const Color dark_background_color = Color(0xFF12141C);
-  static const Color dark_surface_color = Color(0xFF1E212A);
+  static const Color dark_background_color = Color(0xFF121417);
+  static const Color dark_surface_color = Color(0xFF1C1F24);
 
   /// 상단 내비게이션의 반투명 재질. 고대비에서는 불투명 표면을 사용한다.
   static const navigation_bar_color =
       CupertinoDynamicColor.withBrightnessAndContrast(
         color: Color(0xE6FFFFFF),
-        darkColor: Color(0xE61E212A),
+        darkColor: Color(0xE61C1F24),
         highContrastColor: surface_color,
         darkHighContrastColor: dark_surface_color,
       );
@@ -55,6 +55,10 @@ class AppTheme {
   static const double spacing_md = 16;
   static const double spacing_lg = 24;
   static const double spacing_xl = 32;
+  static const page_insets = EdgeInsets.symmetric(horizontal: spacing_md);
+  static const card_insets = EdgeInsets.all(spacing_md);
+  static const double touch_target = 48;
+  static const button_min_size = Size.square(touch_target);
 
   /// 앱 기본 폰트와 제목 폰트
   static const String default_font_family = 'Cafe24SsurroundAir';
@@ -210,7 +214,7 @@ class AppTheme {
       primaryColor: tokens.on_surface_color,
     );
     final translucent_bar = tokens.is_dark
-        ? const Color(0xE61E212A)
+        ? const Color(0xE61C1F24)
         : const Color(0xE6FFFFFF);
     final Color bar_color = high_contrast == null
         ? CupertinoDynamicColor.withBrightnessAndContrast(

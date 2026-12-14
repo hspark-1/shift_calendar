@@ -150,8 +150,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 24,
+                    horizontal: AppTheme.spacing_md,
+                    vertical: AppTheme.spacing_lg,
                   ),
                   child: Align(
                     alignment: Alignment.center,
@@ -163,10 +163,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         children: [
                           // 앱 로고 및 타이틀
                           _buildHeader(),
-                          const SizedBox(height: 64),
+                          const SizedBox(height: AppTheme.spacing_lg),
                           // 소셜 로그인 버튼
                           _buildSocialLoginButtons(),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppTheme.spacing_sm),
                           SizedBox(
                             height: 20,
                             child: _is_loading
@@ -199,13 +199,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
-              BoxShadow(
-                color: AppTheme.of(
-                  context,
-                ).primary_color.withValues(alpha: 0.12),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
+              if (!AppTheme.of(context).is_dark)
+                BoxShadow(
+                  color: AppTheme.of(
+                    context,
+                  ).primary_color.withValues(alpha: 0.12),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
             ],
           ),
           child: ClipRRect(
@@ -240,8 +241,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       child: Wrap(
         key: const Key('social_login_buttons'),
         alignment: WrapAlignment.center,
-        spacing: 20,
-        runSpacing: 12,
+        spacing: AppTheme.spacing_sm,
+        runSpacing: AppTheme.spacing_sm,
         children: [
           _buildSocialLoginButton(
             button_key: const Key('kakao_login_button'),
@@ -320,13 +321,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
-            color: CupertinoColors.systemGrey.resolveFrom(context),
+            color: AppTheme.of(context).on_surface_variant_color,
           ),
         ),
         CupertinoButton(
           key: const Key('privacy_policy_link'),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          minimumSize: const Size(44, 44),
+          minimumSize: AppTheme.button_min_size,
           onPressed: () => openPrivacyPolicy(
             context,
             launcher: widget.launch_privacy_policy,

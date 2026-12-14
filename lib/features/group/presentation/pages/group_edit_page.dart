@@ -59,10 +59,10 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
         child: SafeArea(
           child: ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.all(16),
+            padding: AppTheme.card_insets,
             children: [
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: AppTheme.card_insets,
                 decoration: AppTheme.of(context).cardDecoration(),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,8 +75,14 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
                       enabled: !_is_saving,
                       maxLength: 50,
                       placeholder: '그룹 이름을 입력하세요',
+                      placeholderStyle: AppTheme.of(context).body_large
+                          .copyWith(
+                            color: AppTheme.of(
+                              context,
+                            ).on_surface_variant_color,
+                          ),
                       style: AppTheme.of(context).body_large,
-                      padding: const EdgeInsets.all(12),
+                      padding: AppTheme.card_insets,
                       decoration: BoxDecoration(
                         color: AppTheme.of(context).surface_container_low_color,
                         borderRadius: AppTheme.input_border_radius,
@@ -95,6 +101,7 @@ class _GroupEditPageState extends ConsumerState<GroupEditPage> {
                       const SizedBox(height: 8),
                       CupertinoButton(
                         key: const ValueKey('group-edit-timezone-field'),
+                        minimumSize: AppTheme.button_min_size,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 12,

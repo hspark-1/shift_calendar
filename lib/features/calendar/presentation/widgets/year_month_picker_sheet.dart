@@ -105,7 +105,7 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
         math.max(0, media.size.height - media.padding.top - 12),
       ),
       decoration: BoxDecoration(
-        color: AppTheme.of(context).surface_color,
+        color: AppTheme.of(context).elevated_surface_color,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -129,7 +129,12 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTheme.spacing_md,
+                        AppTheme.spacing_sm,
+                        AppTheme.spacing_md,
+                        AppTheme.spacing_sm,
+                      ),
                       child: Row(
                         children: [
                           Expanded(
@@ -163,7 +168,7 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: AppTheme.page_insets,
                       child: PickerSelectionSummary(
                         icon: CupertinoIcons.calendar,
                         value: '$_selected_year년 $_selected_month월',
@@ -173,20 +178,28 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                             : null,
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppTheme.spacing_md),
                     _buildWheelSection(),
                   ],
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.spacing_md,
+                AppTheme.spacing_md,
+                AppTheme.spacing_md,
+                AppTheme.spacing_sm,
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: CupertinoButton(
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      color: AppTheme.of(context).surface_container_color,
+                      minimumSize: AppTheme.button_min_size,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppTheme.spacing_sm,
+                      ),
+                      color: AppTheme.of(context).surface_container_high_color,
                       borderRadius: AppTheme.input_border_radius,
                       onPressed: () => Navigator.of(context).pop(),
                       child: Text(
@@ -198,12 +211,15 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppTheme.spacing_sm),
                   Expanded(
                     flex: compact_actions ? 1 : 2,
                     child: CupertinoButton(
                       key: const ValueKey('year-month-picker-apply'),
-                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      minimumSize: AppTheme.button_min_size,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppTheme.spacing_sm,
+                      ),
                       color: AppTheme.of(context).primary_color,
                       borderRadius: AppTheme.input_border_radius,
                       onPressed: _applySelection,
@@ -257,7 +273,7 @@ class _YearMonthPickerSheetState extends State<YearMonthPickerSheet> {
   );
 
   Widget _buildWheelSection() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 20),
+    padding: AppTheme.page_insets,
     child: LayoutBuilder(
       builder: (context, constraints) {
         final year_width = _wheelTextWidth([

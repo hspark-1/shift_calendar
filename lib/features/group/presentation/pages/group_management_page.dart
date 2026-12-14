@@ -127,7 +127,7 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
             ),
             child: const Icon(CupertinoIcons.person_3_fill),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: AppTheme.spacing_sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,7 +168,12 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.spacing_md,
+              AppTheme.spacing_md,
+              AppTheme.spacing_md,
+              AppTheme.spacing_sm,
+            ),
             child: Text(
               '멤버 ${group.member_count}명',
               style: AppTheme.of(
@@ -192,7 +197,10 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
     final processing = _processing_member_ids.contains(member.user_id);
     return CupertinoButton(
       key: ValueKey('group-management-member-${member.user_id}'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_sm,
+      ),
       onPressed: has_actions && !processing
           ? () => _showMemberActions(group, member)
           : null,
@@ -216,7 +224,7 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppTheme.spacing_sm),
           Expanded(
             child: Text(
               member.user_id == current_user_id
@@ -301,7 +309,12 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.spacing_md,
+              AppTheme.spacing_md,
+              AppTheme.spacing_md,
+              AppTheme.spacing_sm,
+            ),
             child: Text(
               '대기 중인 초대 ${state.invitations.length}건',
               style: AppTheme.of(
@@ -311,7 +324,10 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
           ),
           for (final invitation in state.invitations)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spacing_md,
+                vertical: AppTheme.spacing_sm,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -325,7 +341,7 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
                       horizontal: 10,
                       vertical: 6,
                     ),
-                    minimumSize: Size.zero,
+                    minimumSize: AppTheme.button_min_size,
                     onPressed:
                         state.processing_ids.contains(invitation.invitation_id)
                         ? null
