@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>초대 안내 | ShiftMate</title>
+    <link rel="icon" href="/assets/shiftmate-web/app-icon.png" type="image/png" />
+    <link rel="stylesheet" href="/assets/shiftmate-web/invite-download.css" />
+    <script defer src="/assets/shiftmate-web/invite-download.js"></script>
+  </head>
+  <body data-page="invite" data-app-link-origin="">
+    <div class="page-shell">
+      <header class="brand">
+        <img src="/assets/shiftmate-web/app-icon.png" width="44" height="44" alt="" />
+        <span>ShiftMate</span>
+      </header>
+      <main class="panel">
+        <div aria-live="polite" aria-atomic="true">
+          <h1 id="status-title" tabindex="-1">ShiftMate 초대 안내</h1>
+          <p id="status-detail" class="lead">휴대폰의 ShiftMate 앱에서 초대를 확인할 수 있어요.</p>
+        </div>
+        <div id="invite-actions" hidden>
+          <div class="actions" id="mobile-actions" hidden>
+            <a id="open-app" class="action" hidden>ShiftMate 앱 열기</a>
+            <a id="install-app" class="action">앱 설치하기</a>
+          </div>
+          <div class="notice" id="mobile-help" hidden>
+            <p id="resume-help">앱을 설치한 뒤 카카오톡으로 돌아가 같은 초대 버튼을 다시 눌러 주세요.</p>
+            <p id="browser-help" hidden>카카오톡에서 앱이 열리지 않으면 메뉴에서 기본 브라우저로 열어 보세요.</p>
+          </div>
+        </div>
+        <button type="button" id="retry" class="action action-secondary" hidden>다시 확인</button>
+        <noscript>
+          <p class="notice">웹에서 초대 링크를 확인하려면 브라우저에서 JavaScript를 켜 주세요.</p>
+        </noscript>
+      </main>
+      <footer>
+        <nav aria-label="ShiftMate 지원">
+          <a href="/support">고객지원</a>
+          <a href="/privacy">개인정보처리방침</a>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>

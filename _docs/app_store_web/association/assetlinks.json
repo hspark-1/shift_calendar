@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.hspark.shiftmate",
+      "sha256_cert_fingerprints": [
+        "7A:03:7F:F5:FA:6B:A8:0C:20:F4:AF:89:8A:F7:45:D5:FD:7C:4B:68:70:F1:9A:B2:A0:A9:36:03:2B:23:DF:A4"
+      ]
+    }
+  }
+]

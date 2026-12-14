@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["65S23F4TQL.com.hspark.shiftmate"],
+        "components": [
+          { "/": "/invite/", "exclude": true },
+          { "/": "/invite/*/*", "exclude": true },
+          { "/": "/invite/*" }
+        ]
+      }
+    ]
+  }
+}

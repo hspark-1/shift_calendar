@@ -1,5 +1,15 @@
 # 프로젝트 컨텍스트
 
+## 카카오톡 초대 Phase 3 웹·인프라 계획 (2026-12-14)
+
+- [Phase 3 작업 계획](KAKAO_INVITE_WEB_INFRA_PLAN.md)은 공통 초대 안내, 직접 배포 APK 설치 안내, 카카오 메시지 이미지, Android App Links·iOS Universal Links, Nginx 로그 보호의 구현 순서와 Stage 인수 기준을 정의한다. 기존 www 배포 가이드, 인접 서버의 APK 정책 API와 Phase 2 공개 검증 계약, 실제 Android 서명 및 iOS 앱 식별자에 의존한다. Phase 3 착수와 Phase 4 앱 링크 인계에 사용한다.
+- Android 1.4.0(내부 빌드 11)의 서버 반영은 별도 출시 작업이다. 다운로드 안내는 기존 APK 정책 API의 버전·크기·URL을 표시하며, Phase 3에서는 API 응답과 화면·다운로드의 일치를 확인한다. 웹·이미지·Nginx 설정은 병행 착수하고 Phase 2 공개 검증기는 Stage에서 연결한다.
+- [스텝 1 환경 확인 및 공개 조회 계약안](KAKAO_INVITE_WEB_STEP1.md)은 Stage API·실제 Nginx vhost·Alloy 수집 설정에 근거한다. Stage 웹 후보와 `POST /invitation-status`의 요청·응답 예, Phase 2 Express 업스트림, 단계별 로그 인수 기준을 담고 있다. 스텝 2에서 상태별 모의 응답을 만들고 Stage에서 실제 API를 연결할 때 사용한다.
+- 스텝 2에서 정적 초대 안내와 APK 설치 안내를 구현했다. 초대 안내는 같은 origin의 공개 조회로 초대 유형을 확인하고 설치 후 초대 메시지 재클릭을 안내한다. APK 안내는 schema 2의 공식 URL을 검증하고 사용자가 버튼을 누르면 다운로드한다. 승인된 앱 연결 호스트는 배포본의 `data-app-link-origin`으로 설정한다. 자산별 역할과 Nginx 경로, 롤백은 [웹 배포 가이드](app_store_web/DEPLOY_GUIDE.md#2026-12-14-초대apk-설치-안내-페이지)에 기록했다.
+- 스텝 4의 [앱 연결 파일과 Nginx 설정](app_store_web/DEPLOY_GUIDE.md#2026-12-14-앱-연결-파일과-nginx-설정)은 현재 인증서로 확인한 앱 식별자, 웹 vhost용 고정 경로 로그, 실제 800×400 카카오 원본과 정적 경로를 제공한다. Phase 2 공개 상태 조회가 준비되면 환경별 vhost에서 해당 프록시를 활성화한다. `stage-www.shiftmate.co.kr`과 `stage-open.shiftmate.co.kr`은 DNS·TLS 준비가 필요한 후보 주소다.
+- `www.shiftmate.co.kr`에 안내 화면을 공개할 때는 [단일 HTML 배포본](app_store_web/DEPLOY_GUIDE.md#2026-12-14-배포용-단일-html-두-파일)을 사용한다. `build_standalone.py`는 개발 원본 HTML·CSS·JS와 앱 아이콘에서 `standalone/invite.html`, `standalone/download.html`을 생성하고 CSP 해시를 계산한다. API 프록시와 앱 연결 JSON·카카오 공유 PNG의 기존 공개 경로를 사용한다.
+- [스텝 5 검증 결과](KAKAO_INVITE_WEB_STEP5.md)는 실제 공개 HTML·연결 JSON·APK와 Stage API 검증을 기록한다. 두 HTML과 연결 JSON이 공개됐고, 운영자가 `/download/release`를 적용한 뒤 설치 화면에 버전·크기·APK 다운로드 버튼이 표시되는 것을 확인했다. 기존 HTML location을 복제하지 않고 데이터 경로를 연결하는 방법과 로그 설정은 [기존 www 적용 순서](app_store_web/DEPLOY_GUIDE.md#2026-12-14-기존-www에-api와-로그-연결)를 사용한다.
+
 ## 1.4.0(1) iOS IPA와 Android 내부 번호 11 빌드 (2026-12-14)
 
 - UI 간격·다크 화면 변경을 포함한 공용 버전은 `1.4.0+1`이다. iOS 앱·위젯은 1.4.0(1), Android direct는 1.4.0(1) 표시와 실제 versionCode 11을 사용한다. API 호환 번호는 3이다.

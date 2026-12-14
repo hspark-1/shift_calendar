@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title>Android 앱 설치 | ShiftMate</title>
+    <link rel="icon" href="/assets/shiftmate-web/app-icon.png" type="image/png" />
+    <link rel="stylesheet" href="/assets/shiftmate-web/invite-download.css" />
+    <script defer src="/assets/shiftmate-web/invite-download.js"></script>
+  </head>
+  <body data-page="download">
+    <div class="page-shell">
+      <header class="brand">
+        <img src="/assets/shiftmate-web/app-icon.png" width="44" height="44" alt="" />
+        <span>ShiftMate</span>
+      </header>
+      <main class="panel">
+        <h1>Android 앱 설치</h1>
+        <p class="lead">ShiftMate APK를 내려받아 Android 휴대폰에 설치하세요.</p>
+        <div class="release-panel" id="release-content" hidden>
+          <p id="release-status" class="release-status" role="status">다운로드 정보를 확인하고 있어요.</p>
+          <dl id="release-info" class="release-info" hidden>
+            <div>
+              <dt>버전</dt>
+              <dd id="release-version"></dd>
+            </div>
+            <div>
+              <dt>파일 크기</dt>
+              <dd id="apk-size"></dd>
+            </div>
+          </dl>
+          <div class="actions" id="release-actions" hidden>
+            <a id="apk-download" class="action" hidden>APK 다운로드</a>
+            <button type="button" id="retry" class="action action-secondary" hidden>다시 확인</button>
+          </div>
+        </div>
+        <noscript>
+          <p class="notice">다운로드 정보를 확인하려면 브라우저에서 JavaScript를 켜 주세요.</p>
+        </noscript>
+        <section class="install-guide" aria-labelledby="install-heading">
+          <h2 id="install-heading">설치 방법</h2>
+          <ol>
+            <li>APK를 다운로드한 뒤 브라우저의 다운로드 목록이나 파일 앱에서 APK를 열어 주세요.</li>
+            <li>Android에서 설치 권한을 요청하면 파일을 연 브라우저나 파일 앱의 ‘이 출처 허용’을 켜고 설치하세요.</li>
+            <li>초대로 방문했다면 설치 후 카카오톡으로 돌아가 같은 초대 버튼을 다시 눌러 주세요.</li>
+          </ol>
+          <p class="notice">카카오톡에서 다운로드하기 어려우면 메뉴에서 Chrome 등 기본 브라우저로 열어 보세요.</p>
+        </section>
+      </main>
+      <footer>
+        <nav aria-label="ShiftMate 지원">
+          <a href="/support">고객지원</a>
+          <a href="/privacy">개인정보처리방침</a>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>
