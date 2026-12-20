@@ -73,12 +73,12 @@ void main() {
     }
   });
 
-  test('Android direct Release QA만 호환1을 허용하고 정상 빌드는 호환3을 사용한다', () {
+  test('Android direct Release QA만 호환1을 허용하고 정상 빌드는 호환4를 사용한다', () {
     int resolve({
       bool debug = false,
       bool release = true,
       bool direct = true,
-      int debug_override = 3,
+      int debug_override = 4,
       bool qa = false,
     }) => AppConstants.resolveApiCompatibilityVersion(
       debug_mode: debug,
@@ -91,16 +91,16 @@ void main() {
     final build6 = resolve(qa: true);
     final current_build = resolve();
     expect(build6, 1);
-    expect(current_build, 3);
-    expect(resolve(direct: false, qa: true), 3); // iOS 및 Store Release
-    expect(resolve(release: false, qa: true), 3); // Profile
+    expect(current_build, 4);
+    expect(resolve(direct: false, qa: true), 4); // iOS 및 Store Release
+    expect(resolve(release: false, qa: true), 4); // Profile
     expect(
       resolve(debug: true, release: false, debug_override: 0, qa: true),
       0,
     );
     expect(
       resolve(debug: true, release: false, debug_override: -1, qa: true),
-      3,
+      4,
     );
     expect(
       resolve(debug: true, release: false, debug_override: 2, qa: true),
@@ -108,19 +108,19 @@ void main() {
     );
     final policy = AppUpdatePolicy(
       platform: 'ANDROID',
-      minimum_compatibility_version: 3,
+      minimum_compatibility_version: 4,
       update_url: null,
       message: 'update',
     );
     expect(policy.requiresUpdate(build6), isTrue);
-    expect(policy.requiresUpdate(2), isTrue);
+    expect(policy.requiresUpdate(3), isTrue);
     expect(policy.requiresUpdate(current_build), isFalse);
   });
 
   test('빌드 옵션에 맞는 앱 호환 번호를 사용한다', () {
     const expected_version = int.fromEnvironment(
       'EXPECTED_API_COMPATIBILITY_VERSION',
-      defaultValue: 3,
+      defaultValue: 4,
     );
     expect(AppConstants.api_compatibility_version, expected_version);
   });

@@ -1,5 +1,9 @@
 # 앱 API 호환 버전과 강제 업데이트
 
+## 2026-12-20 1.4.1(1) / API 호환 4
+
+카카오톡 초대를 포함하는 iOS·Android 직접 배포 앱의 API 호환 번호는 4다. 공용 표시 버전은 1.4.1(1)이며 Android `versionCode`는 12다. 조회 당시 iOS와 Android APK의 운영 최소값은 3이었다. Android APK를 공개한 뒤 최신 메타데이터와 `latest_compatibility_version=4`를 함께 반영한다. 최소 4 적용은 각 채널의 호환 4 파일로 업데이트할 수 있는 시점을 기준으로 한다. [1.4.1 출시 기록](releases/1.4.1.md)
+
 ## 2026-12-14 1.4.0(1) / API 호환 3
 
 공용 버전은 1.4.0+1이다. iOS는 1.4.0(1), Android direct는 실제 versionCode 11과 표시용 빌드 1을 사용한다. 직전 공개 Android 1.3.1의 내부 번호는 10이다. 파일 검증은 [1.4.0 빌드 기록](releases/1.4.0.md)을 참조한다.
@@ -36,7 +40,7 @@ Android OS는 낮은 `versionCode`의 덮어쓰기를 다운그레이드로 거�
 | 1.3.0 (1) — 12-07 공개 | 1 | 9 | 3 |
 | 1.3.1 (1) — 12-08 공개 | 1 | 10 | 3 |
 | 1.4.0 (1) — 12-14 로컬 발급 | 1 | 11 | 3 |
-| 2.0.0 (1) | 1 | 12 | 3 |
+| 1.4.1 (1) — 12-20 로컬 발급 | 1 | 12 | 4 |
 
 공개 APK 이력은 1.2.0(7)·[1.2.0(8)](releases/1.2.0.md#android-빌드-8-2026-12-06), 12-07 1.3.0(1)/내부 9, 12-08 1.3.1(1)/내부 10 순서다. 1.4.0(1)/내부 11은 12-14에 로컬 빌드했다. 동일 applicationId의 후속 APK에는 발급·배포 이력을 대조한 뒤 더 높은 번호를 부여한다. [서버 운영 배포 기록](../../shift_calendar_server/_docs/APP_VERSION_POLICY.md)
 
@@ -109,9 +113,9 @@ FE·BE 코드와 문서를 반영한 후 1.2.0(8) APK에 내부 번호8을 발�
 
 | 값 | 현재 값 | 변경 시점 |
 |---|---|---|
-| `AppConstants.api_compatibility_version` | `3` | 앱이 새로운 서버 호환 규격을 지원하도록 구현했을 때 코드와 함께 증가 |
-| 앱 표시 버전 | `1.4.0` | 새 배포 버전 준비 |
-| iOS 빌드 번호 | `1` | 1.4.0(1) 로컬 빌드 |
+| `AppConstants.api_compatibility_version` | `4` | 앱이 새로운 서버 호환 규격을 지원하도록 구현했을 때 코드와 함께 증가 |
+| 앱 표시 버전 | `1.4.1` | 새 배포 버전 준비 |
+| iOS 빌드 번호 | `1` | 1.4.1(1) 로컬 빌드 |
 | 서버 최소 호환 번호 | iOS/direct `3`, Android Store `2`(12-07 19:14 배포 기록 및 인접 서버 소스) | 운영자가 해당 호환 번호 이상의 앱만 허용할 때 변경 |
 
 `앱 호환 번호 < 서버 최소 호환 번호`이면 필수 업데이트다. 같은 값은 허용한다. 서버값 `0`은 차단 비활성이다. 빌드 번호만 올려도 API 호환 번호가 자동으로 증가하지 않는다.
@@ -124,7 +128,7 @@ FE·BE 코드와 문서를 반영한 후 1.2.0(8) APK에 내부 번호8을 발�
 
 ### 로컬 실기기 구버전 테스트
 
-- `DEBUG_API_COMPATIBILITY_VERSION`은 Debug 빌드에서만 앱 내부 호환 번호를 덮어쓴다. 기본값은 2이며 0~2147483647 범위 밖의 값은 2로 복구한다. Profile/Release는 이 Debug 옵션과 관계없이 기본2를 사용한다(상단의 명시적 Android Direct Release QA 호환1 플래그가 유일한 예외). `.env`에 테스트 번호를 저장하지 않는다.
+- `DEBUG_API_COMPATIBILITY_VERSION`은 Debug 빌드에서만 앱 내부 호환 번호를 덮어쓴다. 생략하거나 0~2147483647 범위 밖의 값을 지정하면 기본 번호 4를 사용한다. Profile과 Release도 기본 번호 4를 사용하며, 명시적인 Android Direct Release QA 플래그는 호환 1을 지정한다.
 - VS Code/Cursor 실행 구성 `ShiftMate (debug local update test v0)`는 `USE_LOCAL_API=true`와 테스트 번호 0을 전달한다. API는 `http://172.30.1.14:3000/api/v1`, OAuth/Firebase는 기존 Debug Stage 설정을 사용한다. iPhone과 서버의 LAN 접근이 필요하다.
 - 로컬 서버 `APP_UPDATE_IOS_MIN_COMPATIBILITY_VERSION=1` 설정 후 프로세스를 실행한다. 공개 정책 응답에서 최소값 1을 확인하고 앱 번호 0의 차단·업데이트 버튼·앱 복귀·다시 확인을 검증한다. 서버값 0에서는 비활성화되므로 음수 앱 번호로 강제 테스트하지 않는다.
 - CLI: `flutter run --debug --dart-define-from-file=.env --dart-define=USE_LOCAL_API=true --dart-define=DEBUG_API_COMPATIBILITY_VERSION=0 -d <iPhone ID>`.

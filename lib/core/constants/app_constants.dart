@@ -11,7 +11,7 @@ class AppConstants {
   static const String app_name = 'ShiftMate';
 
   /// 앱 버전
-  static const String app_version = '1.4.0';
+  static const String app_version = '1.4.1';
 
   /// 외관 설정은 기본 활성화. 필요 시 라이트로 되돌리는 빌드 게이트.
   static const bool dark_mode_enabled = bool.fromEnvironment(
@@ -20,9 +20,9 @@ class AppConstants {
   );
 
   /// 서버 API 호환 규격. 스토어 버전·빌드 번호와 독립적으로 관리한다.
-  /// 일반 Release/Profile은 3이며, 직접 배포 Android Release의
+  /// 일반 Release/Profile은 4이며, 직접 배포 Android Release의
   /// 구버전 QA APK에만 명시적으로 호환 번호 1을 허용한다.
-  static const int _current_api_compatibility_version = 3;
+  static const int _current_api_compatibility_version = 4;
   static const int _debug_api_compatibility_version = int.fromEnvironment(
     'DEBUG_API_COMPATIBILITY_VERSION',
     defaultValue: _current_api_compatibility_version,
