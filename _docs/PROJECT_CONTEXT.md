@@ -1546,6 +1546,16 @@ CalendarPage / FriendCalendarPage
 DioException → handleApiError() → ApiException → UI (CupertinoAlertDialog)
 ```
 
+### Dio 인증 로그포인트
+
+- [ApiClient의 오류 인터셉터](../lib/core/network/api_client.dart#L56)에서 HTTP 401은 `DioExceptionType.badResponse`로 전달되며 Dio 5.9.0의 이 응답은 `error.error`가 `null`이다. VS Code 로그포인트에서 OS 오류 코드는 내부 오류의 런타임 타입이 `SocketException`일 때만 읽는다. 로그 메시지에는 HTTP 상태, Dio 오류 유형, OS 코드, 요청 경로와 호스트를 사용한다.
+
+```text
+SM monitor error status={error.response?.statusCode} type={error.type.name} osCode={error.error?.runtimeType.toString() == 'SocketException' ? (error.error as dynamic).osError?.errorCode : null} path={error.requestOptions.path} host={error.requestOptions.uri.host}
+```
+
+- 시작 시 `GET /auth/profile`의 401 뒤에 `POST /auth/refresh`가 401이면 갱신이 거절된 것이다. 현재 서버의 갱신 경로는 JWT 검증과 저장된 세션 검사를 거치며 두 검사에서 거절된 응답에 동일한 401을 사용한다. 이 상태만으로 만료나 폐기 여부를 확정할 수 없다. [Stage 디버그 세션 확인 결과](WORKLOG.md#2026-12-15-dio-인증-로그포인트-오류-진단)
+
 ### 푸시 알림·기기 동기화 흐름
 
 ```text
