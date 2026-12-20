@@ -59,6 +59,13 @@ import 'package:shift_mate/features/friend/data/services/notification_service.da
 import 'package:shift_mate/features/friend/presentation/providers/friend_provider.dart';
 import 'package:shift_mate/features/friend/presentation/providers/notification_provider.dart';
 import 'package:shift_mate/features/friend/presentation/widgets/add_friend_modal.dart';
+import 'package:shift_mate/features/invitation/application/invitation_inbox.dart';
+import 'package:shift_mate/features/invitation/data/api_invitation_repository.dart';
+import 'package:shift_mate/features/invitation/data/invitation_links.dart';
+import 'package:shift_mate/features/invitation/data/mock_invitation_repository.dart';
+import 'package:shift_mate/features/invitation/domain/invitation.dart';
+import 'package:shift_mate/features/invitation/presentation/invitation_overlay.dart';
+import 'package:shift_mate/features/invitation/presentation/invitation_review_page.dart';
 
 import '../../helpers/phone_auth_fakes.dart';
 
@@ -388,6 +395,7 @@ _pumpTabs(
   bool with_friends = false,
   EdgeInsets safe_padding = EdgeInsets.zero,
   List<NotificationModel> initial_notifications = const [],
+  InvitationRepository? invitation_repository,
 }) async {
   await tester.binding.setSurfaceSize(screen_size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -405,10 +413,19 @@ _pumpTabs(
         (ref) => _FriendNotifier(with_friends: with_friends),
       ),
       notificationProvider.overrideWith((ref) => notifications),
+      if (invitation_repository != null) ...[
+        invitationRepositoryProvider.overrideWithValue(invitation_repository),
+        appUpdateControllerProvider.overrideWith(
+          (ref) => AppUpdateController(repository: null),
+        ),
+      ],
     ],
   );
   addTearDown(container.dispose);
   await container.read(authProvider.notifier).checkAuthStatus();
+  if (invitation_repository != null) {
+    await container.read(appUpdateControllerProvider.notifier).check();
+  }
   container.read(pendingPushNotificationNavigationProvider.notifier).state =
       pending;
   final root_key = GlobalKey<NavigatorState>();
@@ -430,7 +447,9 @@ _pumpTabs(
           ),
           child: RepaintBoundary(
             key: const ValueKey('main-tabs-capture'),
-            child: child!,
+            child: invitation_repository == null
+                ? child!
+                : InvitationOverlay(child: child!),
           ),
         ),
         home: const MainTabPage(),
@@ -573,6 +592,336 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
+
+  testWidgets('로그인·가입 뒤 초대를 한 번 열고 친구 요청과 그룹 승인 대기를 처리한다', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(375, 667));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _LoginRepository();
+    repository.user = repository.user.copyWith(requires_profile_setup: true);
+    final links = StreamController<String>();
+    addTearDown(links.close);
+    final container = ProviderContainer(
+      overrides: [
+        appUpdateControllerProvider.overrideWith(
+          (ref) => AppUpdateController(repository: null),
+        ),
+        authRepositoryProvider.overrideWithValue(repository),
+        pushPreferencesEnabledProvider.overrideWithValue(false),
+        initialAppearanceProvider.overrideWithValue(AppAppearance.dark),
+        calendarServiceProvider.overrideWithValue(_CalendarService()),
+        friendServiceProvider.overrideWithValue(_FriendService()),
+        groupRepositoryProvider.overrideWithValue(_GroupRepository()),
+        shiftTypesProvider.overrideWith((ref) async => []),
+        friendListProvider.overrideWith((ref) => _FriendNotifier()),
+        notificationProvider.overrideWith((ref) => _NotificationNotifier()),
+        invitationRepositoryProvider.overrideWithValue(
+          MockInvitationRepository(),
+        ),
+        invitationLinkStreamProvider.overrideWithValue(links.stream),
+        invitationLinkParserProvider.overrideWithValue(
+          const InvitationLinkParser(
+            https_host: 'www.shiftmate.co.kr',
+            kakao_app_key: 'test-key',
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const RepaintBoundary(
+          key: ValueKey('main-tabs-capture'),
+          child: app_main.ShiftMateApp(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+
+    links.add('https://www.shiftmate.co.kr/invite/sm-mock-friend');
+    await tester.pumpAndSettle();
+    expect(find.byType(InvitationReviewPage), findsNothing);
+    await tester.tap(find.byKey(const Key('google_login_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileSetupPage), findsOneWidget);
+    expect(find.byType(InvitationReviewPage), findsNothing);
+
+    links.add(
+      'kakaotest-key://kakaolink?action=invite&invite_token=sm-mock-friend',
+    );
+    repository.user = repository.user.copyWith(requires_profile_setup: false);
+    await container.read(authProvider.notifier).checkAuthStatus();
+    await tester.pumpAndSettle();
+    expect(find.byType(InvitationReviewPage), findsOneWidget);
+    expect(find.text('친구 추가'), findsOneWidget);
+    final inviter_name = find.text('테스트 사용자');
+    final phone_last4 = find.text('•••• 0000');
+    expect(
+      tester.getTopLeft(phone_last4).dy,
+      greaterThan(tester.getBottomLeft(inviter_name).dy),
+    );
+    expect(
+      tester.widget<Text>(phone_last4).style!.fontSize,
+      lessThan(tester.widget<Text>(inviter_name).style!.fontSize!),
+    );
+    expect(find.bySemanticsLabel('전화번호 끝 네 자리 0000'), findsOneWidget);
+    await tester.tap(find.text('친구 요청 보내기'));
+    await tester.pumpAndSettle();
+    expect(find.text('친구 요청을 보냈어요.'), findsOneWidget);
+    expect(phone_last4, findsOneWidget);
+    expect(container.read(invitationInboxProvider), isNull);
+    links.add('https://www.shiftmate.co.kr/invite/sm-mock-friend');
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('친구 추가 닫기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InvitationReviewPage), findsNothing);
+    expect(app_main.rootNavigatorKey.currentState!.canPop(), isFalse);
+
+    final root = app_main.rootNavigatorKey.currentState!;
+    final draft_field = find.byKey(
+      const ValueKey('invitation-background-draft'),
+    );
+    final form = root.push<bool>(
+      CupertinoPageRoute<bool>(
+        builder: (_) => const CupertinoPageScaffold(
+          child: SafeArea(
+            child: CupertinoTextField(
+              key: ValueKey('invitation-background-draft'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(draft_field, '작성 중인 내용');
+    final draft_focus = tester
+        .widget<EditableText>(
+          find.descendant(of: draft_field, matching: find.byType(EditableText)),
+        )
+        .focusNode;
+    links.add('https://www.shiftmate.co.kr/invite/sm-mock-group-approval');
+    await tester.pumpAndSettle();
+    expect(draft_field, findsOneWidget);
+    expect(draft_focus.hasFocus, isFalse);
+    expect(find.text('그룹 초대'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('그룹 초대 닫기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InvitationReviewPage), findsNothing);
+    expect(find.text('작성 중인 내용'), findsOneWidget);
+    expect(draft_focus.hasFocus, isTrue);
+
+    links.add('https://www.shiftmate.co.kr/invite/sm-mock-friend');
+    await tester.pumpAndSettle();
+    expect(find.text('친구 추가'), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(InvitationReviewPage), findsNothing);
+    expect(find.text('작성 중인 내용'), findsOneWidget);
+
+    final loading = root.push<void>(
+      CupertinoDialogRoute<void>(
+        context: tester.element(draft_field),
+        builder: (_) => const CupertinoAlertDialog(content: Text('저장 중')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    links.add('https://www.shiftmate.co.kr/invite/sm-mock-group-approval');
+    await tester.pumpAndSettle();
+    expect(find.text('저장 중'), findsOneWidget);
+    expect(find.text('그룹 초대'), findsOneWidget);
+    root.pop();
+    await tester.pumpAndSettle();
+    await loading;
+    expect(find.text('저장 중'), findsNothing);
+    expect(find.text('그룹 초대'), findsOneWidget);
+    root.pop(true);
+    await tester.pumpAndSettle();
+    expect(await form, isTrue);
+    final card = find.byKey(const ValueKey('invitation-review-card'));
+    final join_button = find.text('그룹 참여하기');
+    expect(find.byType(CalendarPage), findsOneWidget);
+    expect(find.text('그룹 초대'), findsOneWidget);
+    expect(find.text('테스트 그룹'), findsOneWidget);
+    expect(find.text('초대한 사람 테스트 사용자'), findsOneWidget);
+    expect(find.text('구성원 4명'), findsOneWidget);
+    expect(find.descendant(of: card, matching: join_button), findsOneWidget);
+    expect(tester.getRect(card).center, const Offset(187.5, 333.5));
+    await _captureTabFrame(tester, 'group-invitation-portrait');
+
+    await tester.binding.setSurfaceSize(const Size(667, 375));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(card).center, const Offset(333.5, 187.5));
+    await _captureTabFrame(tester, 'group-invitation-landscape');
+    await tester.tap(join_button);
+    await tester.pumpAndSettle();
+    expect(find.text('그룹 가입 승인을 기다리고 있어요.'), findsOneWidget);
+    expect(card, findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('그룹 초대 닫기'));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+
+    links.add('https://www.shiftmate.co.kr/invite/sm-mock-expired');
+    await tester.pumpAndSettle();
+    expect(find.text('초대가 만료됐어요. 새 링크를 요청해주세요.'), findsOneWidget);
+    expect(container.read(invitationInboxProvider), isNull);
+    await tester.tap(find.bySemanticsLabel('초대 확인 닫기'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('main-tab-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('add-friend-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('전화번호로 친구 찾기'), findsOneWidget);
+    await tester.tap(find.text('카카오톡으로 친구 초대'));
+    await tester.pumpAndSettle();
+    expect(find.text('모의 공유를 확인했어요.'), findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+
+    links.add('https://www.shiftmate.co.kr/invite/sm-mock-friend');
+    await tester.pumpAndSettle();
+    expect(find.byType(InvitationReviewPage), findsOneWidget);
+    expect(await container.read(authProvider.notifier).logout(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.byType(InvitationReviewPage), findsNothing);
+    expect(container.read(invitationInboxProvider), isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('그룹 정보 위에서 친구·그룹 초대를 열고 닫아도 같은 화면이 유지된다', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final app = await _pumpTabs(
+      tester,
+      invitation_repository: MockInvitationRepository(),
+    );
+    await tester.tap(find.byKey(const ValueKey('main-tab-1')));
+    await tester.pumpAndSettle();
+    final tabs = AppTabNavigation.maybeOf(
+      tester.element(find.byType(FriendListPage)),
+    )!;
+    tabs.openFriends(
+      section: FriendTabSection.groups,
+      detail_builder: (_) => const GroupCalendarPage(group_id: 'group-1'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('group-calendar-management-button')),
+    );
+    await tester.pumpAndSettle();
+    final group_info = find.text('그룹 정보');
+    final group_info_element = tester.element(group_info);
+    final inbox = app.container.read(invitationInboxProvider.notifier);
+    for (final (token, title) in [
+      ('sm-mock-group', '그룹 초대'),
+      ('sm-mock-friend', '친구 추가'),
+    ]) {
+      await inbox.receive(token);
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.byType(InvitationReviewPage), findsOneWidget);
+      expect(app.root_key.currentState!.canPop(), isFalse);
+      await inbox.receive(token);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('$title 닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InvitationReviewPage), findsNothing);
+      expect(tester.element(group_info), same(group_info_element));
+    }
+  });
+
+  for (final scenario in [
+    (size: const Size(320, 568), dark_mode: false, root_form: false),
+    (size: const Size(667, 375), dark_mode: true, root_form: true),
+  ]) {
+    final size = scenario.size;
+    testWidgets('이미 친구인 초대는 중앙 카드에서 친구 캘린더로 연결한다 $size', (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final paths = <String>[];
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              paths.add(options.path);
+              handler.resolve(
+                Response<Object?>(
+                  requestOptions: options,
+                  data: <String, dynamic>{
+                    'success': true,
+                    'data': <String, dynamic>{
+                      'invite_type': 'FRIEND_INVITE',
+                      'status': 'ALREADY_FRIENDS',
+                      'friend': <String, dynamic>{
+                        'addressee_user_id': 'friend-1',
+                        'name': '초대 보낸 친구',
+                        'profile_image_url': null,
+                      },
+                    },
+                  },
+                ),
+              );
+            },
+          ),
+        );
+      addTearDown(() => dio.close(force: true));
+      final app = await _pumpTabs(
+        tester,
+        screen_size: size,
+        dark_mode: scenario.dark_mode,
+        with_friends: true,
+        invitation_repository: ApiInvitationRepository(dio),
+      );
+      if (scenario.root_form) {
+        unawaited(
+          app.root_key.currentState!.push(
+            CupertinoPageRoute<void>(builder: (_) => const Text('열려 있는 폼')),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      await app.container
+          .read(invitationInboxProvider.notifier)
+          .receive('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const ValueKey('invitation-review-card'));
+      final rect = tester.getRect(card);
+      expect(rect.center.dx, closeTo(size.width / 2, 1));
+      expect(rect.center.dy, closeTo(size.height / 2, 1));
+      expect(rect.left, greaterThanOrEqualTo(AppTheme.spacing_md));
+      expect(rect.top, greaterThanOrEqualTo(AppTheme.spacing_md));
+      expect(rect.width, lessThanOrEqualTo(360));
+      expect(
+        scenario.root_form ? find.text('열려 있는 폼') : find.byType(CalendarPage),
+        findsOneWidget,
+      );
+      expect(find.byType(FriendModalProfile), findsOneWidget);
+      expect(find.text('초대 보낸 친구'), findsOneWidget);
+      expect(find.textContaining('••••'), findsNothing);
+      expect(find.text('이미 친구입니다'), findsOneWidget);
+      expect(find.text('친구 요청 보내기'), findsNothing);
+      await _captureTabFrame(tester, 'friend-invitation-${size.width.toInt()}');
+
+      await tester.tap(find.text('친구 캘린더 열기'));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      if (scenario.root_form) {
+        expect(find.text('열려 있는 폼'), findsOneWidget);
+        expect(
+          find.byType(FriendCalendarPage, skipOffstage: false),
+          findsNothing,
+        );
+        app.root_key.currentState!.pop();
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(FriendCalendarPage), findsOneWidget);
+      expect(paths, ['/invitations/resolve']);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     '실제 앱 외관 설정·OS 변경·재실행용 저장과 탭/달력/route 상태를 보존한다',

@@ -1,5 +1,6 @@
 // ignore_for_file: non_constant_identifier_names
 
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
@@ -7,14 +8,25 @@ import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../constants/app_constants.dart';
+import '../network/account_request_scope.dart';
 import '../push/push_providers.dart';
 import '../theme/app_theme.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/app_update/application/app_update_controller.dart';
 import '../../features/calendar/presentation/pages/calendar_page.dart';
+import '../../features/friend/presentation/pages/friend_calendar_page.dart';
 import '../../features/friend/presentation/pages/friend_list_page.dart';
 import '../../features/friend/presentation/pages/notification_page.dart';
+import '../../features/friend/presentation/providers/friend_provider.dart';
 import '../../features/friend/presentation/providers/notification_provider.dart';
 import '../../features/group/application/group_providers.dart';
+import '../../features/group/presentation/pages/group_calendar_page.dart';
+import '../../features/group/presentation/pages/received_group_invitations_page.dart';
+import '../../features/invitation/application/invitation_inbox.dart';
+import '../../features/invitation/application/invitation_review_controller.dart';
+import '../../features/invitation/domain/invitation.dart';
+import '../../features/invitation/presentation/invitation_overlay.dart';
+import '../../features/invitation/presentation/invitation_review_page.dart';
 import 'app_navigation.dart';
 
 /// 인증 후 세 영역의 UI state와 각각의 탐색 이력을 보존한다.
@@ -25,7 +37,8 @@ class MainTabPage extends ConsumerStatefulWidget {
   ConsumerState<MainTabPage> createState() => _MainTabPageState();
 }
 
-class _MainTabPageState extends ConsumerState<MainTabPage> {
+class _MainTabPageState extends ConsumerState<MainTabPage>
+    with WidgetsBindingObserver {
   final _navigator_keys = List.generate(3, (_) => GlobalKey<NavigatorState>());
   final _friend_list_key = GlobalKey<FriendListPageState>();
   final _calendar_page_key = GlobalKey<CalendarPageState>();
@@ -33,18 +46,44 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
   int _selected_tab = 0;
   bool _pending_check_scheduled = false;
   int _friend_navigation_revision = 0;
+  InvitationOverlayState? _invitation_overlay;
+  Route<InvitationDetails>? _invitation_route;
+  AccountRequestScope? _invitation_scope;
+  InvitationDetails? _invitation_destination;
 
   @override
   void initState() {
     super.initState();
     rootNavigationObserver.addListener(_schedulePendingNavigation);
+    if (ref.read(invitationRepositoryProvider) != null) {
+      WidgetsBinding.instance.addObserver(this);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _invitation_overlay = InvitationOverlay.maybeOf(context);
     _schedulePendingNavigation();
   }
 
   @override
   void dispose() {
     rootNavigationObserver.removeListener(_schedulePendingNavigation);
+    WidgetsBinding.instance.removeObserver(this);
+    _invitation_scope?.cancel();
+    final route = _invitation_route;
+    if (route != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
+    }
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _schedulePendingNavigation();
   }
 
   void _schedulePendingNavigation() {
@@ -52,18 +91,114 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
     _pending_check_scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _pending_check_scheduled = false;
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (!mounted) return;
       final auth_state = ref.read(authProvider);
       if (auth_state.status != AuthStatus.authenticated ||
-          auth_state.requires_profile_setup ||
-          !ref.read(pendingPushNotificationNavigationProvider)) {
+          auth_state.requires_profile_setup) {
         return;
       }
-      ref.read(pendingPushNotificationNavigationProvider.notifier).state =
-          false;
-      _selectTab(2);
-      _navigator_keys[2].currentState?.popUntil((route) => route.isFirst);
+      // App destinations still wait until existing root screens have closed.
+      if (_invitation_route == null &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        final destination = _invitation_destination;
+        if (destination != null) {
+          _invitation_destination = null;
+          _navigateFromInvitation(destination);
+          _schedulePendingNavigation();
+          return;
+        }
+        if (ref.read(pendingPushNotificationNavigationProvider)) {
+          ref.read(pendingPushNotificationNavigationProvider.notifier).state =
+              false;
+          _selectTab(2);
+          _navigator_keys[2].currentState?.popUntil((route) => route.isFirst);
+          return;
+        }
+      }
+      final user_id = auth_state.user?.id;
+      if (user_id != null && ref.read(invitationRepositoryProvider) != null) {
+        unawaited(_openPendingInvitation(user_id));
+      }
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _openPendingInvitation(String user_id) async {
+    final overlay = _invitation_overlay;
+    final update = ref.read(appUpdateControllerProvider);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (!update.initialized ||
+        update.update_required ||
+        update.checking ||
+        lifecycle != null && lifecycle != AppLifecycleState.resumed ||
+        _invitation_route != null ||
+        overlay == null ||
+        !overlay.canShow) {
+      return;
+    }
+    final inbox = ref.read(invitationInboxProvider.notifier);
+    final invitation = inbox.claim(user_id);
+    if (invitation == null) return;
+
+    final scope = AccountRequestScope(user_id);
+    final review = InvitationReview(token: invitation.token, scope: scope);
+    final route = CupertinoDialogRoute<InvitationDetails>(
+      context: context,
+      builder: (_) => InvitationReviewPage(
+        review: review,
+        onResolved: () => unawaited(inbox.clearStored(invitation)),
+      ),
+    );
+    _invitation_route = route;
+    _invitation_scope = scope;
+    InvitationDetails? destination;
+    try {
+      destination = await overlay.show(route);
+    } finally {
+      scope.cancel();
+      await inbox.discard(invitation);
+      _invitation_route = null;
+      _invitation_scope = null;
+      _schedulePendingNavigation();
+    }
+    if (mounted &&
+        ref.read(authProvider).user?.id == user_id &&
+        destination != null) {
+      _invitation_destination = destination;
+    }
+  }
+
+  void _navigateFromInvitation(InvitationDetails details) {
+    switch (details.status) {
+      case InvitationStatus.friendRequestReceived:
+        _selectTab(2);
+        _navigator_keys[2].currentState?.popUntil((route) => route.isFirst);
+      case InvitationStatus.alreadyFriends:
+        final matches = ref
+            .read(friendListProvider)
+            .friends
+            .where((friend) => friend.userId == details.target_id);
+        final friend = matches.firstOrNull;
+        _openFriends(
+          FriendTabSection.friends,
+          friend == null ? null : (_) => FriendCalendarPage(friend: friend),
+        );
+      case InvitationStatus.groupJoined when AppConstants.group_api_enabled:
+        unawaited(ref.read(groupListProvider.notifier).loadGroups());
+        ref.invalidate(groupDetailProvider(details.target_id));
+        _openFriends(
+          FriendTabSection.groups,
+          (_) => GroupCalendarPage(group_id: details.target_id),
+        );
+      case InvitationStatus.groupDirectInvitationPending
+          when AppConstants.group_api_enabled:
+        _openFriends(
+          FriendTabSection.groups,
+          (_) => const ReceivedGroupInvitationsPage(),
+        );
+      default:
+        break;
+    }
   }
 
   void _selectTab(int index) {
@@ -80,6 +215,9 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
       }
     } else if (previous_tab == 2 && index != 2) {
       ref.read(notificationProvider.notifier).fetchUnreadCount();
+    }
+    if (ref.read(invitationRepositoryProvider) != null) {
+      _schedulePendingNavigation();
     }
   }
 
@@ -136,6 +274,16 @@ class _MainTabPageState extends ConsumerState<MainTabPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(invitationRepositoryProvider) != null) {
+      ref.listen(
+        invitationInboxProvider,
+        (_, _) => _schedulePendingNavigation(),
+      );
+      ref.listen(
+        appUpdateControllerProvider,
+        (_, _) => _schedulePendingNavigation(),
+      );
+    }
     ref.listen<bool>(pendingPushNotificationNavigationProvider, (_, next) {
       if (next) _schedulePendingNavigation();
     });

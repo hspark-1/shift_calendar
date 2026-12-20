@@ -28,6 +28,8 @@ import 'core/push/push_providers.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/data/services/firebase_phone_auth_service.dart';
 import 'features/home_widget/application/widget_sync_coordinator.dart';
+import 'features/invitation/application/invitation_inbox.dart';
+import 'features/invitation/presentation/invitation_overlay.dart';
 import 'features/shift_alarm/application/shift_alarm_coordinator.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -103,10 +105,21 @@ class ShiftMateApp extends ConsumerStatefulWidget {
 
 class _ShiftMateAppState extends ConsumerState<ShiftMateApp>
     with WidgetsBindingObserver {
+  final _invitation_overlay_key = GlobalKey<InvitationOverlayState>();
+  StreamSubscription<String>? _invitation_links;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (ref.read(invitationRepositoryProvider) != null) {
+      final inbox = ref.read(invitationInboxProvider.notifier);
+      final parser = ref.read(invitationLinkParserProvider);
+      _invitation_links = ref.read(invitationLinkStreamProvider).listen((link) {
+        final token = parser.parse(link);
+        if (token != null) unawaited(inbox.receive(token));
+      }, onError: (Object _) {});
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
@@ -120,6 +133,10 @@ class _ShiftMateAppState extends ConsumerState<ShiftMateApp>
     if (state == AppLifecycleState.resumed) _requestInitialAlarmAuthorization();
   }
 
+  @override
+  Future<bool> didPopRoute() async =>
+      await _invitation_overlay_key.currentState?.handleBack() ?? false;
+
   void _requestInitialAlarmAuthorization() {
     unawaited(
       ref.read(shiftAlarmProvider.notifier).requestInitialAuthorization(),
@@ -128,12 +145,16 @@ class _ShiftMateAppState extends ConsumerState<ShiftMateApp>
 
   @override
   void dispose() {
+    unawaited(_invitation_links?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final has_invitation_overlay = ref.watch(
+      invitationRepositoryProvider.select((repository) => repository != null),
+    );
     final appearance = AppConstants.dark_mode_enabled
         ? ref.watch(appearanceProvider)
         : AppAppearance.light;
@@ -151,7 +172,11 @@ class _ShiftMateAppState extends ConsumerState<ShiftMateApp>
       ),
       builder: (context, child) => AppDisplayViewport(
         initial_metrics: widget.initial_display_metrics,
-        child: AppUpdateGate(child: child!),
+        child: AppUpdateGate(
+          child: has_invitation_overlay
+              ? InvitationOverlay(key: _invitation_overlay_key, child: child!)
+              : child!,
+        ),
       ),
       home: const AuthWrapper(),
     );

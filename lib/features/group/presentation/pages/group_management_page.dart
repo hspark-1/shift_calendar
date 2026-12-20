@@ -11,6 +11,9 @@ import '../../../../core/widgets/profile_image.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../friend/data/models/friend_model.dart';
 import '../../../friend/presentation/providers/friend_provider.dart';
+import '../../../invitation/application/invitation_inbox.dart';
+import '../../../invitation/domain/invitation.dart';
+import '../../../invitation/presentation/invitation_share_sheet.dart';
 import '../../application/group_calendar_provider.dart';
 import '../../application/group_providers.dart';
 import '../../domain/entities/group_models.dart';
@@ -427,6 +430,25 @@ class _GroupManagementPageState extends ConsumerState<GroupManagementPage> {
   }
 
   Future<void> _openInvitePage(GroupDetail group) async {
+    if (ref.read(invitationRepositoryProvider) != null &&
+        ref
+            .read(kakaoInvitationShareProvider)
+            .isConfigured(InvitationKind.group)) {
+      final method = await chooseInvitationMethod(
+        context,
+        title: '구성원 초대',
+        existing_label: '친구 목록에서 초대',
+        kakao_label: '카카오톡으로 그룹 초대',
+      );
+      if (!mounted || method == null) return;
+      if (method == InvitationMethod.kakao) {
+        await showInvitationShare(
+          context,
+          InvitationShareTarget.group(group.group_id),
+        );
+        return;
+      }
+    }
     final sent = await Navigator.of(context, rootNavigator: true).push<bool>(
       CupertinoPageRoute<bool>(
         builder: (context) => GroupInvitePage(group: group),

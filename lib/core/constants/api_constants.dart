@@ -75,6 +75,10 @@ class ApiConstants {
   static const String friend_requests_received = '/friend-requests/received';
   static const String friend_requests_sent = '/friend-requests/sent';
 
+  static const String invitations = '/invitations';
+  static const String invitations_resolve = '$invitations/resolve';
+  static const String invitations_accept = '$invitations/accept';
+
   // 알림 관련 엔드포인트
   static const String notifications = '/notifications';
   static const String notifications_unread_count =

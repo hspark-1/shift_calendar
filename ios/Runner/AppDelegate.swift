@@ -4,6 +4,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var shift_alarm_bridge: ShiftAlarmBridge?
+  private var invitation_links: InvitationLinks?
 
   override func application(
     _ application: UIApplication,
@@ -13,6 +14,11 @@ import UIKit
   }
 
   func didInitializeImplicitFlutterEngine(_ engine_bridge: FlutterImplicitEngineBridge) {
+    if let registrar = engine_bridge.pluginRegistry.registrar(forPlugin: "ShiftMateInvitationLinks") {
+      let links = InvitationLinks(messenger: registrar.messenger())
+      invitation_links = links
+      registrar.addSceneDelegate(links)
+    }
     GeneratedPluginRegistrant.register(with: engine_bridge.pluginRegistry)
     if let registrar = engine_bridge.pluginRegistry.registrar(forPlugin: "ShiftMateDisplayMetrics") {
       registerDisplayMetrics(with: registrar)
@@ -61,5 +67,63 @@ import UIKit
         "vertical_scale": Double(current_size.height / reference_size.height),
       ])
     }
+  }
+}
+
+private final class InvitationLinks: NSObject, FlutterSceneLifeCycleDelegate {
+  private let channel: FlutterMethodChannel
+  private var pending_link: String?
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "shiftmate/invitation_links", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "takeLink" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let pending = self?.pending_link
+      self?.pending_link = nil
+      result(pending)
+    }
+  }
+
+  func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connection_options: UIScene.ConnectionOptions?
+  ) -> Bool {
+    guard let connection_options else { return false }
+    let urls = connection_options.urlContexts.map(\.url)
+      + connection_options.userActivities.compactMap(\.webpageURL)
+    // Preserve delivery of the rest of the launch options to other plugins.
+    _ = urls.first(where: receiveInvitation)
+    return false
+  }
+
+  func scene(_ scene: UIScene, openURLContexts url_contexts: Set<UIOpenURLContext>) -> Bool {
+    // A mixed batch still needs to reach login and other plugin handlers.
+    let handled = url_contexts.map { receiveInvitation($0.url) }
+    return !handled.isEmpty && handled.allSatisfy { $0 }
+  }
+
+  func scene(_ scene: UIScene, continue user_activity: NSUserActivity) -> Bool {
+    guard let url = user_activity.webpageURL else { return false }
+    return receiveInvitation(url)
+  }
+
+  private func receiveInvitation(_ url: URL) -> Bool {
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+      return false
+    }
+    let https_invitation = components.scheme == "https"
+      && components.host == "www.shiftmate.co.kr"
+      && components.percentEncodedPath.hasPrefix("/invite/")
+    let kakao_invitation = components.scheme?.hasPrefix("kakao") == true
+      && components.host == "kakaolink"
+    guard https_invitation || kakao_invitation else { return false }
+    pending_link = url.absoluteString
+    channel.invokeMethod("linkAvailable", arguments: nil)
+    return true
   }
 }

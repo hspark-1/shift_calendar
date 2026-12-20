@@ -1,5 +1,42 @@
 # 프로젝트 컨텍스트
 
+## 카카오톡 초대 운영 활성화 (2026-12-20, ADR-0167)
+
+- **Behavior change** Profile·Release가 센터의 인증 초대 API에 연결된다. 카카오 친구·그룹 템플릿은 유형별 운영 빌드 설정에서 읽고, 보류한 링크는 운영 전용 보안 저장 키를 사용한다. 서버가 `INVITATIONS_DISABLED`를 반환하면 공유·확인 화면에 사용 불가를 표시한다.
+- 현행 서버의 공개 안내는 `GET /invite/{token}`으로 제공한다. 배포된 www 정적 안내가 호출하는 `POST /invitation-status`에 대응하는 공개 API가 현행 서버에 없다. [운영 활성화와 플랫폼 검증](KAKAO_INVITE_FLUTTER_PLAN.md#11-운영-활성화) · [www 연결](app_store_web/DEPLOY_GUIDE.md#2026-12-20-운영-초대-안내-연결)
+
+## 친구·그룹 초대 오버레이 (2026-12-15, ADR-0166)
+
+- **Behavior change(UI)** 앱이 활성화되고 가입 및 업데이트 확인을 마치면, 친구·그룹 화면이나 작성 폼 및 저장 중 모달 위에 초대 확인을 연다. 초대는 [전용 Navigator](../lib/features/invitation/presentation/invitation_overlay.dart)에서 표시되므로 X나 시스템 뒤로가기로 초대만 닫을 수 있고, 기존 화면의 저장 및 닫기 결과도 자체 Navigator로 전달된다.
+- 초대에서 캘린더나 받은 요청으로 이동할 때는 [메인 탭](../lib/core/navigation/main_tab_page.dart)이 앞에 남은 루트 화면이 닫힌 뒤 목적지를 연다. 오버레이의 역할·의존성·사용 예와 테스트는 [초대 오버레이](KAKAO_INVITE_FLUTTER_PLAN.md#10-초대-오버레이)에 있다.
+
+## 카카오톡 그룹 초대 중앙 모달 (2026-12-15, ADR-0165)
+
+- **Behavior change(UI)** 그룹 캘린더 초대 링크를 열면 현재 화면 위 중앙 카드에서 그룹 이름, 초대한 사람, 인원, 참여 상태와 후속 버튼을 확인한다. 친구 초대와 같은 제목·닫기·기본 버튼을 사용하고, 창이 짧으면 본문을 스크롤한다.
+- 참여 성공과 이미 가입된 그룹은 기존 그룹 탭과 캘린더 경로로 연결한다. 받은 지정 초대가 있으면 받은 그룹 초대 화면을 연다. [파일과 모의 실행](KAKAO_INVITE_FLUTTER_PLAN.md#9-그룹-초대-중앙-모달)
+
+## 카카오톡 친구 초대 중앙 모달 (2026-12-15, ADR-0164)
+
+- **Behavior change(UI)** 카카오톡 친구 초대를 열면 `친구 추가`라는 제목의 중앙 카드에서 프로필, 친구 관계 상태와 후속 버튼을 확인한다. 이미 친구인 경우 `이미 친구입니다`와 `친구 캘린더 열기`를 표시한다. 닫기 버튼으로 원래 화면에 돌아갈 수 있고, 가용 높이가 짧으면 본문을 스크롤한다.
+- 등록된 번호가 있으면 기존 가입 완료 게이트를 통과한 친구 초대 상세에서 `friend.phone_last4`를 받아 프로필 이름 아래에 `•••• 1234` 형식으로 작게 표시한다. 응답에 네 자리 숫자가 없으면 해당 줄을 생략한다. [서버 초대 계약](../../shift_calendar_server/_docs/INVITATION_LINKS_GUIDE.md#api-계약)
+- [탭 탐색](../lib/core/navigation/main_tab_page.dart)이 가입과 앱 준비 확인 후 초대 오버레이에서 `CupertinoDialogRoute`를 연다. 초대 화면은 친구 검색의 `FriendModalHeader`, `FriendModalProfile`, `FriendModalPrimaryButton`을 재사용한다. 기존 친구 목록에 초대 상대가 있으면 캘린더로 연결하고, 목록에 없으면 친구 탭 목록을 연다. [파일 역할과 모의 실행](KAKAO_INVITE_FLUTTER_PLAN.md#8-친구-초대-중앙-모달)
+
+## Flutter Stage 초대 API 연결 (2026-12-20, ADR-0168)
+
+- **Behavior change** 기본 iOS·Android Debug가 Stage 주소를 사용할 때 [API repository](../lib/features/invitation/data/api_invitation_repository.dart)가 기존 인증 Dio와 `AccountRequestScope`를 통해 초대를 발급·조회·처리한다. 발급 응답의 토큰과 이름은 기존 카카오 SDK 공유 요청에 전달한다. 로컬 API 주소를 사용하는 Debug에서는 실제 초대를 비활성화한다.
+- 실제 친구 메뉴는 `KAKAO_FRIEND_INVITE_TEMPLATE_ID_STAGE`, 그룹 메뉴는 `KAKAO_GROUP_INVITE_TEMPLATE_ID_STAGE`가 각각 필요하다. 환경 설정, 계약, 파일 역할과 검증 명령은 [Stage 초대 API 연결](KAKAO_INVITE_FLUTTER_PLAN.md#7-stage-초대-api-연결)을 따른다.
+
+## 카카오톡 초대 Phase 4 모의 구현 (2026-12-15, ADR-0162)
+
+- **Behavior change** Android 공용 Activity의 HTTPS·`kakaolink` 필터와 iOS Scene이 초대를 네이티브 채널로 전달한다. `ShiftMateApp`이 파싱하고 가입 완료된 `MainTabPage`가 업데이트 검사·앱 활성·초대 오버레이 준비 상태를 확인해 한 번만 확인 화면을 연다. 기존 카카오 `oauth` 콜백은 기존 SDK에서 처리한다.
+- Debug의 `INVITATION_MOCK_ENABLED=true`에서 `sm-mock-` 초대 조회·친구 요청·그룹 참여 상태와 카카오 공유 대역을 사용한다. 파일별 역할, 의존성과 실행 예는 [모의 구현과 실행](KAKAO_INVITE_FLUTTER_PLAN.md#6-모의-구현과-실행)에 있다.
+- iPhone에서 모의 메뉴를 보려면 VS Code의 `ShiftMate (iOS debug invitation mock)`으로 새로 실행한다. 초대 옵션은 컴파일 시 읽는다. 친구 탭 오른쪽 상단의 친구 추가 아이콘과 그룹 정보의 `친구 초대`에서 확인한다. [VS Code 실행 구성](../.vscode/launch.json)
+
+## 카카오톡 초대 Phase 4 Flutter 계획 (2026-12-14)
+
+- [Phase 4 개발 계획](KAKAO_INVITE_FLUTTER_PLAN.md)은 Phase 3 스텝 6의 운영 링크·플랫폼 설정과 Stage 미완료 항목을 인계한다. 기존 `AuthWrapper`, `AppUpdateGate`, Riverpod, `Navigator` 및 친구·그룹 기능에 의존한다. 링크 최초·재수신, 가입 복원, 모의 친구·그룹 화면, 공통 카카오 공유의 구현 순서와 Stage 인수 체크리스트로 사용한다.
+- 앱은 Phase 2의 인증 상세 조회·친구 요청·그룹 수락 계약을 연결한다. `/invitation-status`는 웹 안내에 사용한다. 현재 친구 요청의 `addressee_user_id`와 계정 지정 그룹 초대는 기존 계약이다. Stage API와 실제 템플릿 연결은 모의 개발 후, 운영 발송은 실제 vhost·API·앱의 토큰 로그 검증 후 진행한다.
+
 ## 카카오톡 초대 Phase 3 웹·인프라 계획 (2026-12-14)
 
 - [Phase 3 작업 계획](KAKAO_INVITE_WEB_INFRA_PLAN.md)은 공통 초대 안내, 직접 배포 APK 설치 안내, 카카오 메시지 이미지, Android App Links·iOS Universal Links, Nginx 로그 보호의 구현 순서와 Stage 인수 기준을 정의한다. 기존 www 배포 가이드, 인접 서버의 APK 정책 API와 Phase 2 공개 검증 계약, 실제 Android 서명 및 iOS 앱 식별자에 의존한다. Phase 3 착수와 Phase 4 앱 링크 인계에 사용한다.

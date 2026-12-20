@@ -13,6 +13,9 @@ import '../../../group/presentation/pages/group_calendar_page.dart';
 import '../../../group/presentation/pages/group_create_page.dart';
 import '../../../group/presentation/pages/received_group_invitations_page.dart';
 import '../../../group/presentation/widgets/group_room_list_view.dart';
+import '../../../invitation/application/invitation_inbox.dart';
+import '../../../invitation/domain/invitation.dart';
+import '../../../invitation/presentation/invitation_share_sheet.dart';
 import '../../data/models/friend_model.dart';
 import '../providers/friend_provider.dart';
 import '../widgets/add_friend_modal.dart';
@@ -435,6 +438,25 @@ class FriendListPageState extends ConsumerState<FriendListPage> {
   }
 
   Future<void> _showAddFriendModal(BuildContext context) async {
+    if (ref.read(invitationRepositoryProvider) != null &&
+        ref
+            .read(kakaoInvitationShareProvider)
+            .isConfigured(InvitationKind.friend)) {
+      final method = await chooseInvitationMethod(
+        context,
+        title: '친구 추가',
+        existing_label: '전화번호로 친구 찾기',
+        kakao_label: '카카오톡으로 친구 초대',
+      );
+      if (!context.mounted || method == null) return;
+      if (method == InvitationMethod.kakao) {
+        await showInvitationShare(
+          context,
+          const InvitationShareTarget.friend(),
+        );
+        return;
+      }
+    }
     final tabs = AppTabNavigation.maybeOf(context);
     final open_received_requests = await showCupertinoModalPopup<bool>(
       context: context,

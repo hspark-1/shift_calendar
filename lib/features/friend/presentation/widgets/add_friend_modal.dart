@@ -113,7 +113,13 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                           ],
                           if (user != null) ...[
                             const SizedBox(height: 24),
-                            _buildProfile(user),
+                            FriendModalProfile(
+                              key: const ValueKey('add-friend-profile'),
+                              name: user.name,
+                              image_url: user.profileImageUrl,
+                              email: user.email,
+                              status: _accountStatus(user),
+                            ),
                           ],
                           if (_request_error != null) ...[
                             const SizedBox(height: 12),
@@ -319,44 +325,11 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
                   borderRadius: BorderRadius.circular(2.5),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.spacing_md,
-                  AppTheme.spacing_xs,
-                  AppTheme.spacing_md,
-                  AppTheme.spacing_sm,
-                ),
-                child: Row(
-                  children: [
-                    const SizedBox(width: AppTheme.touch_target),
-                    Expanded(
-                      child: Text(
-                        '친구 추가',
-                        key: const ValueKey('add-friend-modal-title'),
-                        textAlign: TextAlign.center,
-                        style: AppTheme.of(context).heading_small,
-                      ),
-                    ),
-                    CupertinoButton(
-                      key: const ValueKey('add-friend-close-button'),
-                      minimumSize: AppTheme.button_min_size,
-                      padding: EdgeInsets.zero,
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Semantics(
-                        label: '친구 추가 닫기',
-                        child: ExcludeSemantics(
-                          child: Icon(
-                            CupertinoIcons.xmark,
-                            size: 20,
-                            color: AppTheme.of(
-                              context,
-                            ).on_surface_variant_color,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              FriendModalHeader(
+                title: '친구 추가',
+                title_key: const ValueKey('add-friend-modal-title'),
+                close_key: const ValueKey('add-friend-close-button'),
+                on_close: () => Navigator.of(context).pop(),
               ),
             ],
           ),
@@ -365,57 +338,8 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
     );
   }
 
-  Widget _buildProfile(SearchUserModel user) {
-    return Column(
-      key: const ValueKey('add-friend-profile'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Center(
-          child: ExcludeSemantics(
-            child: SizedBox(
-              width: 64,
-              height: 64,
-              child: ClipOval(
-                child: ColoredBox(
-                  color: AppTheme.of(context).surface_container_color,
-                  child: ProfileImage(
-                    image_url: user.profileImageUrl ?? '',
-                    fallback: Icon(
-                      CupertinoIcons.person_fill,
-                      size: 30,
-                      color: AppTheme.of(context).outline_color,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          user.name,
-          textAlign: TextAlign.center,
-          style: AppTheme.of(context).heading_small,
-        ),
-        const SizedBox(height: 4),
-        Text(user.email, textAlign: TextAlign.center, style: _supportingStyle),
-        if (_accountStatus(user) case final String status) ...[
-          const SizedBox(height: 16),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              status,
-              textAlign: TextAlign.center,
-              style: _supportingStyle,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
   String? _accountStatus(SearchUserModel user) {
-    if (user.isFriend) return '이미 친구입니다';
+    if (user.isFriend) return FriendModalProfile.already_friends_message;
     if (_sent_user_ids.contains(user.userId) ||
         (user.hasPendingRequest && user.pendingRequestDirection == 'sent')) {
       return '요청을 보냈어요 · 수락 대기 중';
@@ -435,8 +359,8 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
       final can_retry =
           error != null &&
           !(error is ApiException && error.code == 'USER_NOT_FOUND');
-      return _buildButton(
-        key: const ValueKey('add-friend-search-button'),
+      return FriendModalPrimaryButton(
+        button_key: const ValueKey('add-friend-search-button'),
         label: can_retry ? '다시 시도' : '친구 찾기',
         on_pressed: state.isLoading ? null : _searchUser,
         loading_label: state.isLoading ? '친구 확인 중' : null,
@@ -446,60 +370,24 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
         _sent_user_ids.contains(user.userId) ||
         (user.hasPendingRequest &&
             user.pendingRequestDirection != 'received')) {
-      return _buildButton(
-        key: const ValueKey('add-friend-done-button'),
+      return FriendModalPrimaryButton(
+        button_key: const ValueKey('add-friend-done-button'),
         label: '완료',
         on_pressed: () => Navigator.of(context).pop(),
       );
     }
     if (user.hasPendingRequest) {
-      return _buildButton(
-        key: const ValueKey('add-friend-received-request-button'),
+      return FriendModalPrimaryButton(
+        button_key: const ValueKey('add-friend-received-request-button'),
         label: '받은 요청 확인',
         on_pressed: () => Navigator.of(context).pop(true),
       );
     }
-    return _buildButton(
-      key: const ValueKey('add-friend-send-button'),
+    return FriendModalPrimaryButton(
+      button_key: const ValueKey('add-friend-send-button'),
       label: '친구 요청 보내기',
       on_pressed: _is_sending ? null : () => _sendFriendRequest(user.userId),
       loading_label: _is_sending ? '친구 요청 보내는 중' : null,
-    );
-  }
-
-  Widget _buildButton({
-    required Key key,
-    required String label,
-    required VoidCallback? on_pressed,
-    String? loading_label,
-  }) {
-    return CupertinoButton(
-      key: key,
-      minimumSize: const Size(52, 52),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.spacing_md,
-        vertical: AppTheme.spacing_sm,
-      ),
-      color: AppTheme.of(context).primary_color,
-      disabledColor: AppTheme.of(context).primary_color,
-      borderRadius: AppTheme.input_border_radius,
-      onPressed: on_pressed,
-      child: loading_label == null
-          ? Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppTheme.of(context).body_large.copyWith(
-                color: AppTheme.of(context).on_primary_color,
-                fontWeight: FontWeight.w600,
-              ),
-            )
-          : Semantics(
-              liveRegion: true,
-              label: loading_label,
-              child: CupertinoActivityIndicator(
-                color: AppTheme.of(context).on_primary_color,
-              ),
-            ),
     );
   }
 
@@ -646,5 +534,189 @@ class _AddFriendModalState extends ConsumerState<AddFriendModal> {
         );
       }
     });
+  }
+}
+
+class FriendModalHeader extends StatelessWidget {
+  const FriendModalHeader({
+    super.key,
+    required this.title,
+    required this.on_close,
+    this.title_key,
+    this.close_key,
+  });
+
+  final String title;
+  final VoidCallback? on_close;
+  final Key? title_key;
+  final Key? close_key;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AppTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.spacing_md,
+        AppTheme.spacing_xs,
+        AppTheme.spacing_md,
+        AppTheme.spacing_sm,
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: AppTheme.touch_target),
+          Expanded(
+            child: Text(
+              title,
+              key: title_key,
+              textAlign: TextAlign.center,
+              style: theme.heading_small,
+            ),
+          ),
+          CupertinoButton(
+            key: close_key,
+            minimumSize: AppTheme.button_min_size,
+            padding: EdgeInsets.zero,
+            onPressed: on_close,
+            child: Semantics(
+              label: '$title 닫기',
+              child: ExcludeSemantics(
+                child: Icon(
+                  CupertinoIcons.xmark,
+                  size: 20,
+                  color: theme.on_surface_variant_color,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class FriendModalProfile extends StatelessWidget {
+  const FriendModalProfile({
+    super.key,
+    required this.name,
+    this.image_url,
+    this.email,
+    this.phone_last4,
+    this.status,
+  });
+
+  static const already_friends_message = '이미 친구입니다';
+
+  final String name;
+  final String? image_url;
+  final String? email;
+  final String? phone_last4;
+  final String? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AppTheme.of(context);
+    final supporting_style = theme.body_medium.copyWith(
+      color: theme.on_surface_variant_color,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: ExcludeSemantics(
+            child: SizedBox.square(
+              dimension: 64,
+              child: ClipOval(
+                child: ColoredBox(
+                  color: theme.surface_container_color,
+                  child: ProfileImage(
+                    image_url: image_url ?? '',
+                    fallback: Icon(
+                      CupertinoIcons.person_fill,
+                      size: 30,
+                      color: theme.outline_color,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(name, textAlign: TextAlign.center, style: theme.heading_small),
+        if (phone_last4 case final digits?) ...[
+          const SizedBox(height: AppTheme.spacing_xs),
+          Semantics(
+            label: '전화번호 끝 네 자리 $digits',
+            excludeSemantics: true,
+            child: Text(
+              '•••• $digits',
+              textAlign: TextAlign.center,
+              style: theme.body_small,
+            ),
+          ),
+        ],
+        if (email case final address?) ...[
+          const SizedBox(height: 4),
+          Text(address, textAlign: TextAlign.center, style: supporting_style),
+        ],
+        if (status case final message?) ...[
+          const SizedBox(height: AppTheme.spacing_md),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: supporting_style,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class FriendModalPrimaryButton extends StatelessWidget {
+  const FriendModalPrimaryButton({
+    super.key,
+    required this.label,
+    required this.on_pressed,
+    this.button_key,
+    this.loading_label,
+  });
+
+  final String label;
+  final VoidCallback? on_pressed;
+  final Key? button_key;
+  final String? loading_label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AppTheme.of(context);
+    return CupertinoButton(
+      key: button_key,
+      minimumSize: const Size(52, 52),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spacing_md,
+        vertical: AppTheme.spacing_sm,
+      ),
+      color: theme.primary_color,
+      disabledColor: theme.primary_color,
+      borderRadius: AppTheme.input_border_radius,
+      onPressed: on_pressed,
+      child: loading_label == null
+          ? Text(
+              label,
+              textAlign: TextAlign.center,
+              style: theme.body_large.copyWith(
+                color: theme.on_primary_color,
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          : Semantics(
+              liveRegion: true,
+              label: loading_label,
+              child: CupertinoActivityIndicator(color: theme.on_primary_color),
+            ),
+    );
   }
 }

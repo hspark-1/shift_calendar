@@ -16,6 +16,21 @@
       ]
     },
     {
+      "name": "ShiftMate (iOS debug invitation mock)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "cwd": "${workspaceFolder}",
+      "flutterMode": "debug",
+      "env": {
+        "XCODE_XCCONFIG_FILE": "${workspaceFolder}/.vscode/xcode_build_location.xcconfig"
+      },
+      "toolArgs": [
+        "--dart-define-from-file=.env",
+        "--dart-define=INVITATION_MOCK_ENABLED=true"
+      ]
+    },
+    {
       "name": "ShiftMate (iOS debug local update test v0)",
       "request": "launch",
       "type": "dart",

@@ -2,6 +2,30 @@
 
 카카오톡 초대 안내, APK 설치 안내, 앱 연결 파일을 추가하는 작업은 [Phase 3 웹·인프라 계획](../KAKAO_INVITE_WEB_INFRA_PLAN.md)을 따른다.
 
+## 2026-12-20 운영 초대 안내 연결
+
+현재 공개 www의 `/invite/{token}` 정적 페이지는 `POST /invitation-status`의 404를 받아 사용 불가를 표시한다. 센터 OpenAPI와 Express 등록 경로에서 공개 `POST /api/v1/invitations/public-status`를 확인할 수 없다. 아래의 12월 14일 정적 안내 계획은 해당 공개 계약을 별도로 배포하는 경우에 적용한다.
+
+센터의 기존 공개 `GET /invite/{token}`을 사용하려면 www의 기존 `location ^~ /invite/`를 아래 라우팅으로 교체한다. 센터가 유효한 초대에 앱 열기와 설치 경로를 응답하고 `INVITATION_LINKS_ENABLED`를 적용한다. 운영 카카오 앱 열기에는 센터 환경의 `INVITATION_KAKAO_LINK_SCHEME`이 필요하다. [Express 라우트](../../../shift_calendar_server/src/routes/invitationWebRoutes.ts) · [서버 Nginx 예시](../../../shift_calendar_server/_docs/app_store_web/invitation-locations.conf.example)
+
+```nginx
+# http 컨텍스트
+limit_req_zone $binary_remote_addr zone=invitation_landing:10m rate=60r/m;
+
+# www HTTPS server 컨텍스트
+location ^~ /invite/ {
+    limit_req zone=invitation_landing burst=30 nodelay;
+    limit_req_status 429;
+    proxy_pass http://shiftmate_center_api_cluster;
+    proxy_set_header Host api.shiftmate.co.kr;
+    proxy_set_header Referer "";
+    proxy_cache off;
+    proxy_intercept_errors off;
+}
+```
+
+HTTP 리다이렉트와 HTTPS vhost에 [고정 경로 로그](nginx/shiftmate-invite-log.conf)를 적용하고, `/.well-known/`과 `/download`를 유지한다. 계획된 두 `/assets/kakao/` 이미지 위치는 현재 404이므로 해당 URL을 쓰는 템플릿에 적용하려면 자산을 먼저 게시한다. `nginx -t`와 reload 뒤 실제 테스트 초대의 앱 열기·설치 버튼, 만료 응답과 `no-store`·`no-referrer`, 합성 경로의 로그 마스킹을 확인한다. 웹 라우팅 롤백은 직전 vhost를 복구한다.
+
 ## 2026-12-14 기존 www에 API와 로그 연결
 
 [스텝 5 공개 검증](../KAKAO_INVITE_WEB_STEP5.md)에서 `www`의 안내 HTML은 200, 두 데이터 경로는 404였다. 기존 vhost에 `/invite`·`/download` location이 있으므로 [API 경로 스니펫](nginx/shiftmate-invite-api.conf)만 추가해 API를 연결한다.
