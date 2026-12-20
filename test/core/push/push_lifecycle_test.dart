@@ -245,6 +245,23 @@ void main() {
     expect(h.mode, PushPreferenceMode.enabled);
   });
 
+  test('문의 답변 푸시 탭은 기존 알림 목적지를 요청한다', () async {
+    final h = _Harness()..mode = PushPreferenceMode.enabled;
+    await h.coordinator.startAuthenticated(user_id: 'a');
+    h.opened.add(
+      const RemoteMessage(
+        data: {
+          'schema_version': '1',
+          'notification_id': 'support-reply-1',
+          'notification_type': 'SUPPORT_REPLY',
+          'destination': 'NOTIFICATIONS',
+        },
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(h.taps, 1);
+  });
+
   test('token 갱신 중 권한 변경은 후속 동기화에서 최신 실측값이 승리한다', () async {
     final h = _Harness();
     await h.coordinator.startAuthenticated(user_id: 'a');

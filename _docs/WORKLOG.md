@@ -1,5 +1,24 @@
 # 작업 로그
 
+## 2026-12-20 문의 답변 알림 Flutter 연동 검증
+
+- [DONE] (FE) `SUPPORT_REPLY` 목록과 푸시 탭 이동을 확인하고 앱 복귀 시 미읽음 배지를 갱신한다.
+  - 목적 — 전체 푸시를 끈 상태에서 백그라운드 중 들어온 문의 답변도 앱에 돌아오면 배지와 알림 탭에서 확인할 수 있게 한다.
+  - 변경과 영향 — 가입 완료 계정의 앱 복귀에서 기존 미읽음 API를 읽는다. 알림 목록을 연 뒤에 도착한 이전 미읽음 응답이 배지를 복원하지 않도록 한다. 문의 답변은 서버 문구를 기존 일반 알림 카드에 표시한다. [ADR-0170](DECISIONS.md#adr-0170--문의-답변에-기존-앱-알림-경로를-사용한다)
+  - 파일 — [AuthWrapper](../lib/main.dart), [알림 상태](../lib/features/friend/presentation/providers/notification_provider.dart), 기존 탭 위젯 및 푸시 lifecycle 테스트. [서버 작업 결과](../../shift_calendar_server/_docs/SUPPORT_REPLY_NOTIFICATION_IMPLEMENTATION_REPORT.md)
+  - 테스트 — Flutter 전체 913건 통과·기존 건너뜀 1건. 푸시 OFF와 Firebase 비활성에서 복귀 배지·목록·늦은 미읽음 응답을 확인했고, 모의 FCM의 `SUPPORT_REPLY` 탭 동작을 검증했다. Dart 분석과 포맷 검사 통과.
+  - 롤백 — 앱 복귀의 미읽음 조회와 응답 순서 처리 변경, 관련 회귀 테스트 및 문서 변경을 되돌린다.
+  - 다음 — Stage 서버 배포 후 iOS·Android 실기기 인수를 진행한다. [실기기 확인](PUSH_NOTIFICATION_GUIDE.md#미읽음-배지와-문의-답변)
+
+## 2026-12-20 문의 게시판 공식 답변 푸시
+
+- [DONE] (FE/BE) 앱 관리자가 다른 계정의 문의에 새 공식 답변을 등록하면 작성자에게 푸시를 전달한다.
+  - 목적 — 문의 작성자가 공식 답변을 확인할 수 있게 한다.
+  - 변경과 영향 — Express가 기존 푸시 흐름에 공식 답변을 연결한다. 푸시를 누르면 알림 탭을 열고 안내 문구는 **문의 게시판 → 내 문의**로 연결한다. [서버 작업 로그](../../shift_calendar_server/_docs/WORKLOG.md#2026-12-20-문의-게시판-공식-답변-푸시)
+  - 테스트 — Flutter 푸시·문의 게시판·알림 모델 테스트 35건과 PostgreSQL 게시판 통합 테스트 10건을 통과했다. 서버 전체 회귀의 기존 Apple 검증 3건은 서버 로그에 기록했다.
+  - 롤백 — 서버의 `SUPPORT_REPLY` 생성 변경을 되돌린다. 앱은 기존 알림 목적지와 표시 방식을 사용한다.
+  - 다음 — API 서버 배포 이후 실기기 발송을 확인한다.
+
 ## 2026-12-20 카카오톡 초대 출시 빌드
 
 - [DONE] (Release) 실기기에서 카카오톡 발송, 친구 요청, 그룹 참여 버튼의 성공을 사용자가 확인한 변경을 iOS App Store IPA와 Android 직접 배포 APK로 빌드했다.

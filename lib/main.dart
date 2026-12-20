@@ -27,6 +27,7 @@ import 'core/push/push_preferences.dart';
 import 'core/push/push_providers.dart';
 import 'features/app_update/presentation/app_update_gate.dart';
 import 'features/auth/data/services/firebase_phone_auth_service.dart';
+import 'features/friend/presentation/providers/notification_provider.dart';
 import 'features/home_widget/application/widget_sync_coordinator.dart';
 import 'features/invitation/application/invitation_inbox.dart';
 import 'features/invitation/presentation/invitation_overlay.dart';
@@ -212,6 +213,12 @@ class _AuthWrapperState extends ConsumerState<AuthWrapper>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      final auth_state = ref.read(authProvider);
+      if (auth_state.status == AuthStatus.authenticated &&
+          !auth_state.requires_profile_setup &&
+          auth_state.user != null) {
+        unawaited(ref.read(notificationProvider.notifier).fetchUnreadCount());
+      }
       unawaited(ref.read(pushCoordinatorProvider).onAppResumed());
       if (ref.read(pushPreferencesEnabledProvider)) {
         unawaited(

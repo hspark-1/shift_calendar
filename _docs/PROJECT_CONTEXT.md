@@ -1,5 +1,10 @@
 # 프로젝트 컨텍스트
 
+## 문의 게시판 공식 답변 푸시 (2026-12-20, ADR-0170)
+
+- **Behavior change** 앱의 게시판 관리에서 관리자가 다른 계정의 문의에 새 공식 답변을 등록하면 서버가 작성자에게 `SUPPORT_REPLY` 알림을 생성한다. 작성자의 추가 설명과 관리자 본인의 문의에 단 답변은 알림 생성에서 제외된다. 앱은 기존 `NOTIFICATIONS` 푸시를 수신하고 알림 탭을 연다. 고정 안내 문구는 문의 게시판의 **내 문의**로 안내한다. [서버 계약](../../shift_calendar_server/_docs/SUPPORT_BOARD_SERVER_GUIDE.md#공식-답변-알림)
+- **Behavior change(FE)** 가입 완료 계정이 앱으로 복귀하면 `AuthWrapper`에서 기존 미읽음 개수 API를 조회한다. 전체 푸시 OFF이거나 Firebase가 비활성인 환경에서도 복귀 시 배지에 반영된다. 목록 조회로 읽음 처리한 뒤 도착한 이전 개수 응답은 `NotificationNotifier`가 폐기한다. `SUPPORT_REPLY`는 기존 일반 알림 카드에 서버 문구를 표시한다. [미읽음 배지와 답변 알림](PUSH_NOTIFICATION_GUIDE.md#미읽음-배지와-문의-답변)
+
 ## 카카오톡 초대 출시 앱 1.4.1(1) (2026-12-20, ADR-0169)
 
 - 공용 표시 버전은 1.4.1(1), 앱 API 호환 번호는 4다. Android 직접 배포는 실제 `versionCode` 12를 사용한다. 기존 호환 3 앱의 강제 업데이트는 채널별 서버 최소값이 4일 때 적용된다. [출시 기록](releases/1.4.1.md) · [앱 업데이트 정책](APP_VERSION_POLICY.md#2026-12-20-1411--api-호환-4)

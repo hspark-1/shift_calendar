@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:table_calendar/table_calendar.dart';
+import 'package:shift_mate/core/constants/api_constants.dart';
 import 'package:shift_mate/core/constants/app_constants.dart';
 import 'package:shift_mate/features/friend/data/models/notification_model.dart';
 import 'package:shift_mate/features/friend/presentation/pages/friend_calendar_page.dart';
@@ -2041,6 +2042,120 @@ void main() {
     expect(find.byType(MainTabPage), findsOneWidget);
     expect(container.read(authProvider).user, repository.user);
     expect(app_main.rootNavigatorKey.currentState!.canPop(), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('푸시 없이 받은 문의 답변은 앱 복귀 배지와 알림 목록에 표시된다', (tester) async {
+    const title = '문의에 답변이 등록됐어요';
+    const body = '문의 게시판의 ‘내 문의’에서 확인해 주세요.';
+    var unread_count = 0;
+    var unread_requests = 0;
+    Completer<void>? delay_unread;
+    final dio = Dio();
+    addTearDown(dio.close);
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final Map<String, Object?> data;
+          switch (options.path) {
+            case ApiConstants.push_preferences:
+              data = {'push_enabled': false, 'updated_at': null};
+            case ApiConstants.notifications_unread_count:
+              unread_requests++;
+              data = {'unread_count': unread_count};
+              await delay_unread?.future;
+            case ApiConstants.notifications:
+              unread_count = 0;
+              data = {
+                'notifications': [
+                  {
+                    'notification_id': 'support-reply-1',
+                    'notification_type': 'SUPPORT_REPLY',
+                    'title': title,
+                    'body': body,
+                    'payload': <String, Object?>{},
+                    'actions': [],
+                    'is_read': true,
+                    'read_at': '2026-12-20T03:12:00Z',
+                    'created_at': '2026-12-20T03:00:00Z',
+                  },
+                ],
+                'pagination': {
+                  'page': 1,
+                  'limit': 20,
+                  'total': 1,
+                  'total_pages': 1,
+                },
+              };
+            default:
+              fail('예상하지 못한 요청 ${options.path}');
+          }
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {'success': true, 'data': data},
+            ),
+          );
+        },
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(_AuthRepository()),
+        calendarServiceProvider.overrideWithValue(_CalendarService()),
+        friendServiceProvider.overrideWithValue(_FriendService()),
+        groupRepositoryProvider.overrideWithValue(_GroupRepository()),
+        shiftTypesProvider.overrideWith((ref) async => []),
+        notificationServiceProvider.overrideWithValue(NotificationService(dio)),
+        pushFirebaseEnabledProvider.overrideWithValue(false),
+        pushPreferencesEnabledProvider.overrideWithValue(true),
+        pushPreferenceRemoteDataSourceProvider.overrideWithValue(
+          PushPreferenceRemoteDataSource(dio),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const CupertinoApp(home: app_main.AuthWrapper()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      container.read(pushPreferenceControllerProvider).preference?.push_enabled,
+      isFalse,
+    );
+    expect(unread_requests, 1);
+    final tab = find.byKey(const ValueKey('main-tab-2'));
+    final badge = find.descendant(of: tab, matching: find.text('1'));
+    expect(badge, findsNothing);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    unread_count = 1;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(unread_requests, 2);
+    expect(badge, findsOneWidget);
+
+    delay_unread = Completer<void>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(unread_requests, 3);
+    await tester.tap(tab);
+    await tester.pumpAndSettle();
+    expect(find.text(title), findsOneWidget);
+    expect(find.text(body), findsOneWidget);
+    expect(
+      container.read(notificationProvider).notifications.single.hasActions,
+      isFalse,
+    );
+    expect(badge, findsNothing);
+    delay_unread.complete();
+    await tester.pumpAndSettle();
+    expect(badge, findsNothing);
     expect(tester.takeException(), isNull);
   });
 

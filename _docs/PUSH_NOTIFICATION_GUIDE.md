@@ -77,6 +77,12 @@ main
 - 기존 기기 PUT은 실측 권한과 FCM token만 보낸다. resume 시 권한을 확인하여 5분 안에 바뀌었어도 동기화하고 여러 sync의 늦은 값이 권한을 덮지 않도록 직렬화/계정 취소한다. foreground OFF는 local banner만 차단, 미읽음 fetch/알림 탭 유지. background/종료 발송은 서버 gate로 차단하며 이미 제출된 메시지는 회수 불가.
 - 전체 푸시 기능 노출은 `--dart-define=PUSH_PREFERENCES_UI_ENABLED=true`를 사용한다(현재 기본 true, false로 비활성화 가능). [README 실행 예](../README.md#전체-푸시-알림-설정-qa). 실제 BE 배포/인수 전 운영 빌드 활성화 금지.
 
+### 미읽음 배지와 문의 답변
+
+- 가입 완료 계정이 앱으로 복귀하면 `AuthWrapper`가 `GET /api/v1/notifications/unread-count`를 조회한다. 전체 푸시 OFF 상태에서도 돌아왔을 때 알림 배지에 답변을 반영한다. 목록 조회가 성공하거나 더 최신 개수 조회를 시작한 뒤에는 이전 미읽음 응답을 적용하지 않는다.
+- `SUPPORT_REPLY`는 서버의 제목과 본문을 일반 알림 카드에 표시한다. 푸시를 누르거나 알림 탭을 열면 기존 목록을 조회한다. 답변은 **문의 게시판 → 내 문의**에서 확인한다. [서버 작업 결과](../../shift_calendar_server/_docs/SUPPORT_REPLY_NOTIFICATION_IMPLEMENTATION_REPORT.md)
+- 실기기 인수는 Stage에서 전체 푸시 OFF 계정으로 앱을 백그라운드에 둔 동안 공식 답변을 등록한 뒤, 앱 복귀 시 새 배지와 알림 카드가 표시되는지 확인한다. ON 계정은 실제 푸시 문구와 탭 이동도 확인한다.
+
 ## 4. 설치 UUID와 기기 API
 
 `InstallationIdService`는 RFC 4122 UUID를 secure storage에 생성·보관합니다. 손상된 값은 새 UUID로 교체하며 로그아웃 뒤에도 유지합니다.

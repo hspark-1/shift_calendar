@@ -74,6 +74,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
   final GroupRepository? _group_repository;
   final Future<void> Function(bool accepted) _on_group_invitation_responded;
   final Map<String, NotificationModel> _locallyRespondedNotifications = {};
+  int _unread_count_revision = 0;
 
   NotificationNotifier(
     this._notificationService,
@@ -96,6 +97,9 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
         page: page,
         limit: limit,
       );
+      if (!mounted) return;
+      // 목록에서 읽음 처리한 뒤 이전 개수 응답이 배지를 되돌리지 않게 한다.
+      _unread_count_revision++;
       state = NotificationState(
         notifications: _mergeLocalRespondedNotifications(
           response.data.notifications,
@@ -106,7 +110,7 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
         group_processing_ids: state.group_processing_ids,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e);
+      if (mounted) state = state.copyWith(isLoading: false, error: e);
     }
   }
 
@@ -142,8 +146,10 @@ class NotificationNotifier extends StateNotifier<NotificationState> {
 
   /// 미읽음 알림 개수 조회 (읽음 처리 안함)
   Future<void> fetchUnreadCount() async {
+    final revision = ++_unread_count_revision;
     try {
       final response = await _notificationService.getUnreadCount();
+      if (!mounted || revision != _unread_count_revision) return;
       state = state.copyWith(unreadCount: response.unreadCount);
     } catch (e) {
       // 미읽음 개수 조회 실패는 무시 (중요하지 않은 에러)

@@ -12,6 +12,7 @@ enum NotificationType {
   groupInvitationRejected,
   groupInvitationCanceled,
   scheduleShared,
+  supportReply,
   system,
   general;
 
@@ -35,6 +36,8 @@ enum NotificationType {
         return NotificationType.groupInvitationCanceled;
       case 'SCHEDULE_SHARED':
         return NotificationType.scheduleShared;
+      case 'SUPPORT_REPLY':
+        return NotificationType.supportReply;
       case 'SYSTEM':
         return NotificationType.system;
       case 'GENERAL':
@@ -61,6 +64,8 @@ enum NotificationType {
         return 'GROUP_INVITATION_CANCELED';
       case NotificationType.scheduleShared:
         return 'SCHEDULE_SHARED';
+      case NotificationType.supportReply:
+        return 'SUPPORT_REPLY';
       case NotificationType.system:
         return 'SYSTEM';
       case NotificationType.general:
