@@ -18,11 +18,15 @@ class SupportDetailPage extends ConsumerStatefulWidget {
     required this.post_id,
     required this.launch_external,
     this.submitted = false,
+    this.focus_reply_id,
+    this.on_back,
   });
 
   final String post_id;
   final ExternalPageLauncher launch_external;
   final bool submitted;
+  final String? focus_reply_id;
+  final VoidCallback? on_back;
 
   @override
   ConsumerState<SupportDetailPage> createState() => _SupportDetailPageState();
@@ -32,6 +36,10 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
   bool _busy = false;
   String? _feedback;
   Object? _error;
+  bool _show_full_thread = false;
+
+  SupportThreadTarget get _thread_target =>
+      (post_id: widget.post_id, focus_reply_id: widget.focus_reply_id);
 
   Future<void> _composeReply() async {
     if (_busy) return;
@@ -51,7 +59,7 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
       _error = null;
     });
     ref.invalidate(supportPostsProvider);
-    await ref.read(supportThreadProvider(widget.post_id).notifier).refresh();
+    await ref.read(supportThreadProvider(_thread_target).notifier).refresh();
   }
 
   Future<void> _report(SupportReportTarget target, {String? reply_id}) async {
@@ -128,7 +136,12 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
       if (!mounted) return;
       if (close) {
         ref.invalidate(supportPostsProvider);
-        Navigator.of(context).pop();
+        final on_back = widget.on_back;
+        if (on_back == null) {
+          Navigator.of(context).pop();
+        } else {
+          on_back();
+        }
       } else {
         setState(() => _feedback = feedback);
       }
@@ -143,7 +156,7 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
             error.code == 'SUPPORT_AUTHOR_UNAVAILABLE') {
           ref.invalidate(supportPostsProvider);
           await ref
-              .read(supportThreadProvider(widget.post_id).notifier)
+              .read(supportThreadProvider(_thread_target).notifier)
               .refresh(clear: error.statusCode == 404);
         }
       }
@@ -191,7 +204,7 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
   Widget build(BuildContext context) {
     final capability = ref.watch(supportCapabilitiesProvider);
     final mode = capability.asData?.value.mode;
-    final provider = supportThreadProvider(widget.post_id);
+    final provider = supportThreadProvider(_thread_target);
     final thread =
         mode == SupportBoardMode.open || mode == SupportBoardMode.readOnly
         ? ref.watch(provider)
@@ -210,7 +223,9 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
       });
     }
 
-    final detail = thread?.asData?.value.header;
+    final header = thread?.asData?.value.header;
+    final detail = header?.detail;
+    final showing_focus = !_show_full_thread && header?.focused_reply != null;
     final can_reply =
         detail != null &&
         detail.is_mine &&
@@ -219,6 +234,10 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
 
     return SupportScaffold(
       title: '문의 상세',
+      on_back: widget.on_back,
+      scroll_key: widget.focus_reply_id == null
+          ? null
+          : ValueKey(showing_focus),
       trailing:
           detail != null &&
               (detail.is_mine ||
@@ -236,7 +255,7 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
               ),
             )
           : null,
-      footer: can_reply
+      footer: can_reply && !showing_focus
           ? SupportPrimaryAction(
               label: '개발자에게 추가 설명',
               icon: CupertinoIcons.reply,
@@ -273,28 +292,58 @@ class _SupportDetailPageState extends ConsumerState<SupportDetailPage> {
                 ),
               ),
             ],
-            data: (feed) => _buildThread(
-              feed,
-              can_reply: can_reply,
-              load_more: ref.read(provider.notifier).loadMore,
-            ),
+            data: (feed) => showing_focus
+                ? [
+                    _buildFocusedReply(
+                      feed.header.detail,
+                      feed.header.focused_reply!,
+                    ),
+                  ]
+                : _buildThread(
+                    feed,
+                    can_reply: can_reply,
+                    load_more: ref.read(provider.notifier).loadMore,
+                  ),
           ),
       ],
     );
   }
 
+  Widget _buildFocusedReply(SupportDetail detail, SupportReply reply) {
+    return SupportSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(detail.post.title, style: AppTheme.of(context).heading_small),
+          const SizedBox(height: 12),
+          _ReplyTile(
+            key: ValueKey(reply.id),
+            reply: reply,
+            mine: detail.is_mine,
+          ),
+          _action('전체 대화 보기', () => setState(() => _show_full_thread = true)),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _buildThread(
-    SupportFeed<SupportReply, SupportDetail> feed, {
+    SupportFeed<SupportReply, SupportThreadHeader> feed, {
     required bool can_reply,
     required VoidCallback load_more,
   }) {
-    final detail = feed.header;
+    final detail = feed.header.detail;
     final closed = detail.post.workflow_status == 'CLOSED';
     return [
       SupportSection(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (feed.header.focus_unavailable)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: SupportNotice('이 답변을 더 이상 볼 수 없어요.'),
+              ),
             if (_feedback != null || widget.submitted)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),

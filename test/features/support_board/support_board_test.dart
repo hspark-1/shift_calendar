@@ -15,6 +15,7 @@ import 'package:shift_mate/features/auth/data/repositories/auth_repository_impl.
 import 'package:shift_mate/features/auth/domain/entities/user.dart';
 import 'package:shift_mate/features/auth/presentation/pages/settings_page.dart';
 import 'package:shift_mate/features/auth/presentation/providers/auth_provider.dart';
+import 'package:shift_mate/features/friend/presentation/pages/notification_page.dart';
 import 'package:shift_mate/features/support_board/presentation/support_board_page.dart';
 import 'package:shift_mate/features/support_board/presentation/support_board_widgets.dart';
 
@@ -100,6 +101,9 @@ class _Server {
   bool approved = false;
   bool fail_next_official_reply = false;
   bool admin_more_posts = false;
+  bool supports_focus = true;
+  bool focus_available = true;
+  final notifications = <Map<String, dynamic>>[];
   final admin_history = <Map<String, dynamic>>[];
   final official_replies = <Map<String, dynamic>>[];
   String created_category = 'BUG_REPORT';
@@ -107,6 +111,17 @@ class _Server {
   Response<Object?> respond(RequestOptions request) {
     final path = request.path;
     final method = request.method;
+    if (path == '/notifications') {
+      return success(request, {
+        'notifications': notifications,
+        'pagination': {
+          'page': 1,
+          'limit': 20,
+          'total': notifications.length,
+          'total_pages': 1,
+        },
+      });
+    }
     if (path == '$_base/capabilities') {
       if (mode == 'missing') return failure(request, 404, 'NOT_FOUND');
       return success(request, {
@@ -253,6 +268,11 @@ class _Server {
         'can_report': !mine,
         'can_report_author': !mine && author_active,
         'can_block_author': !mine && author_active,
+        if (supports_focus &&
+            request.queryParameters['focus_reply_id'] == _block)
+          'focused_reply': focus_available
+              ? reply(_block, developer: true, public: false)
+              : null,
         'replies': {
           'items': [
             reply(_reply, developer: true, public: !mine),
@@ -369,6 +389,45 @@ class _Server {
       'request_id': 'test-request',
     },
   );
+}
+
+Map<String, dynamic> _supportReplyNotification({
+  String? reply_id = _block,
+  bool include_action = true,
+}) => {
+  'notification_id': _block,
+  'notification_type': 'SUPPORT_REPLY',
+  'title': '문의에 답변이 등록됐어요',
+  'body': '문의 게시판의 ‘내 문의’에서 확인해 주세요.',
+  'payload': {'post_id': _post, if (reply_id != null) 'reply_id': reply_id},
+  'actions': [
+    if (include_action)
+      {'type': 'navigate', 'label': '답변 보기', 'route': '/support-board/reply'},
+  ],
+  'is_read': true,
+  'read_at': _time,
+  'created_at': _time,
+};
+
+Future<ProviderContainer> _launchNotifications(
+  WidgetTester tester,
+  _Server server,
+) async {
+  final container = ProviderContainer(
+    overrides: [
+      dioProvider.overrideWithValue(server.dio),
+      authProvider.overrideWith(_Auth.new),
+    ],
+  );
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: const CupertinoApp(home: NotificationPage()),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return container;
 }
 
 Future<ProviderContainer> _launch(
@@ -998,6 +1057,120 @@ void main() {
     expect(find.byType(SettingsPage), findsOneWidget);
     await _tap(tester, '문의 게시판');
     expect(find.text('공유된 오류 문의'), findsOneWidget);
+  });
+
+  testWidgets('알림에서 다음 페이지의 지정 답변을 열고 전체 대화와 알림으로 돌아간다', (tester) async {
+    final server = _Server()
+      ..mine = true
+      ..more_replies = true;
+    server.notifications.add(_supportReplyNotification());
+    await _launchNotifications(tester, server);
+    final list_request = server.requests.firstWhere(
+      (request) => request.path == '/notifications',
+    );
+    expect(list_request.queryParameters['support_reply_action'], '1');
+    final button = find.text('답변 보기');
+    await tester.tap(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('다음 페이지 답변'), findsOneWidget);
+    expect(find.text('개발자 답변 내용'), findsNothing);
+    final detail_requests = server.requests.where(
+      (request) => request.path == '$_base/posts/$_post',
+    );
+    expect(detail_requests.single.queryParameters['focus_reply_id'], _block);
+    expect(
+      server.requests.where(
+        (request) => request.path == '$_base/posts/$_post/replies',
+      ),
+      isEmpty,
+    );
+
+    await _tap(tester, '전체 대화 보기');
+    expect(find.text('대화 내역'), findsOneWidget);
+    expect(find.text('개발자 답변 내용'), findsOneWidget);
+    expect(find.text('전체 대화 보기'), findsNothing);
+    await _back(tester);
+    expect(button, findsOneWidget);
+
+    await _tap(tester, '답변 보기');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+    expect(find.byType(SupportBoardPage), findsNothing);
+  });
+
+  testWidgets('대상이 없는 과거 알림과 잘못된 답변 ID에는 버튼을 표시하지 않는다', (tester) async {
+    final server = _Server()..mine = true;
+    server.notifications.add(_supportReplyNotification(reply_id: 'invalid-id'));
+    server.notifications.add(
+      _supportReplyNotification(reply_id: null, include_action: false),
+    );
+    await _launchNotifications(tester, server);
+    expect(find.text('문의에 답변이 등록됐어요'), findsNWidgets(2));
+    expect(find.text('답변 보기'), findsNothing);
+  });
+
+  testWidgets('답변 조회 실패는 재시도할 수 있고 이전 서버로 복구되면 일반 대화를 연다', (tester) async {
+    var fail_focus = true;
+    final server = _Server()
+      ..mine = true
+      ..defer = (request) {
+        if (!fail_focus ||
+            request.queryParameters['focus_reply_id'] != _block) {
+          return null;
+        }
+        fail_focus = false;
+        return Future.value(
+          _Server.failure(request, 503, 'SERVICE_UNAVAILABLE'),
+        );
+      };
+    server.notifications.add(_supportReplyNotification());
+    await _launchNotifications(tester, server);
+
+    await _tap(tester, '답변 보기');
+    await _tap(tester, '다시 시도');
+    expect(find.text('다음 페이지 답변'), findsOneWidget);
+    await _back(tester);
+
+    server.supports_focus = false;
+    await _tap(tester, '답변 보기');
+    expect(find.text('개발자 답변 내용'), findsOneWidget);
+    expect(find.text('이 답변을 더 이상 볼 수 없어요.'), findsNothing);
+    expect(find.text('전체 대화 보기'), findsNothing);
+  });
+
+  testWidgets('숨겨진 답변은 대화를 표시하고 계정을 바꾸면 바로가기 상세가 닫힌다', (tester) async {
+    final server = _Server()
+      ..mine = true
+      ..focus_available = false;
+    server.notifications.add(_supportReplyNotification());
+    final container = await _launchNotifications(tester, server);
+    await _tap(tester, '답변 보기');
+    expect(find.text('이 답변을 더 이상 볼 수 없어요.'), findsOneWidget);
+    expect(find.text('개발자 답변 내용'), findsOneWidget);
+    expect(find.text('다음 페이지 답변'), findsNothing);
+    await _back(tester);
+
+    final pending = Completer<Response<Object?>>();
+    server.defer = (request) =>
+        request.path == '$_base/posts/$_post' ? pending.future : null;
+    await tester.tap(find.text('답변 보기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final request = server.requests.lastWhere(
+      (request) => request.path == '$_base/posts/$_post',
+    );
+    (container.read(authProvider.notifier) as _Auth).switchAccount(
+      'second-user',
+    );
+    await tester.pump();
+    expect(request.cancelToken?.isCancelled, isTrue);
+    pending.complete(server.respond(request));
+    await tester.pumpAndSettle();
+    expect(find.byType(SupportBoardPage), findsNothing);
+    expect(find.byType(NotificationPage), findsOneWidget);
+    expect(find.text('문의의 상세 내용'), findsNothing);
   });
 
   testWidgets('좁은 화면의 큰 글자 폼에서 첫 오류 필드에 포커스를 둔다', (tester) async {

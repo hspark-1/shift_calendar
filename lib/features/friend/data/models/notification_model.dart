@@ -98,6 +98,8 @@ enum NotificationActionType {
 
 /// 알림 액션 모델
 class NotificationAction {
+  static const supportReplyRoute = '/support-board/reply';
+
   final NotificationActionType type;
   final String label;
   final String? route; // navigate 타입일 때 이동할 경로
@@ -121,6 +123,11 @@ class NotificationAction {
 
 /// 알림 페이로드 (타입별 추가 데이터)
 class NotificationPayload {
+  static final _uuid_pattern = RegExp(
+    r'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$',
+    caseSensitive: false,
+  );
+
   final String? relatedUserId;
   final String? requestId;
   final String? userName;
@@ -185,6 +192,18 @@ class NotificationPayload {
     if (value is T) return value;
     return null;
   }
+
+  ({String post_id, String reply_id})? get support_reply_target {
+    final post_id = get<String>('post_id');
+    final reply_id = get<String>('reply_id');
+    if (post_id == null ||
+        !_uuid_pattern.hasMatch(post_id) ||
+        reply_id == null ||
+        !_uuid_pattern.hasMatch(reply_id)) {
+      return null;
+    }
+    return (post_id: post_id, reply_id: reply_id);
+  }
 }
 
 /// 알림 모델
@@ -236,29 +255,57 @@ class NotificationModel {
   }
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
+    final notification_type = NotificationType.fromString(
+      json['notification_type'] as String,
+    );
+    final payload = NotificationPayload.fromJson(
+      json['payload'] as Map<String, dynamic>? ?? {},
+    );
+    final actions = json['actions'] as List? ?? [];
     return NotificationModel(
       notificationId: json['notification_id'] as String,
-      notificationType: NotificationType.fromString(
-        json['notification_type'] as String,
-      ),
+      notificationType: notification_type,
       title: json['title'] as String,
       body: json['body'] as String,
-      payload: NotificationPayload.fromJson(
-        json['payload'] as Map<String, dynamic>? ?? {},
-      ),
-      actions:
-          (json['actions'] as List?)
-              ?.map(
-                (e) => NotificationAction.fromJson(e as Map<String, dynamic>),
-              )
-              .toList() ??
-          [],
+      payload: payload,
+      actions: notification_type == NotificationType.supportReply
+          ? _supportReplyActions(actions, payload)
+          : actions
+                .map(
+                  (action) => NotificationAction.fromJson(
+                    action as Map<String, dynamic>,
+                  ),
+                )
+                .toList(),
       isRead: json['is_read'] as bool,
       readAt: json['read_at'] != null
           ? DateTime.parse(json['read_at'] as String)
           : null,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
+  }
+
+  static List<NotificationAction> _supportReplyActions(
+    List<dynamic> actions,
+    NotificationPayload payload,
+  ) {
+    if (payload.support_reply_target == null) return const [];
+    for (final action in actions) {
+      if (action case {
+        'type': 'navigate',
+        'route': NotificationAction.supportReplyRoute,
+        'label': String label,
+      } when label.trim().isNotEmpty) {
+        return [
+          NotificationAction(
+            type: NotificationActionType.navigate,
+            label: label,
+            route: NotificationAction.supportReplyRoute,
+          ),
+        ];
+      }
+    }
+    return const [];
   }
 
   /// 액션이 있는지 확인

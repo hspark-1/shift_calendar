@@ -33,6 +33,7 @@ class NotificationService {
         queryParameters: {
           'page': page,
           'limit': limit,
+          'support_reply_action': '1',
         },
       );
       return NotificationsResponse.fromJson(response.data);
