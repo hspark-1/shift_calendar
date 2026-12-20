@@ -361,7 +361,9 @@ class _SupportAdminDetailState extends ConsumerState<_SupportAdminDetail> {
       if (clear_reply) _clearReply();
       ref.invalidate(supportAdminPostsProvider);
       ref.invalidate(supportPostsProvider);
-      ref.invalidate(supportThreadProvider(widget.post_id));
+      ref.invalidate(
+        supportThreadProvider((post_id: widget.post_id, focus_reply_id: null)),
+      );
       setState(() => _feedback = success);
       await _refreshThread();
     } catch (error) {

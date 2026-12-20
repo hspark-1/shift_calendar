@@ -184,17 +184,30 @@ class DioSupportBoardRepository implements SupportBoardRepository {
   }
 
   @override
-  Future<SupportThread> getThread(String post_id) async {
-    final data = await _request('GET', '$_posts/$post_id');
+  Future<SupportThread> getThread(
+    String post_id, {
+    String? focus_reply_id,
+  }) async {
+    final data = await _request(
+      'GET',
+      '$_posts/$post_id',
+      query: focus_reply_id == null ? null : {'focus_reply_id': focus_reply_id},
+    );
+    final focused_reply = data['focused_reply'] as Map<String, dynamic>?;
     return (
-      detail: (
-        post: _post(data),
-        body: data['body'] as String,
-        is_mine: data['is_mine'] == true,
-        can_reply: data['can_reply'] == true,
-        can_report: data['can_report'] == true,
-        can_report_author: data['can_report_author'] == true,
-        can_block_author: data['can_block_author'] == true,
+      header: (
+        detail: (
+          post: _post(data),
+          body: data['body'] as String,
+          is_mine: data['is_mine'] == true,
+          can_reply: data['can_reply'] == true,
+          can_report: data['can_report'] == true,
+          can_report_author: data['can_report_author'] == true,
+          can_block_author: data['can_block_author'] == true,
+        ),
+        focused_reply: focused_reply == null ? null : _reply(focused_reply),
+        focus_unavailable:
+            data.containsKey('focused_reply') && focused_reply == null,
       ),
       replies: _page(data['replies'] as Map<String, dynamic>, _reply),
     );

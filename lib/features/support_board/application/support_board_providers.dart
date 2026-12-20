@@ -89,17 +89,20 @@ final supportPostsProvider = StateNotifierProvider.autoDispose
 
 final supportThreadProvider = StateNotifierProvider.autoDispose
     .family<
-      SupportPager<SupportReply, SupportDetail>,
-      AsyncValue<SupportFeed<SupportReply, SupportDetail>>,
-      String
-    >((ref, post_id) {
+      SupportPager<SupportReply, SupportThreadHeader>,
+      AsyncValue<SupportFeed<SupportReply, SupportThreadHeader>>,
+      SupportThreadTarget
+    >((ref, target) {
       final repository = ref.watch(supportRepositoryProvider);
       return SupportPager(
         first: () async {
-          final thread = await repository.getThread(post_id);
-          return (header: thread.detail, page: thread.replies);
+          final thread = await repository.getThread(
+            target.post_id,
+            focus_reply_id: target.focus_reply_id,
+          );
+          return (header: thread.header, page: thread.replies);
         },
-        next: (cursor) => repository.getReplies(post_id, cursor),
+        next: (cursor) => repository.getReplies(target.post_id, cursor),
         identify: (reply) => reply.id,
       );
     });

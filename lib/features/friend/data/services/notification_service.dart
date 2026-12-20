@@ -33,6 +33,7 @@ class NotificationService {
         queryParameters: {
           'page': page,
           'limit': limit,
+          'support_reply_action': '1',
         },
       );
       return NotificationsResponse.fromJson(response.data);
@@ -48,9 +49,7 @@ class NotificationService {
   /// 참고: 읽음 처리하지 않습니다.
   Future<UnreadCountResponse> getUnreadCount() async {
     try {
-      final response = await _dio.get(
-        ApiConstants.notifications_unread_count,
-      );
+      final response = await _dio.get(ApiConstants.notifications_unread_count);
       return UnreadCountResponse.fromJson(response.data);
     } on DioException catch (e) {
       throw handleApiError(e);

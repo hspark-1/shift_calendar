@@ -72,8 +72,14 @@ typedef SupportReply = ({
 });
 
 typedef SupportBlock = ({String id, DateTime created_at});
-typedef SupportThread = ({
+typedef SupportThreadTarget = ({String post_id, String? focus_reply_id});
+typedef SupportThreadHeader = ({
   SupportDetail detail,
+  SupportReply? focused_reply,
+  bool focus_unavailable,
+});
+typedef SupportThread = ({
+  SupportThreadHeader header,
   SupportPage<SupportReply> replies,
 });
 
@@ -111,7 +117,7 @@ abstract interface class SupportBoardRepository {
     SupportPostFilter filter, {
     String? cursor,
   });
-  Future<SupportThread> getThread(String post_id);
+  Future<SupportThread> getThread(String post_id, {String? focus_reply_id});
   Future<SupportPage<SupportReply>> getReplies(String post_id, String cursor);
   Future<String> createPost(SupportDraft draft, String request_key);
   Future<void> addReply(String post_id, String body, String request_key);

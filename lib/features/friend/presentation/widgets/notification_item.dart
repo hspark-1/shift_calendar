@@ -145,6 +145,7 @@ class NotificationItem extends StatelessWidget {
         icon = CupertinoIcons.gear;
         color = CupertinoColors.systemGrey.resolveFrom(context);
         break;
+      case NotificationType.supportReply:
       case NotificationType.general:
         icon = CupertinoIcons.bell_fill;
         color = CupertinoColors.systemGrey.resolveFrom(context);

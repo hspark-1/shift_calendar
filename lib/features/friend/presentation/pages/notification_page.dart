@@ -8,6 +8,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/navigation/app_navigation.dart';
 import '../../../group/application/group_providers.dart';
 import '../../../group/presentation/pages/group_calendar_page.dart';
+import '../../../support_board/application/support_board_providers.dart';
+import '../../../support_board/presentation/support_board_page.dart';
 import '../../data/models/friend_model.dart';
 import '../../data/models/notification_model.dart';
 import '../providers/notification_provider.dart';
@@ -26,6 +28,7 @@ class NotificationPage extends ConsumerStatefulWidget {
 
 class _NotificationPageState extends ConsumerState<NotificationPage> {
   final _processing_ids = <String>{};
+  bool _support_reply_open = false;
   @override
   void initState() {
     super.initState();
@@ -210,6 +213,13 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
     NotificationModel notification,
     NotificationAction action,
   ) async {
+    if (notification.notificationType == NotificationType.supportReply) {
+      if (action.type == NotificationActionType.navigate &&
+          action.route == NotificationAction.supportReplyRoute) {
+        await _openSupportReply(notification.payload);
+      }
+      return;
+    }
     switch (action.type) {
       case NotificationActionType.accept:
       case NotificationActionType.reject:
@@ -276,6 +286,31 @@ class _NotificationPageState extends ConsumerState<NotificationPage> {
       case NotificationActionType.dismiss:
         // 닫기는 별도 처리 불필요
         break;
+    }
+  }
+
+  Future<void> _openSupportReply(NotificationPayload payload) async {
+    final account_id = ref.read(supportAccountProvider);
+    final target = payload.support_reply_target;
+    if (_support_reply_open || account_id == null || target == null) return;
+    _support_reply_open = true;
+    try {
+      await Navigator.of(context, rootNavigator: true).push(
+        CupertinoPageRoute<void>(
+          settings: const RouteSettings(
+            name: NotificationAction.supportReplyRoute,
+          ),
+          builder: (_) => SupportBoardPage(
+            account_id: account_id,
+            initial_thread: (
+              post_id: target.post_id,
+              focus_reply_id: target.reply_id,
+            ),
+          ),
+        ),
+      );
+    } finally {
+      _support_reply_open = false;
     }
   }
 

@@ -191,7 +191,9 @@ class _SupportComposePageState extends ConsumerState<SupportComposePage> {
       case 'SUPPORT_POST_NOT_FOUND':
       case 'SUPPORT_WRITE_RESTRICTED':
         if (widget.post_id case final post_id?) {
-          ref.invalidate(supportThreadProvider(post_id));
+          ref.invalidate(
+            supportThreadProvider((post_id: post_id, focus_reply_id: null)),
+          );
         }
         if (error.statusCode == 404) ref.invalidate(supportPostsProvider);
       case 'IDEMPOTENCY_CONFLICT':

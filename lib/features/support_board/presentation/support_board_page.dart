@@ -19,11 +19,13 @@ class SupportBoardPage extends ConsumerStatefulWidget {
     required this.account_id,
     this.launch_external = launchExternalPage,
     this.open_blocks = false,
+    this.initial_thread,
   });
 
   final String account_id;
   final ExternalPageLauncher launch_external;
   final bool open_blocks;
+  final SupportThreadTarget? initial_thread;
 
   @override
   ConsumerState<SupportBoardPage> createState() => _SupportBoardPageState();
@@ -49,18 +51,28 @@ class _SupportBoardPageState extends ConsumerState<SupportBoardPage> {
     }
 
     void close() => Navigator.of(context).pop();
+    final initial_thread = widget.initial_thread;
 
     return NavigatorPopHandler<Object?>(
       onPopWithResult: (_) => _navigator_key.currentState?.maybePop(),
       child: Navigator(
         key: _navigator_key,
         onGenerateRoute: (_) => CupertinoPageRoute<void>(
-          builder: (_) => widget.open_blocks
-              ? SupportBlocksPage(close: close)
-              : _SupportBoardHome(
-                  launch_external: widget.launch_external,
-                  close: close,
-                ),
+          builder: (_) {
+            if (initial_thread != null) {
+              return SupportDetailPage(
+                post_id: initial_thread.post_id,
+                focus_reply_id: initial_thread.focus_reply_id,
+                launch_external: widget.launch_external,
+                on_back: close,
+              );
+            }
+            if (widget.open_blocks) return SupportBlocksPage(close: close);
+            return _SupportBoardHome(
+              launch_external: widget.launch_external,
+              close: close,
+            );
+          },
         ),
       ),
     );
